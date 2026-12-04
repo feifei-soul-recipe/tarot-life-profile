@@ -119,9 +119,12 @@ h1{
     <div class="kicker">Soul Recipe · Before You Buy</div>
     <h1><span class="lang-zh">購買前，請先確認</span><span class="lang-en" hidden>Before You Buy, Please Confirm</span></h1>
 
+    <div class="plan-badge" id="planBadge" style="text-align:center;margin:-6px 0 20px;font-size:12px;font-weight:900;color:var(--rose-deep)"></div>
+
     <div class="terms-section">
       <h2><span class="lang-zh">你會收到什麼</span><span class="lang-en" hidden>What You'll Receive</span></h2>
-      <p><span class="lang-zh">靈魂配方使用手冊為數位產品，提供小菲專屬助理指令，讓你在自己的 ChatGPT 生成完整命卡報告並延伸對話。不含真人一對一諮詢，內容供自我探索參考，不保證特定結果。</span><span class="lang-en" hidden>Soul Recipe Manual is a digital product. You'll receive personal instructions for Feifei, your AI assistant, which you use in your own ChatGPT to generate a complete reading report and continue the conversation from there. It does not include a live 1:1 consultation. The content is for self-exploration and doesn't guarantee any specific outcome.</span></p>
+      <p data-tier="1980"><span class="lang-zh">靈魂配方使用手冊為數位產品，提供小菲專屬助理指令，讓你在自己的 ChatGPT 生成完整命卡報告並延伸對話。不含真人一對一諮詢，內容供自我探索參考，不保證特定結果。</span><span class="lang-en" hidden>Soul Recipe Manual is a digital product. You'll receive personal instructions for Feifei, your AI assistant, which you use in your own ChatGPT to generate a complete reading report and continue the conversation from there. It does not include a live 1:1 consultation. The content is for self-exploration and doesn't guarantee any specific outcome.</span></p>
+      <p data-tier="888" hidden><span class="lang-zh">靈魂配方使用手冊（完整版）為數位產品，提供專屬指令，讓你在自己的 ChatGPT 生成一次性的完整命卡報告。本方案不含小菲持續陪伴對話功能，也不含真人一對一諮詢，內容供自我探索參考，不保證特定結果。</span><span class="lang-en" hidden>Soul Recipe Manual (Full Version) is a digital product. You'll receive personal instructions which you use in your own ChatGPT to generate a one-time, complete reading report. This plan does not include ongoing conversations with Feifei Assistant, nor a live 1:1 consultation. The content is for self-exploration and doesn't guarantee any specific outcome.</span></p>
     </div>
 
     <div class="terms-section">
@@ -157,7 +160,13 @@ h1{
 /* ===== 條款版本：文案有實質變動時（不含純排版/翻譯修正）就更新這個字串，
    讓後續若有同意紀錄留存，可以對應到當時看到的是哪一版條款。===== */
 const TERMS_VERSION = '2026-10-02-v3';
-const PAYUNI_PAYMENT_URL = 'https://api.payuni.com.tw/api/uop/receive_info/2/1/HTCU1150901000454/1r2FLVxdbgphTgQ8cMzRY';
+const PAYUNI_PAYMENT_URL_1980 = 'https://api.payuni.com.tw/api/uop/receive_info/2/1/HTCU1150901000454/1r2FLVxdbgphTgQ8cMzRY';
+const PAYUNI_PAYMENT_URL_888 = 'https://api.payuni.com.tw/api/uop/receive_info/2/1/HTCU1150901000454/DGYlmp83ABau9SNCa6wx3';
+const TIER = (function(){
+  const t = new URLSearchParams(window.location.search).get('tier');
+  return (t === '888') ? '888' : '1980';
+})();
+const PAYUNI_PAYMENT_URL = (TIER === '888') ? PAYUNI_PAYMENT_URL_888 : PAYUNI_PAYMENT_URL_1980;
 
 (function(){
   const params = new URLSearchParams(window.location.search);
@@ -170,6 +179,20 @@ const PAYUNI_PAYMENT_URL = 'https://api.payuni.com.tw/api/uop/receive_info/2/1/H
   const backLink = document.getElementById('backLink');
   if(from && ALLOWED_RETURN_PAGES.includes(from)){
     backLink.href = from;
+  }
+})();
+
+(function(){
+  document.querySelectorAll('[data-tier]').forEach(function(el){
+    el.hidden = (el.getAttribute('data-tier') !== TIER);
+  });
+  const badge = document.getElementById('planBadge');
+  if(badge){
+    if(TIER === '888'){
+      badge.innerHTML = '<span class="lang-zh">你正在確認：靈魂配方完整版・NT$888</span><span class="lang-en" hidden>Confirming: Soul Recipe — Full Version · NT$888</span>';
+    } else {
+      badge.innerHTML = '<span class="lang-zh">你正在確認：完整版＋小菲助理・NT$1,980</span><span class="lang-en" hidden>Confirming: Full Version + Feifei Assistant · NT$1,980</span>';
+    }
   }
 })();
 
@@ -216,6 +239,13 @@ function logConsentBestEffort(){
 
   btn.addEventListener('click', function(){
     if(!checkbox.checked) return;
+    if(!PAYUNI_PAYMENT_URL){
+      const lang = (function(){ try{ return localStorage.getItem('soulRecipeLang') || 'zh'; }catch(e){ return 'zh'; } })();
+      alert(lang === 'en'
+        ? "Payment for this plan isn't open yet — please try again later, or ask us on official LINE."
+        : '這個方案的付款連結還沒開放，請稍後再試，或透過官方 LINE 詢問我們。');
+      return;
+    }
     logConsentBestEffort();
     window.open(PAYUNI_PAYMENT_URL, '_blank', 'noopener,noreferrer');
   });
