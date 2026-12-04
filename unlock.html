@@ -115,6 +115,7 @@ h1{
 (function(){
   const params = new URLSearchParams(window.location.search);
   const token = params.get('key');
+  const tier = (params.get('tier') === '888') ? '888' : '1980';
 
   const checkingEl = document.getElementById('checking');
   const invalidEl = document.getElementById('invalid');
@@ -155,6 +156,7 @@ h1{
       try{
         sessionStorage.setItem('soulRecipeFullVersion', 'true');
         sessionStorage.setItem('soulRecipeAccessToken', token);
+        sessionStorage.setItem('soulRecipeTier', tier);
         if(displayName){
           sessionStorage.setItem('soulRecipeDisplayName', displayName);
         }

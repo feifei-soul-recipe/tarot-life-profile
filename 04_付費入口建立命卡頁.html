@@ -416,7 +416,9 @@ document.getElementById('startBtn').addEventListener('click', function(){
     return;
   }
 
-  window.location.href = '05_付費專屬指令頁.html';
+  var tier = '1980';
+  try{ tier = sessionStorage.getItem('soulRecipeTier') || '1980'; }catch(err){}
+  window.location.href = (tier === '888') ? '05b_完整報告版指令頁.html' : '05_付費專屬指令頁.html';
 });
 
 /* ===== 語言切換 ===== */

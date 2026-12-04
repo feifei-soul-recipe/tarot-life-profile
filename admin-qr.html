@@ -98,6 +98,12 @@ input:focus{
   <p class="note">這頁只給你自己用，客人不會看到。核對完付款後，把亂碼貼進來，產生 QR code 傳給客人就好。</p>
 
   <div class="sheet">
+    <label>這位客人買的方案</label>
+    <div id="tierToggle" style="display:flex;gap:8px;margin-bottom:16px">
+      <button type="button" class="tier-btn" data-tier="1980" style="flex:1;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--rose);color:#fff;font-weight:900;font-size:13px;cursor:pointer">完整版＋小菲・$1,980</button>
+      <button type="button" class="tier-btn" data-tier="888" style="flex:1;padding:12px;border-radius:14px;border:1px solid var(--line);background:#FBF7F2;color:var(--ink);font-weight:900;font-size:13px;cursor:pointer">完整版・$888</button>
+    </div>
+
     <label>這位客人的專屬亂碼</label>
     <input type="text" id="tokenInput" placeholder="例如 x7Yq9pLmN2Rk8" autocomplete="off">
 
@@ -130,6 +136,22 @@ input:focus{
 <script>
 const BASE_URL = 'https://feifei-soul-recipe.github.io/tarot-life-profile/unlock.html?key=';
 const ADMIN_KEY_STORAGE = 'soulRecipeAdminKey';
+
+let selectedTier = '1980';
+const tierBtns = document.querySelectorAll('.tier-btn');
+function updateTierBtnStyles(){
+  tierBtns.forEach(function(b){
+    const active = b.dataset.tier === selectedTier;
+    b.style.background = active ? 'var(--rose)' : '#FBF7F2';
+    b.style.color = active ? '#fff' : 'var(--ink)';
+  });
+}
+tierBtns.forEach(function(b){
+  b.addEventListener('click', function(){
+    selectedTier = b.dataset.tier;
+    updateTierBtnStyles();
+  });
+});
 
 const qrContainer = document.getElementById('qrcode');
 const resultEl = document.getElementById('result');
@@ -196,7 +218,7 @@ document.getElementById('genBtn').addEventListener('click', async function(){
 
     try{ localStorage.setItem(ADMIN_KEY_STORAGE, adminKey); }catch(err){}
 
-    const fullUrl = BASE_URL + encodeURIComponent(token);
+    const fullUrl = BASE_URL + encodeURIComponent(token) + '&tier=' + selectedTier;
     qrContainer.innerHTML = '';
     new QRCode(qrContainer, {
       text: fullUrl,
