@@ -1340,7 +1340,7 @@ B｜生日流年：生日當日 00:00 至下一次生日之前，生日當日切
   <section class="closing white"><div class="moon">☾</div><div class="section-no">A NOTE FOR NOW</div><h2>給此刻的你</h2>
     <p>[[自然融入「現在最值得你先看見的是……」的意思，不使用制式標題，依人重寫]]</p>
     <p>[[結尾一段，讓使用者感覺被理解、被接住，但不鼓勵依賴這份報告、牌卡、老師或預測]]</p>
-    <div class="signature">靈魂配方使用手冊<br>陪你更清楚地理解自己</div>
+    <div class="signature">靈魂配方使用手冊 · Soul Recipe Manual<br>看懂自己，不是為了被定義，而是為了更自由地使用自己。</div>
     <div class="creator-credit sans">@babybabyfeifei</div>
   </section>
   <footer><span>SOUL RECIPE · PERSONAL REPORT</span><span>僅供自我理解與反思參考</span></footer>
