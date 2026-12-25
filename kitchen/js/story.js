@@ -47,7 +47,7 @@ export const T = {
 
   addIntro: '湯，還沒有你的味道。',
   addAsk: '選一樣',
-  addHow: { pour: '按住，倒進鍋裡', piece: '點一下，放一塊', grain: '按住來回抹，撒進鍋裡' },
+  addHow: { pour: '按住，倒進鍋裡', piece: (one) => `點一下，${one}`, grain: '按住來回抹，撒進鍋裡' },
   addEnough: '夠了',
   addMore: '再放一樣，或是試試味道',
   addDone: '試試味道',
@@ -58,7 +58,6 @@ export const T = {
 
   simmer: ['轉成小火，慢慢煮。', '一個多小時過去了。', '他沒有說話，也沒有走。'],
 
-  tasteAsk: '按住，吹一吹',
   taste: [(a) => `喝到的是${a}。`, (a, b) => `先是${a}，後面跟著${b}。`, (a, b, c) => `先是${a}，再來是${b}，最後留下${c}。`],
   tasteSame: [(a, b, w) => `${a}和${b}，兩種${w}疊在一起。`, (a, b, c, w) => `${a}、${b}、${c}，三種${w}疊在一起。`],          // 每一樣都是同一種味道的時候
   tasteLack: '好像少了一樣。',

@@ -78,7 +78,9 @@ a.btn { text-decoration: none; }
 /* ---------- 字幕 ---------- */
 #say { display: grid; justify-items: center; align-items: end; width: 100%; pointer-events: none; }
 .line { grid-area: 1 / 1; max-width: 21em; text-align: center; font: 500 clamp(19px, 5.1vw, 23px)/1.75 var(--serif); text-shadow: 0 1px 16px rgba(11, 8, 7, .85); transition: opacity .32s; }
-.line.out { opacity: 0; }
+.line.out { opacity: 0; transition-duration: .2s; }
+.line .ph { text-wrap: balance; }
+.line.one .ph { white-space: nowrap; }
 .line .who { font: 500 14px/1.5 var(--sans); margin-bottom: 4px; }
 .line.g .who, .line.f .who { color: var(--him); }
 .line.y .who { color: var(--you); }

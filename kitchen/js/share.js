@@ -1,6 +1,6 @@
 /* 分享：一條連結（朋友打開會先聽到你敲門），和一張不透露結局的圖卡 */
 import { T } from './story.js';
-import { phrases } from './text.js';
+import { phrases, breakInto } from './text.js';
 
 const LIVE = /(^|\.)github\.io$/.test(location.hostname) || /^https?:$/.test(location.protocol) && !/claude|localhost|127\.0\.0\.1/.test(location.hostname);
 export const isLive = LIVE;                                            // 預覽環境裡，朋友打不開連結
@@ -20,10 +20,9 @@ async function copy(s) {
 }
 
 const SERIF = '"Noto Serif TC","Songti TC","PMingLiU",serif', SANS = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
-const KIN = '，。、？！：；」』）…';                                      // 不放在行首的標點
 export function wrap(x, text, max) {
-  const fit = (s) => x.measureText(s).width <= max, out = []; let s = '';
-  for (const p of phrases(text)) { if (fit(s + p)) { s += p; continue; } if (s) out.push(s); s = ''; for (const c of p) { if (fit(s + c) || KIN.includes(c)) s += c; else { out.push(s); s = c; } } }
+  const width = (s) => x.measureText(s).width, out = []; let s = '';
+  for (const p of phrases(text)) { if (width(s + p) <= max) { s += p; continue; } if (s) out.push(s); const ls = breakInto(p, width, max); s = ls.pop() ?? ''; out.push(...ls); }
   if (s) out.push(s); return out;
 }
 

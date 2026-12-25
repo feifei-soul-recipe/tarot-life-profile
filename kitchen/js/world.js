@@ -2,6 +2,7 @@
    故事怎麼走寫在 night.js；這裡只管「看起來、動起來」。 */
 import { createGL, decodeModel, Node, v3, quat, m4, clamp, mix, smooth } from './gl.js';
 import * as S from './shaders.js';
+import { phrases, breakInto } from './text.js';
 
 export const POT = [0.545, 0.0605, 0.015];                       // 鍋底中心
 const PIVOT = [0.02, 1.876, -0.06];                              // 燈繩掛在天花板的位置
@@ -11,7 +12,7 @@ const BOWL_IN = [[0, 0.0130], [0.026, 0.0145], [0.050, 0.0265], [0.0665, 0.0500]
 const inner = (t, y) => { for (let i = 1; i < t.length; i++) if (y <= t[i][1]) return mix(t[i - 1][0], t[i][0], clamp((y - t[i - 1][1]) / (t[i][1] - t[i - 1][1]))) + 0.0012; return t[t.length - 1][0]; };
 const STILL = new Float32Array(24).fill(9), SOUP_R = 0.1166, ONE = [1, 1, 1], I4 = m4.trs([0, 0, 0], [0, 0, 0, 1], 1);
 const lin = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255].map((c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); };
-export const ease = { io: (t) => t * t * t * (t * (t * 6 - 15) + 10), out: (t) => 1 - (1 - t) ** 3, in: (t) => t * t * t, lin: (t) => t, back: (t) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2 };
+export const ease = { io: (t) => t * t * t * (t * (t * 6 - 15) + 10), out: (t) => 1 - (1 - t) ** 3, slow: (t) => Math.sin(t * Math.PI / 2), in: (t) => t * t * t, lin: (t) => t, back: (t) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2 };
 export { v3, quat, m4, clamp, mix, smooth, Node, lin };
 
 /* 鏡位：看著 at，從 dir 方向拍，畫面至少容納 w×h 公尺；直式、橫式都會自動退到剛好的距離 */
@@ -74,9 +75,9 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   /* ---------- 狀態 ---------- */
   const st = {
     t: 0, frame: 0, run: false, sec: 0, skip: 0, lamp: 0, buzz: 0, ext: 1, rain: 1, flash: 0, exposure: 1, flip: 0, vig: 0.55, cold: 0, grain: 0.042, bloom: 0.055, dust: 1, amb: 1, black: 0,
-    man: { a: 0.62, dist: 0.85, x: 0, y: 0, s: 1, follow: 1 }, sweep: [0.40, 0.66, 3.2], fog: 0, side: 0,
-    soup: { on: true, level: 0.0705, broth: lin('#e2c8a0'), swirl: lin('#e2c8a0'), mix: 0, boil: 0.06, foam: 0, oil: 0.25, dome: 0, over: 0, puff: 1, spin: 0, turn: 0, push: null },
-    bowlSoup: { on: false, broth: lin('#e2c8a0'), oil: 0.5, fill: 1 }, spoon: { on: false, fill: 1 }, steam: { pot: 0.5, bowl: 0, spoon: 0 }, flame: 0, pivot: [...PIVOT],
+    man: { a: 0.62, dist: 0.85, x: 0, y: 0, s: 1, follow: 1 }, sweep: [0.40, 0.66, 3.2], fog: 0, side: 0, slide: 1, fall: 0,      // slide：雨水往下滑得多快；fall：滑了多少
+    soup: { on: true, level: 0.0705, broth: lin('#e2c8a0'), swirl: lin('#e2c8a0'), mix: 0, boil: 0.06, foam: 0, oil: 0.25, dome: 0, over: 0, puff: 1, spin: 0, turn: 0, wind: 0, fizz: 0, bob: 0, push: null },
+    bowlSoup: { on: false, broth: lin('#e2c8a0'), oil: 0.5, fill: 1 }, spoon: { on: false, fill: 1 }, steam: { pot: 0.5, bowl: 0, spoon: 0, run: 0 }, flame: 0, pivot: [...PIVOT],
   };
   const LC = [0.893, 0.608, 0.333].map((c) => c * 1.5);                // 燈的總強度（含燈罩反光）
   const nodes = {}, add = (n, o = {}) => (nodes[n] = new Node({ name: n, ...o })), draws = [];
@@ -151,7 +152,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   const hump = () => st.soup.dome - Math.min(0.012, 0.0007 * st.soup.spin * st.soup.spin), level = (d = SOUP_R * 0.63) => POT[1] + st.soup.level + hump() * (1 - (d / SOUP_R) ** 2);
   const groups = [];                                                     // 每種食材一組 instance
   const pieceGroup = (id, parts) => { let g = groups.find((x) => x.id === id); if (!g) { const ps = parts.filter((p) => p.g.pcs.length); g = { id, ps, list: [], var: ps.flatMap((p) => p.g.pcs.map((c) => ({ p, c }))) }; ps.forEach((p) => { p.inst = gl.createBuffer(); p.data = new Float32Array(120 * 8); gl.bindBuffer(gl.ARRAY_BUFFER, p.inst); gl.bufferData(gl.ARRAY_BUFFER, p.data.byteLength, gl.DYNAMIC_DRAW); }); groups.push(g); } return g; };
-  let onSplash = () => {};
+  let onSplash = () => {}, onSecond = () => {}, beat = -1;
   // 從一個模型裡挑出幾塊，變成可以單獨拿起來的東西（罐子的布蓋、蜂蜜棒、瓶塞）。picks：[第幾組, 從哪裡, 到哪裡]
   const split = (parts, picks) => picks.map(([i, a = 0, b = parts[i].g.base]) => ({ ...parts[i], from: a, g: { ...parts[i].g, base: b - a, pcs: [] } }));
   // 往鍋裡丟：先往上，越過鍋緣，再落到 (x, z)。peak 是 0 就直接落下
@@ -169,7 +170,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
     for (let i = 0; i < n; i++) {
       const k = i % g.var.length, c = g.var[k].c, w = c.w; let x = 0, y = 0, z = 0, q = quat.euler(0, i * 97, 0);
       if (how === 'ring') { const a = i / n * 6.283 + 0.5, r = Math.min(0.036, w / Math.sin(Math.PI / n) * 1.02); x = Math.cos(a) * r; z = Math.sin(a) * r; }
-      else if (how === 'fan') { const a = i / n * 6.283, r = w * 0.92; x = Math.cos(a) * r; z = Math.sin(a) * r; y = 0.0035 + i * 0.0004; q = quat.mul(quat.axis([-Math.cos(a) * 0.55 - Math.sin(a), 0, -Math.sin(a) * 0.55 + Math.cos(a)], -9), quat.euler(0, i * 40, 0)); }
+      else if (how === 'fan') { const a = i / n * 6.283, r = w * 1.06; x = Math.cos(a) * r; z = Math.sin(a) * r; y = 0.0035 + i * 0.0004; q = quat.mul(quat.axis([-Math.cos(a) * 0.55 - Math.sin(a), 0, -Math.sin(a) * 0.55 + Math.cos(a)], -9), quat.euler(0, i * 40, 0)); }
       else if (how === 'row') { const m = Math.min(n, 4), up = i >= m, d = c.r > 0.045 ? 0.0185 : 0.0265; z = up ? 0.004 : (i - (m - 1) / 2) * d; y = up ? c.h * 1.7 : 0; q = quat.euler(0, (c.r > 0.045 ? 0 : 90) + [4, -5, 3, -4, 38][i % 5], 0); }
       else { let best = null; for (let t = 0; t < 24; t++) { const a = (i * 7 + t) * 2.39996, r = Math.max(0, 0.040 - w * 0.55) * Math.sqrt(((t * 5 + i) % 24) / 24), px = Math.cos(a) * r, pz = Math.sin(a) * r; let py = 0; for (const o of out) if (Math.hypot(o.x - px, o.z - pz) < (o.w + w) * 0.72) py = Math.max(py, o.y + o.h * 1.75); const cost = py * 3 + r * 0.1; if (!best || cost < best.cost) best = { x: px, y: py, z: pz, cost }; } ({ x, y, z } = best); if (y) q = quat.euler((i * 53) % 24 - 12, i * 97, (i * 31) % 24 - 12); }
       const o = { x, y, z, w, k, h: c.h, fix: 1, r: c.r, s: 1, v: [0, 0, 0], gr: 6.2, q: quat.mul(q, LAY[c.up]), ax: v3.norm([Math.sin(i), 0.3, Math.cos(i)]), wet: 0, sink: 0, melt: 0, ph: i, up: c.up, p: [base[0] + x, base[1] + y + c.h, base[2] + z] }; out.push(o); g.list.push(o);
@@ -178,17 +179,18 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   };
   const launch = (o, at, { melt = 0, peak = 0.27 } = {}) => { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * 0.055, tl = SOUP_R - o.r - 0.006; let x = at ? at[0] - POT[0] : Math.cos(a) * r, z = at ? at[2] - POT[2] : Math.sin(a) * r; const d = Math.hypot(x, z); if (d > tl) { x *= tl / d; z *= tl / d; } Object.assign(o, { fix: 0, wet: 0, melt, v: toss(o.p, POT[0] + x, POT[2] + z, peak), w: 300 * (Math.random() - 0.5) }); };
   const stepPieces = (dt) => {
-    const s = st.soup, all = groups.flatMap((g) => g.list.filter((o) => !o.fix)), b = s.boil, sp = Math.abs(s.spin); s.turn = (s.turn + s.spin * dt) % 6.28318531;
+    const s = st.soup, all = groups.flatMap((g) => g.list.filter((o) => !o.fix)), b = s.boil, sp = Math.abs(s.spin); s.turn = (s.turn + s.spin * dt) % 6.28318531; s.wind = clamp(s.wind + s.spin * dt * 0.18, -2.4, 2.4);
+    s.fizz += (0.9 + b) * dt; s.bob += (1.3 + b * 7) * dt;                                        // 快慢會變的東西，要一格一格累加；直接用「時間 × 快慢」，火力一變就會亂跳
     for (const o of all) {
       if (!o.wet) { const lv = level(Math.hypot(o.p[0] - POT[0], o.p[2] - POT[2])); o.v[1] -= o.gr * dt; o.p = v3.mad(o.p, o.v, dt); o.q = quat.mul(quat.axis(o.ax, o.w * dt), o.q); if (o.p[1] < lv + o.r * 0.3) { o.wet = 1e-4; ripple(o.p[0], o.p[2], clamp(o.r * 45, 0.12, 1)); onSplash(o.r); o.v = [o.v[0] * 0.5, -0.16, o.v[2] * 0.5]; } continue; }
-      o.wet += dt; const x = o.p[0] - POT[0], z = o.p[2] - POT[2], d = Math.hypot(x, z) + 1e-5, lim = SOUP_R - o.r - 0.004, w = 0.10 + b * 0.9 + s.spin * 0.8, ty = level(d) + 0.0012 - o.h * o.s * 0.36 - Math.min(0.05, Math.max(0, o.wet - 0.5) * o.sink * 0.02) + Math.sin(st.t * (1.3 + b * 7) + o.ph) * (0.0008 + b * 0.0055);
+      o.wet += dt; const x = o.p[0] - POT[0], z = o.p[2] - POT[2], d = Math.hypot(x, z) + 1e-5, lim = SOUP_R - o.r - 0.004, w = 0.10 + b * 0.9 + s.spin * 0.8, ty = level(d) + 0.0012 - o.h * o.s * 0.36 - Math.min(0.05, Math.max(0, o.wet - 0.5) * o.sink * 0.02) + Math.sin(s.bob + o.ph) * (0.0008 + b * 0.0055);
       o.v[1] += ((ty - o.p[1]) * 90 - o.v[1] * 9) * dt; const cx = Math.sin(st.t * 0.7 + o.ph * 3) * (0.004 + b * 0.05), cz = Math.cos(st.t * 0.9 + o.ph * 5) * (0.004 + b * 0.05); const dr = 1 - Math.exp(-dt * (1.6 + sp * 0.9)), pull = sp * sp * 0.10;
       o.v[0] += (-z * w + cx - x * pull - o.v[0]) * dr; o.v[2] += (x * w + cz - z * pull - o.v[2]) * dr; if (s.push) { const ax = o.p[0] - s.push[0], az = o.p[2] - s.push[2], dd = Math.hypot(ax, az) + 1e-5, m = 0.030 + o.r * 0.8; if (dd < m) { o.v[0] += ax / dd * (m - dd) * 60 * dt; o.v[2] += az / dd * (m - dd) * 60 * dt; } } if (d > lim) { const k = (d - lim) * 14; o.v[0] -= x / d * k * dt * 10; o.v[2] -= z / d * k * dt * 10; o.p[0] = POT[0] + x / d * Math.min(d, lim + 0.004); o.p[2] = POT[2] + z / d * Math.min(d, lim + 0.004); }
       if (o.r > 0.006) for (const k of all) if (k !== o && k.wet && k.r > 0.006) { const ax = o.p[0] - k.p[0], az = o.p[2] - k.p[2], dd = Math.hypot(ax, az) + 1e-5, m = (o.r + k.r) * 0.72; if (dd < m) { o.v[0] += ax / dd * (m - dd) * 26 * dt; o.v[2] += az / dd * (m - dd) * 26 * dt; } }
       o.p = v3.mad(o.p, o.v, dt); const ax = [0, 0, 0]; ax[o.up] = 1; const u = quat.rot(o.q, ax), tl = v3.cross(u, [0, 1, 0]); o.q = quat.mul(quat.axis(tl, v3.len(tl) * 57.3 * (1 - Math.exp(-dt * 5))), o.q);
-      o.q = quat.mul(quat.axis(o.ax, o.w * Math.exp(-o.wet * 2.2) * dt + (b * 40 + 2) * Math.sin(st.t + o.ph) * dt), o.q); if (o.melt) { o.s -= dt * o.melt * o.s; }
+      o.q = quat.mul(quat.axis(o.ax, o.w * Math.exp(-o.wet * 2.2) * dt + (b * 40 + 2) * Math.sin(st.t + o.ph) * dt), o.q); if (o.melt) o.s -= dt * o.melt * Math.max(o.s, 0.35);
     }
-    for (const g of groups) g.list = g.list.filter((o) => o.fix || o.s > 0.15);
+    for (const g of groups) g.list = g.list.filter((o) => o.fix || o.s > 0.02);
   };
   const garnish = (list, n = 7) => {
     const b = m4.pt(nodes.bowl.world(), [0, 0.0535, 0]); let i = 0;
@@ -208,7 +210,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
 
   const grid = (nu, nv, f) => { const p = [], id = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) p.push(...f(i / nu, j / nv)); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i; id.push(a, a + 1, a + nu + 2, a, a + nu + 2, a + nu + 1); } return G.mesh({ P: new Float32Array(p), I: new Uint16Array(id) }); };
   const quadMesh = (x0, x1, y0, y1) => G.mesh({ P: new Float32Array([x0, y0, 0, x1, y0, 0, x1, y1, 0, x0, y1, 0]), N: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), U: new Float32Array([x0, y0, x1, y0, x1, y1, x0, y1]), I: new Uint16Array([0, 1, 2, 0, 2, 3]) });
-  const M = { soup: grid(72, 22, (u, v) => [Math.cos(u * 6.28318531) * v, 0, Math.sin(u * 6.28318531) * v]), foam: grid(360, 60, (u, v) => [u, v, 0]), glass: quadMesh(0.108, 0.698, 0.006, 1.002), win: quadMesh(-1.235, -0.635, 0.24, 1.08) };
+  const M = { soup: grid(72, 22, (u, v) => [Math.cos(u * 6.28318531) * v, 0, Math.sin(u * 6.28318531) * v]), foam: grid(420, 72, (u, v) => [u, v, 0]), glass: quadMesh(0.108, 0.698, 0.006, 1.002), win: quadMesh(-1.235, -0.635, 0.24, 1.08) };
 
   let sh = [], TG = null; const LATER = ['plate', 'bowl', 'figure'];                 // 一開始用不到的，等玩家填生日的時候再載
   const [L] = await Promise.all([env(), image('lm_lamp.jpg', { wrap: false, mips: false }).then((t) => (T.LL = t)), image('lm_ext.jpg', { wrap: false, mips: false }).then((t) => (T.LW = t)), image('haitang_n.jpg').then((t) => (T.hai = t)), image('shade.png', { wrap: false }).then((t) => (T.shade = t)), image('city.jpg', { wrap: false }).then((t) => (T.city = t)), image('noise.png').then((t) => (T.noise = t)),
@@ -234,7 +236,8 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   // 湯勺裡的湯：勺子歪了，湯面還是平的；高過勺口最低的那一點就留不住，所以湯面不會跑到勺子外面
   const cupSoup = () => { const M = nodes.ladle.world(), u = v3.norm([M[1], M[5], M[9]]), d = Math.max(CUP.y - mix(-0.0205, -0.0030, st.spoon.fill), (CUP.y - CUP.rim[1]) * u[1] + CUP.rim[0] * Math.hypot(u[0], u[2])); return d < CUP.r - 0.0002 ? { at: m4.pt(M, v3.mad([0, CUP.y, 0], u, -d)), r: Math.sqrt(CUP.r ** 2 - d * d) + 0.0016 } : null; };
   const extras = [];                                                     // 桌上的六樣食材等，由 night.js 加進來
-  const drawParts = (o, prg, filt, mat) => { for (const p of o.parts) { if (!filt(p) || o.skip === p.tex) continue; const g = p.g, t = T[p.tex], k = TUNE[p.tex] || {}; if (!t) continue; prg.set({ uM: mat, tA: t.a, tN: t.n, uMetal: g.metal, uGlow: g.glow * (p.tex === 'bulb' ? 5 : 5.5), uNS: (k.ns ?? 0.9) * (o.ns ?? 1), uRg: k.rg ?? 1, uGain: k.gain || ONE, uAmb: (o.amb ?? 1) * st.amb, uCol: g.col || [1, 1, 1], uAdd: o.hot ? [o.hot, o.hot * 0.8, o.hot * 0.55] : [0, 0, 0], uTip: o.tip || [0, 0, 1, 9], uTop: o.tip ? p.top || 0 : 0 }); p.mesh.draw(p.from || 0, g.base); } };
+  const tilt = (o, p) => ({ uTip: o.tip || [0, 0, 1, 9], uNeck: o.neck || [8, 9, 1, 1], uTop: o.tip ? p.top || 0 : 0 });    // 歪著的罐子：裡面的東西要流平
+  const drawParts = (o, prg, filt, mat) => { for (const p of o.parts) { if (!filt(p) || o.skip === p.tex) continue; const g = p.g, t = T[p.tex], k = TUNE[p.tex] || {}; if (!t) continue; prg.set({ uM: mat, tA: t.a, tN: t.n, uMetal: g.metal, uGlow: g.glow * (p.tex === 'bulb' ? 5 : 5.5), uNS: (k.ns ?? 0.9) * (o.ns ?? 1), uRg: k.rg ?? 1, uGain: k.gain || ONE, uAmb: (o.amb ?? 1) * st.amb, uCol: g.col || [1, 1, 1], uAdd: o.hot ? [o.hot, o.hot * 0.8, o.hot * 0.55] : [0, 0, 0], ...tilt(o, p) }); p.mesh.draw(p.from || 0, g.base); } };
   const drawInst = (g, prg, full) => {
     for (const p of g.ps) {
       let off = 0; const rng = p.g.pcs.map((c) => { const s = off; for (const o of g.list) if (g.var[o.k].c === c && off < 120) { p.data.set([o.p[0], o.p[1], o.p[2], o.s, ...o.q], off * 8); off++; } return [s, off - s]; }); if (!off) continue;
@@ -244,6 +247,8 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
     }
   };
   
+  // 湯面上要有多少新顏色 → 紋路的門檻（紋路的深淺大約是常態分布，所以查它的反函數）
+  const cut = (a) => { if (a < 1e-4) return 9; const t = Math.sqrt(-2 * Math.log(Math.min(0.5, a / 0.8))); return 0.5 + 0.103 * (t - (2.30753 + 0.27061 * t) / (1 + 0.99229 * t + 0.04481 * t * t)); };
   function render() {
     const s = st.soup, EL = lampNow, EW = st.ext * (1 + st.flash * 1.6); st.frame++;
     sh = L.sh[0].map((r, i) => r.map((c, k) => c * EL * L.k[0] + L.sh[1][i][k] * EW * L.k[1])).flat();
@@ -251,7 +256,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.depthMask(true);
     if (lampNow > 0.002) {
       bind(shadowT); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.2, 2);
-      const p = P.sh.use(); p.set({ uVP: lampVP, uM: I4 }); for (const q of stat) if (q.tex !== 'plaster') q.mesh.draw(); each((o) => { if (o.cast === false) return; p.set({ uM: o.world() }); for (const q of o.parts) if (q.g.kind !== 'glass') q.mesh.draw(q.from || 0, q.g.base); });
+      const p = P.sh.use(); p.set({ uVP: lampVP, uM: I4, uTop: 0 }); for (const q of stat) if (q.tex !== 'plaster') q.mesh.draw(); each((o) => { if (o.cast === false) return; p.set({ uM: o.world() }); for (const q of o.parts) if (q.g.kind !== 'glass') { p.set(tilt(o, q)); q.mesh.draw(q.from || 0, q.g.base); } });
       const pi = P.shi.use(); pi.set({ uVP: lampVP }); for (const g of groups) if (g.list.length) drawInst(g, pi, false); gl.disable(gl.POLYGON_OFFSET_FILL);
     }
     bind(TG.main); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -261,21 +266,21 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
     p = use('obj'); p.set({ uOccN: 0 }); each((o) => drawParts(o, p, (q) => q.g.kind === 'std', o.world()));
     if (groups.some((g) => g.list.length)) { p = use('inst'); p.set({ uOccN: 0 }); for (const g of groups) if (g.list.length) drawInst(g, p, true); }
     p = use('liq'); p.set({ uOccN: 0 }); each((o) => drawParts(o, p, (q) => q.g.kind === 'liquid', o.world()));
-    if (s.on) { p = use('soup'); p.set({ tNo: T.noise, uC: [POT[0], POT[1] + s.level, POT[2]], uBroth: s.broth, uSwirl: s.swirl, uR: SOUP_R, uBoil: s.boil, uFoam: s.foam, uOil: s.oil, uMix: s.mix, uSpin: [s.turn, clamp(s.spin * 0.34, -1.5, 1.5)], uShade: 1, uDeep: 0.45, uDome: hump(), uShd: 1, uRip: rip }); M.soup.draw(); }
-    const pool = (c, r, broth, oil, deep) => { p = use('soup'); p.set({ tNo: T.noise, uC: [c[0], c[1], c[2]], uBroth: broth, uSwirl: broth, uR: r, uBoil: 0, uFoam: 0, uOil: oil, uMix: 0, uSpin: [0, 0], uShade: 1, uDeep: deep, uDome: 0, uShd: 1, uRip: STILL }); M.soup.draw(); };
+    if (s.on) { p = use('soup'); p.set({ tNo: T.noise, uC: [POT[0], POT[1] + s.level, POT[2]], uBroth: s.broth, uSwirl: s.swirl, uR: SOUP_R, uBoil: s.boil, uBub: s.fizz, uFoam: s.foam, uOil: s.oil, uMix: cut(s.mix), uWind: s.wind, uSpin: [s.turn, clamp(s.spin * 0.34, -1.5, 1.5)], uShade: 1, uDeep: 0.45, uDome: hump(), uShd: 1, uRip: rip }); M.soup.draw(); }
+    const pool = (c, r, broth, oil, deep) => { p = use('soup'); p.set({ tNo: T.noise, uC: [c[0], c[1], c[2]], uBroth: broth, uSwirl: broth, uR: r, uBoil: 0, uBub: st.t * 0.9, uFoam: 0, uOil: oil, uMix: 9, uWind: 0, uSpin: [0, 0], uShade: 1, uDeep: deep, uDome: 0, uShd: 1, uRip: STILL }); M.soup.draw(); };
     if (st.bowlSoup.on && st.bowlSoup.fill > 0.01 && nodes.bowl.shown()) { const y = mix(0.0155, 0.0545, st.bowlSoup.fill); pool(m4.pt(nodes.bowl.world(), [0, y, 0]), inner(BOWL_IN, y) * nodes.bowl.s, st.bowlSoup.broth, st.bowlSoup.oil, 0.4); }
     if (st.spoon.on && st.spoon.fill > 0.02 && nodes.ladle.shown()) { const c = cupSoup(); if (c) pool(c.at, c.r, s.broth, 0.5, 0.35); }
-    if (s.over > 0.005) { p = use('foam'); p.set({ tNo: T.noise, uC: POT, uOver: s.over, uPuff: s.puff, uBroth: s.broth, uAmt: s.over }); M.foam.draw(); }
-    if (door.shown() && door.glass !== false) { const m = st.man; p = use('door'); p.set({ uM: door.world(), tH: T.hai, tM: T.shade, tNo: T.noise, uBack: v3.mul([0.30, 0.50, 0.74], 1.15 * st.ext), uGlowPos: st.sweep, uMan: [0.403 + m.x + cam.px * 0.075 * m.follow, m.y, m.s, 0], uDist: m.dist, uManA: m.a, uRain: st.rain, uFlash: st.flash, uFog: [0.403 + m.x + cam.px * 0.075 * m.follow, 0.655 + m.y, 0.10, st.fog] }); M.glass.draw(); }
-    p = use('win'); p.set({ uM: m4.trs([0, 0, -1.84], [0, 0, 0, 1], 1), tCity: T.city, tNo: T.noise, uRain: st.rain, uWet: 1, uFlash: st.flash, uBack: v3.mul(ONE, 1.0 * st.ext) }); M.win.draw();
+    if (s.over > 0.005) { p = use('foam'); p.set({ tNo: T.noise, uC: POT, uOver: s.over, uPuff: s.puff, uBroth: s.broth }); M.foam.draw(); }
+    if (door.shown() && door.glass !== false) { const m = st.man; p = use('door'); p.set({ uM: door.world(), tH: T.hai, tM: T.shade, tNo: T.noise, uBack: v3.mul([0.30, 0.50, 0.74], 1.15 * st.ext), uGlowPos: st.sweep, uMan: [0.403 + m.x + cam.px * 0.075 * m.follow, m.y, m.s, 0], uDist: m.dist, uManA: m.a, uRain: st.slide, uFlash: st.flash, uFog: [0.403 + m.x + cam.px * 0.075 * m.follow, 0.655 + m.y, 0.10, st.fog] }); M.glass.draw(); }
+    p = use('win'); p.set({ uM: m4.trs([0, 0, -1.84], [0, 0, 0, 1], 1), tCity: T.city, tNo: T.noise, uFall: st.fall, uWet: 1, uFlash: st.flash, uBack: v3.mul(ONE, 1.0 * st.ext) }); M.win.draw();
     // 透明的東西：保留景深用的 alpha
     gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
     p = use('glass'); p.set({ uOccN: 0 }); gl.enable(gl.CULL_FACE); for (const f of [gl.FRONT, gl.BACK]) { gl.cullFace(f); each((o) => drawParts(o, p, (q) => q.g.kind === 'glass', o.world())); } gl.disable(gl.CULL_FACE);
     if (stream.b > 0) { p = use('stream'); p.set({ uA0: stream.from || [POT[0] + 0.004, POT[1] + 0.46, POT[2]], uA1: stream.to || [POT[0] - 0.012, level() - 0.001, POT[2] + 0.01], uW: stream.w, uCut0: stream.a, uCut1: Math.max(stream.a + 0.001, stream.b), uCol: stream.col, uSolid: stream.solid }); gl.depthMask(true); gl.bindVertexArray(null); G.strip(82); gl.depthMask(false); }
     const bill = (o, n = 1) => { p.set(o); G.strip(4); };
-    if (st.steam.pot > 0.01) { p = use('steam'); p.set({ tNo: T.noise, uRight: cam.right }); const a = st.steam.pot, r = Math.min(1.8, 0.8 + a * 0.35); for (let i = 0; i < 3; i++) bill({ uC: [POT[0] + [-0.035, 0.03, 0.0][i], POT[1] + 0.085, POT[2] + [-0.03, 0.0, 0.035][i]], uSz: [0.26 * r, 0.40 * r], uA: 0.42 * Math.min(2, a) * [0.8, 1, 0.8][i], uSeed: i * 3.7 + 0.4, uSpeed: 0.9 + a * 0.5 }); }
-    if (st.steam.bowl > 0.01 && nodes.bowl.shown()) { p = use('steam'); p.set({ tNo: T.noise, uRight: cam.right }); const c = m4.pt(nodes.bowl.world(), [0, 0.056, 0]), k = nodes.bowl.s; for (let i = 0; i < 2; i++) bill({ uC: [c[0] + [-0.012, 0.014][i] * k, c[1], c[2] + [-0.01, 0.012][i] * k], uSz: [0.13 * k, 0.24 * k], uA: 0.55 * st.steam.bowl, uSeed: i * 2.9 + 1.3, uSpeed: 0.8 }); }
-    if (st.steam.spoon > 0.01 && nodes.ladle.shown()) { p = use('steam'); p.set({ tNo: T.noise, uRight: cam.right }); const c = cupSoup()?.at || m4.pt(nodes.ladle.world(), [0, -0.003, 0]); for (let i = 0; i < 2; i++) bill({ uC: [c[0] + [-0.008, 0.009][i], c[1], c[2]], uSz: [0.075, 0.13], uA: 0.62 * st.steam.spoon, uSeed: i * 2.3 + 5.1, uSpeed: 0.9 }); }
+    if (st.steam.pot > 0.01) { p = use('steam'); p.set({ tNo: T.noise, uRight: cam.right }); const a = st.steam.pot, r = Math.min(1.8, 0.8 + a * 0.35); for (let i = 0; i < 3; i++) bill({ uC: [POT[0] + [-0.035, 0.03, 0.0][i], POT[1] + 0.085, POT[2] + [-0.03, 0.0, 0.035][i]], uSz: [0.26 * r, 0.40 * r], uA: 0.42 * Math.min(2, a) * [0.8, 1, 0.8][i], uSeed: i * 3.7 + 0.4, uRun: st.steam.run }); }
+    if (st.steam.bowl > 0.01 && nodes.bowl.shown()) { p = use('steam'); p.set({ tNo: T.noise, uRight: cam.right }); const c = m4.pt(nodes.bowl.world(), [0, 0.056, 0]), k = nodes.bowl.s; for (let i = 0; i < 2; i++) bill({ uC: [c[0] + [-0.012, 0.014][i] * k, c[1], c[2] + [-0.01, 0.012][i] * k], uSz: [0.13 * k, 0.24 * k], uA: 0.55 * st.steam.bowl, uSeed: i * 2.9 + 1.3, uRun: st.t * 0.8 }); }
+    if (st.steam.spoon > 0.01 && nodes.ladle.shown()) { p = use('steam'); p.set({ tNo: T.noise, uRight: cam.right }); const c = cupSoup()?.at || m4.pt(nodes.ladle.world(), [0, -0.003, 0]); for (let i = 0; i < 2; i++) bill({ uC: [c[0] + [-0.008, 0.009][i], c[1], c[2]], uSz: [0.075, 0.13], uA: 0.62 * st.steam.spoon, uSeed: i * 2.3 + 5.1, uRun: st.t * 0.9 }); }
     gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
     if (st.flame > 0.01) { p = use('flame'); p.set({ tNo: T.noise }); const f = Math.min(1.6, st.flame); for (let i = 0; i < 34; i++) { const a = i / 34 * 6.2832 + 0.05 + 0.03 * Math.sin(i * 5.1), c = Math.cos(a), s = Math.sin(a), w = 0.86 + 0.14 * Math.sin(st.t * 9.1 + i * 2.7) * Math.sin(st.t * 5.3 + i); bill({ uC: [POT[0] + c * 0.050, 0.0365, POT[2] + s * 0.050], uUp: v3.norm([c, 0.30 + 0.10 * Math.sin(i * 3.7), s]), uSz: [0.0150, (0.018 + 0.038 * f) * w * (0.88 + 0.12 * Math.sin(i * 7.3))], uA: Math.min(1, f * 1.3), uSeed: i * 1.7 }); } }
     if (lampNow > 0.05 && st.dust > 0) { p = use('dust'); p.set({ uA: st.dust, uPx: H * 1.6 }); G.points(150); }
@@ -293,17 +298,21 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   /* 紙條：把玩家的那句話寫在紙上 */
   const paintSlip = async (text, font) => {
     const c = document.createElement('canvas'), x = c.getContext('2d'), img = await picture('slip_a.webp'); c.width = 2048; c.height = 1176; x.drawImage(img, 0, 0, 2048, 1176); x.translate(16, 9);   // 紙只用到貼圖左上的四分之一
-    if (text) { if (document.fonts?.load) await document.fonts.load(`64px ${font}`, text).catch(() => {}); let n = 96, ls; do { n -= 4; x.font = `400 ${n}px ${font}`; ls = []; for (const part of text.match(/[^，。？！…、]+[，。？！…、]*|[，。？！…、]+/g) || [text]) { let s = ls.length && x.measureText(ls[ls.length - 1] + part).width <= 850 && ls[ls.length - 1].length + part.length <= 9 ? ls.pop() : ''; for (const ch of part) { if (x.measureText(s + ch).width > 850 && !'，。、？！…'.includes(ch)) { ls.push(s); s = ch; } else s += ch; } ls.push(s); } var wide = Math.max(...ls.map((l) => x.measureText(l).width - (/[，。、？！…]$/.test(l) ? n * 0.55 : 0))); } while (ls.length * n * 1.5 > 470 || wide > 826); const left = Math.max(80, (992 - wide) / 2 - 8); x.fillStyle = 'rgba(38,26,22,.97)'; x.strokeStyle = 'rgba(38,26,22,.55)'; x.lineWidth = n * 0.028; x.textBaseline = 'middle'; ls.forEach((l, i) => { const a = left + (i % 2) * 6, b = 294 + (i - (ls.length - 1) / 2) * n * 1.5; x.fillText(l, a, b); x.strokeText(l, a, b); }); }
+    if (text) {
+      if (document.fonts?.load) await document.fonts.load(`64px ${font}`, text).catch(() => {}); let n, ls, wide; const width = (l, k = 0.55) => x.measureText(l).width - (/[，。、？！…]$/.test(l) ? n * k : 0);
+      const put = (size, cut) => { n = size; x.font = `400 ${n}px ${font}`; ls = []; for (const p of phrases(text)) { const l = ls[ls.length - 1]; if (l && width(l + p, 1) <= 850 && l.length + p.length <= 9) ls[ls.length - 1] += p; else ls.push(...(cut ? breakInto(p, (w) => width(w, 1), 850) : [p])); } wide = Math.max(...ls.map((l) => width(l))); return ls.length * n * 1.5 <= 470 && wide <= 826; };
+      for (let k = 92, cut = false; !put(k, cut) && k > 20;) { k -= 4; if (!cut && k < 72) { cut = true; k = 92; } }                           // 先把字縮小一點，讓每個短句各佔一行；還是放不下，才在詞和詞中間換行
+      const left = Math.max(80, (992 - wide) / 2 - 8); x.fillStyle = 'rgba(38,26,22,.97)'; x.strokeStyle = 'rgba(38,26,22,.55)'; x.lineWidth = n * 0.028; x.textBaseline = 'middle'; ls.forEach((l, i) => { const a = left + (i % 2) * 6, b = 294 + (i - (ls.length - 1) / 2) * n * 1.5; x.fillText(l, a, b); x.strokeText(l, a, b); }); }
     const t = G.texImage(c, { srgb: true }); if (T.slip.own) gl.deleteTexture(T.slip.a); T.slip = { a: t, n: T.slip.n, own: 1 };
   };
 
   /* ---------- 時間 ---------- */
   const hooks = new Set(), after = new Set(), halt = () => { hooks.clear(); tweens.length = 0; stream.on = 0; stream.a = stream.b = 0; };   // after：鏡頭動完才做的事（介面跟著東西走）
   function update(dt) {
-    st.t += dt; stepTweens(dt); for (const h of hooks) h(dt, st.t); stepLamp(dt); stepPieces(dt); stepStream(dt); for (let i = 0; i < 6; i++) rip[i * 4 + 2] += dt;
+    st.t += dt; st.slide += (st.rain - st.slide) * (1 - Math.exp(-dt * 1.6)); st.fall += st.slide * dt; st.steam.run += (0.9 + st.steam.pot * 0.5) * dt; stepTweens(dt); for (const h of hooks) h(dt, st.t); stepLamp(dt); stepPieces(dt); stepStream(dt); for (let i = 0; i < 6; i++) rip[i * 4 + 2] += dt;
     if (st.soup.boil > 0.15 && Math.random() < dt * 5 * st.soup.boil) ripple(POT[0] + (Math.random() - 0.5) * 0.15, POT[2] + (Math.random() - 0.5) * 0.15, 0.3 * st.soup.boil);
     // 鐘：故事開始的時候是兩點十七分，之後照真的時間走；skip 是小火慢慢煮的時候跳過的分鐘數。還沒開始（run）就停在同一分鐘裡
-    st.sec = st.run ? st.sec + dt : (st.sec + dt) % 60; const sec = Math.floor(st.sec), f = Math.min(1, (st.sec - sec) * 9), ss = sec - 1 + f + 0.12 * Math.sin(f * 3.14), mm = 17 + st.skip + st.sec / 60; nodes.hourhand.q = quat.axis([0, 0, 1], (2 + mm / 60) * -30); nodes.minutehand.q = quat.axis([0, 0, 1], mm * -6); nodes.sechand.q = quat.axis([0, 0, 1], (ss % 60) * -6);
+    st.sec = st.run ? st.sec + dt : (st.sec + dt) % 60; const sec = Math.floor(st.sec); if (sec !== beat) { beat = sec; onSecond(st.sec - sec); } const f = Math.min(1, (st.sec - sec) * 9), ss = sec - 1 + f + 0.12 * Math.sin(f * 3.14), mm = 17 + st.skip + st.sec / 60; nodes.hourhand.q = quat.axis([0, 0, 1], (2 + mm / 60) * -30); nodes.minutehand.q = quat.axis([0, 0, 1], mm * -6); nodes.sechand.q = quat.axis([0, 0, 1], (ss % 60) * -6);
     stepCam(dt); for (const f of after) f(dt);
   }
   let run = false, last = 0, acc = 0, cnt = 0, cool = 0;
@@ -321,5 +330,5 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   resize(); update(0.001);
   // 門開 a 度：繞著外側的門邊轉，才不會卡進門框
   const DOOR = [...nodes.door.pos], openDoor = (a) => { const q = quat.euler(0, a, 0), h = [0, 0, -0.021]; nodes.door.q = q; nodes.door.pos = v3.add(DOOR, v3.sub(h, quat.rot(q, h))); };
-  return { G, st, nodes, slices, extras, openDoor, cam, to, shoot, focusOn, place, facing, project, ground, get aspect() { return aspect; }, hit, swing, ripple, drop, split, heap, launch, level, garnish, paintSlip, stream, load, later, hooks, after, halt, start, stop, update, render, resize, setSize, pointer, photo, groups, T, onSplash: (f) => { onSplash = f; }, get lampNow() { return lampNow; }, get info() { return { W, H, scale, Q, half, samples: cfg.ms }; }, clearPieces: () => groups.forEach((g) => { g.list = []; }) };
+  return { G, st, nodes, slices, extras, openDoor, cam, to, shoot, focusOn, place, facing, project, ground, get aspect() { return aspect; }, hit, swing, ripple, drop, split, heap, launch, level, garnish, paintSlip, stream, load, later, hooks, after, halt, start, stop, update, render, resize, setSize, pointer, photo, groups, T, onSplash: (f) => { onSplash = f; }, onSecond: (f) => { onSecond = f; }, get lampNow() { return lampNow; }, get info() { return { W, H, scale, Q, half, samples: cfg.ms }; }, clearPieces: () => groups.forEach((g) => { g.list = []; }) };
 }

@@ -34,7 +34,7 @@ async function boot() {
 
   const snd = createSound(), ui = createUI(W, { reduced, onStart: () => snd.unlock(), onWrite: wholeFonts });
   const night = createNight(W, ui, snd, { reduced, onAct: (S) => tonight.set({ ...S, at: Date.now() }) });
-  snd.mute(!!silent.get()); ui.auto = !manual.get(); W.onSplash((r) => snd.plop(r));
+  snd.mute(!!silent.get()); ui.auto = !manual.get(); W.onSplash((r) => snd.plop(r)); W.onSecond((late) => snd.tock(late));
   // 接電話、切出去再回來，手機會把聲音停掉；再碰一下畫面就接回來
   for (const k of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, () => { if (snd.on) snd.unlock(); }, true);
   // 頁面更新時把進度帶過去；玩家自己寫的句子不帶

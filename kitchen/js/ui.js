@@ -2,7 +2,7 @@
    night.js 只說「現在要問什麼」，畫面長什麼樣、怎麼點都在這裡。
    字幕的時間跟著 3D 畫面走，所以切到別的分頁時，故事會停下來等。 */
 import { T } from './story.js';
-import { phrases } from './text.js';
+import { phrases, words } from './text.js';
 
 export const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 export const lines = (tag, cls, text) => { const e = el(tag, cls); for (const p of phrases(text)) e.append(el('span', 'ph', p)); return e; };
@@ -28,12 +28,17 @@ export function createUI(W, { reduced = false, onStart = () => {}, onWrite = () 
 
   /* ---------- 字幕 ---------- */
   const drop = (b) => { if (b.classList.contains('out')) return; b.classList.add('out'); setTimeout(() => { b.remove(); text(); }, 340); };
+  // 一個短句差一點塞不進一行時，字先縮小一點，不要讓最後一兩個字自己掉到下一行。真的太長（自己寫的那一句）才換行：兩行差不多長，也不會斷在詞的中間
+  const fit = (b, p) => {
+    b.classList.add('one'); const k = sayBox.clientWidth / Math.max(1, ...[...p.children].map((e) => e.offsetWidth)); if (k >= 1) return; if (k > 0.74) { b.style.fontSize = Math.floor(parseFloat(getComputedStyle(b).fontSize) * k * 10) / 10 + 'px'; return; }
+    b.classList.remove('one'); for (const ph of p.children) { const c = [...ph.children]; let i = 0; for (const s of words(ph.textContent)) { const w = el('span', 'ph'); w.append(...c.slice(i, i += [...s].length)); ph.append(w); } }
+  };
   function say(str, o = {}) {
-    line?.end(); for (const b of sayBox.children) drop(b);
+    line?.end(); const over = !!sayBox.querySelector('.line:not(.out)'); for (const b of sayBox.children) drop(b);
     const who = o.who || 'n', b = el('div', `line ${who}${o.big ? ' big' : ''}${o.dim ? ' dim' : ''}`), p = el('p'), name = T.names[who]; if (name) b.append(el('p', 'who', name)); p.setAttribute('aria-hidden', 'true');
     // 一個字一個字出現；他說話比較慢，遇到標點會停一下
-    let t = 0; const per = o.quick ? 0.05 : who === 'n' ? 0.040 : 0.078; for (const ph of phrases(str)) { const w = el('span', 'ph'); p.append(w); for (const c of ph) { const s = el('b', '', c); s.style.animationDelay = t.toFixed(2) + 's'; w.append(s); t += per + (who === 'n' ? 0 : '，、'.includes(c) ? 0.14 : '。？！…'.includes(c) ? 0.12 : 0); } }
-    b.append(p); if (!hinted && !o.dim) { hinted = true; b.append(el('b', 'more', T.ui.tap)); b.lastChild.style.animationDelay = '1.2s'; } sayBox.append(b); live.textContent = (name ? name + '：' : '') + str; text();
+    let t = over ? 0.12 : 0; const per = o.quick ? 0.05 : who === 'n' ? 0.040 : 0.078; for (const ph of phrases(str)) { const w = el('span', 'ph'); p.append(w); for (const c of ph) { const s = el('b', '', c); s.style.animationDelay = t.toFixed(2) + 's'; w.append(s); t += per + (who === 'n' ? 0 : '，、'.includes(c) ? 0.14 : '。？！…'.includes(c) ? 0.12 : 0); } }
+    b.append(p); if (!hinted && !o.dim) { hinted = true; b.append(el('b', 'more', T.ui.tap)); b.lastChild.style.animationDelay = '1.2s'; } sayBox.append(b); fit(b, p); live.textContent = (name ? name + '：' : '') + str; text();
     const n = [...str].length, total = Math.max(o.min || 0, t + 0.3 + (o.quick ? 0.55 : 0.95) + n * (o.quick ? 0.05 : 0.082));
     return new Promise((ok) => {
       const L = { t: 0, end() { if (L.over) return; L.over = true; if (line === L) line = null; b.classList.remove('wait'); if (!o.stay) setTimeout(() => drop(b), 160); ok(); },
