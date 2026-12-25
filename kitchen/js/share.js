@@ -20,23 +20,29 @@ async function copy(s) {
 }
 
 const SERIF = '"Noto Serif TC","Songti TC","PMingLiU",serif', SANS = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
-const KIN = '，。、？！：；」』）…';                                      // 不放在行首的標點
-export function wrap(x, text, max) {
-  const fit = (s) => x.measureText(s).width <= max, out = []; let s = '';
-  for (const p of phrases(text)) { if (fit(s + p)) { s += p; continue; } if (s) out.push(s); s = ''; for (const c of p) { if (fit(s + c) || KIN.includes(c)) s += c; else { out.push(s); s = c; } } }
-  if (s) out.push(s); return out;
-}
+const KIN = '，。、？！：；」』）…', TURNED = /[「」『』（）…—～0-9A-Za-z]/;      // 不放在行首的標點；直排時要轉九十度的字
+const paint = (x, c, y, size, ch) => { if (!TURNED.test(ch)) return x.fillText(ch, c, y); x.save(); x.translate(c, y - size * 0.02); x.rotate(Math.PI / 2); x.fillText(ch, 0, 0); x.restore(); };
+// 直排：照標點換行，一行最多 n 個字
+const columns = (text, n) => {
+  const out = []; let s = [];
+  for (const p of phrases(text)) { const w = [...p]; if (s.length + w.length <= n) { s.push(...w); continue; } if (s.length) out.push(s); s = []; for (const c of w) { if (s.length < n || KIN.includes(c)) s.push(c); else { out.push(s); s = [c]; } } }
+  if (s.length) out.push(s); return out;
+};
 
-/* 圖卡：上半是門外的影子，下半是兩個人各說的一句話 */
+/* 圖卡：中間是那扇門，他的話寫在右邊，你的話寫在左邊，像門聯 */
 export function card(photo, his, mine) {
   const W = 1080, H = 1350, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = W; c.height = H; x.drawImage(photo, 0, 0, W, H);
-  let g = x.createLinearGradient(0, H * 0.40, 0, H); g.addColorStop(0, 'rgba(16,12,10,0)'); g.addColorStop(0.34, 'rgba(16,12,10,.78)'); g.addColorStop(1, 'rgba(16,12,10,.96)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  x.textBaseline = 'alphabetic'; const L = 92, max = W - L * 2;
-  const say = (who, text, y, col) => { x.fillStyle = col; x.font = `500 28px ${SANS}`; x.fillText(who, L, y); x.fillStyle = '#F8F4EF'; x.font = `500 48px ${SERIF}`; const ls = wrap(x, text, max); ls.forEach((l, i) => x.fillText(l, L, y + 66 + i * 70)); return y + 66 + (ls.length - 1) * 70; };
-  x.font = `500 48px ${SERIF}`; const n = wrap(x, his, max).length + wrap(x, mine, max).length; let y = H - 250 - (n - 2) * 70 - 172;
-  y = say(T.names.g, his, y, '#D9A49B'); say(T.names.y, mine, y + 92, '#A9C0CC');
+  let g = x.createLinearGradient(0, 0, W, 0); for (const [k, a] of [[0, 0.80], [0.17, 0.62], [0.30, 0], [0.70, 0], [0.83, 0.62], [1, 0.80]]) g.addColorStop(k, `rgba(13,10,8,${a})`); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  g = x.createLinearGradient(0, H * 0.78, 0, H); g.addColorStop(0, 'rgba(13,10,8,0)'); g.addColorStop(0.62, 'rgba(13,10,8,.90)'); g.addColorStop(1, 'rgba(13,10,8,.96)'); x.fillStyle = g; x.fillRect(0, H * 0.78, W, H * 0.22);
+  x.textBaseline = 'middle'; x.textAlign = 'center';
+  // 從右往左排：第一行在最右邊
+  const top = 128, write = (who, text, right, col) => {
+    let size = 54, ls; for (;;) { ls = columns(text, Math.floor((H - top - 60 - 236) / (size * 1.17))); if (ls.length * size * 1.36 <= 196 || size <= 34) break; size -= 2; } const step = size * 1.36, first = right ? W - 104 + (ls.length - 1) * step * 0.34 : 104 + (ls.length - 1) * step * 0.66;
+    x.fillStyle = col; x.font = `500 25px ${SANS}`; [...who].forEach((ch, i) => paint(x, first, top - 34 + i * 31, 25, ch)); const y0 = top - 34 + [...who].length * 31 + 34; x.fillStyle = '#F8F4EF'; x.font = `500 ${size}px ${SERIF}`; x.shadowColor = 'rgba(10,8,6,.9)'; x.shadowBlur = 16; ls.forEach((l, k) => l.forEach((ch, i) => paint(x, first - k * step, y0 + i * size * 1.17, size, ch))); x.shadowBlur = 0;
+  };
+  write(T.names.g, his, true, '#E6B4AB'); write(T.names.y, mine, false, '#B3CBD8');
   // 品牌的圓：右上角留一個缺口
-  const cx = L + 19, cy = H - 86; x.strokeStyle = '#C98F86'; x.lineWidth = 3; x.lineCap = 'round'; x.beginPath(); x.arc(cx, cy, 18, -0.42, -0.42 + Math.PI * 2 - 0.62); x.stroke();
-  x.fillStyle = 'rgba(248,244,239,.9)'; x.font = `500 28px ${SERIF}`; x.fillText('靈魂配方　' + T.title, L + 56, cy + 10); x.textAlign = 'right'; x.fillStyle = 'rgba(248,244,239,.72)'; x.font = `400 26px ${SANS}`; x.fillText('敲你門的人，會說什麼？', W - L, cy + 10); x.textAlign = 'left';
+  const cx = 84, cy = H - 76; x.strokeStyle = '#E6B4AB'; x.lineWidth = 3; x.lineCap = 'round'; x.beginPath(); x.arc(cx, cy, 18, -0.42, -0.42 + Math.PI * 2 - 0.62); x.stroke();
+  x.textAlign = 'left'; x.fillStyle = 'rgba(248,244,239,.92)'; x.font = `500 28px ${SERIF}`; x.fillText('靈魂配方　' + T.title, cx + 38, cy + 1); x.textAlign = 'right'; x.fillStyle = 'rgba(248,244,239,.78)'; x.font = `400 26px ${SANS}`; x.fillText(T.cardAsk, W - 66, cy + 1); x.textAlign = 'left';
   return c;
 }

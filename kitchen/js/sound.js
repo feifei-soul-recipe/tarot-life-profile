@@ -5,7 +5,7 @@ const SCALE = [62, 64, 66, 69, 71, 74, 76, 78, 81, 83];                  // D �
 export const cardNote = (n) => SCALE[(n * 7) % 10];
 
 export function createSound() {
-  let ctx = null, out, room, dry, muted = false, white, pink, brown, timer = 0; const lv = { rain: 0, boil: 0, flame: 0, tone: 0, lid: 0, pour: 0, heart: 0, clock: 0 }, g = {}; let nextDrip = 0, nextHeart = 0, nextTick = 0, tock = 0;
+  let ctx = null, out, room, dry, muted = false, white, pink, brown, timer = 0; const lv = { rain: 0, boil: 0, flame: 0, tone: 0, lid: 0, pour: 0, stir: 0, blow: 0, heart: 0, clock: 0 }, g = {}; let nextDrip = 0, nextHeart = 0, nextTick = 0, tock = 0;
   const noise = (sec, kind) => { const n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); let a = 0, p = [0, 0, 0, 0, 0, 0]; for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; if (kind === 'white') d[i] = w; else if (kind === 'brown') { a = (a + 0.02 * w) / 1.02; d[i] = a * 3.5; } else { p[0] = 0.99765 * p[0] + w * 0.099046; p[1] = 0.963 * p[1] + w * 0.2965164; p[2] = 0.57 * p[2] + w * 1.0526913; d[i] = (p[0] + p[1] + p[2] + w * 0.1848) * 0.22; } } const f = Math.floor(ctx.sampleRate * 0.05); for (let i = 0; i < f; i++) { const k = i / f; d[i] = d[i] * k + d[n - f + i] * (1 - k); } return b; };
   const gain = (v, to) => { const n = ctx.createGain(); n.gain.value = v; n.connect(to); return n; };
   const filt = (type, f, q, to) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; n.connect(to); return n; };
@@ -26,12 +26,14 @@ export function createSound() {
     g.tone = gain(0, dry); for (const [f, v] of [[60, 0.020], [120, 0.011], [180, 0.004]]) { const o = ctx.createOscillator(); o.frequency.value = f; o.connect(gain(v, g.tone)); o.start(); }
     g.boil = gain(0, dry); loop(brown, filt('lowpass', 240, 0.8, gain(0.85, g.boil)), 1.15); g.hiss = gain(0, dry); loop(white, filt('highpass', 3600, 0.4, gain(0.05, g.hiss))); g.flame = gain(0, dry); loop(pink, filt('bandpass', 380, 0.5, gain(0.16, g.flame)), 0.7);
     g.pour = gain(0, dry); loop(pink, filt('bandpass', 1250, 1.1, gain(0.22, g.pour)), 1.1);
+    // 湯勺刮過鍋底、吹涼的那口氣
+    g.stir = gain(0, dry); loop(pink, filt('bandpass', 640, 0.9, gain(0.30, g.stir)), 0.8); loop(brown, filt('lowpass', 340, 0.6, gain(0.30, g.stir)), 1.4); g.blow = gain(0, dry); loop(pink, filt('bandpass', 1050, 0.45, gain(0.26, g.blow)), 1.2); loop(white, filt('highpass', 4200, 0.3, gain(0.022, g.blow)));
     timer = setInterval(tick, 90); nextDrip = ctx.currentTime + 1;
     document.addEventListener('visibilitychange', () => { document.hidden ? ctx.suspend() : ctx.resume(); });
   }
   const ramp = (p, v, t) => { const n = ctx.currentTime; p.cancelScheduledValues(n); p.setValueAtTime(p.value, n); p.linearRampToValueAtTime(v, n + Math.max(0.01, t)); };
   // 各種底噪的音量：雨要輕，敲門才聽得清楚
-  const LEVEL = { rain: 0.13, tone: 0.8, flame: 0.28, pour: 0.7 }, MASTER = 1.6;
+  const LEVEL = { rain: 0.13, tone: 0.8, flame: 0.28, pour: 0.7, stir: 0.42, blow: 0.6 }, MASTER = 1.6;
   const set = (k, v, t = 0.8) => { lv[k] = v; if (!ctx) return; if (k === 'boil') { ramp(g.boil.gain, 0.05 * v + 0.36 * v * v, t); ramp(g.hiss.gain, Math.max(0, v - 0.55) * 1.6, t); } else if (g[k]) ramp(g[k].gain, v * (LEVEL[k] ?? 1), t); };
 
   // 一次性的聲音：正弦滑音、噪音短擊、金屬泛音
@@ -66,6 +68,15 @@ export function createSound() {
     knock(times, v = 1) { if (!ctx) return; const t = now(0.02); times.forEach((d, i) => { const k = t + d, a = v * [0.92, 0.80, 1][i % 3] * rnd(0.95, 1.05); blip(k, 168, 92, 0.085, 0.62 * a, { wet: 0.9 }); blip(k, 320, 240, 0.045, 0.22 * a, { wet: 0.8 }); blip(k, 505, 420, 0.040, 0.20 * a, { wet: 0.8, type: 'triangle' }); hit(k, 'bandpass', 760, 0.9, 0.026, 0.42 * a, { wet: 0.8 }); for (const f of [2840, 3910, 5230]) blip(k + 0.004, f * rnd(0.99, 1.01), f, 0.055, 0.010 * a, { wet: 0.7 }); }); },
     chop(v = 1) { if (!ctx) return; const t = now(); hit(t, 'bandpass', 2700, 0.8, 0.050, 0.20 * v, { at: 0.020, p: -0.2, wet: 0.2 }); const k = t + 0.058; blip(k, 248, 176, 0.060, 0.40 * v, { p: -0.2, wet: 0.5 }); blip(k, 560, 470, 0.028, 0.16 * v, { p: -0.2, wet: 0.4 }); hit(k, 'highpass', 2300, 0.5, 0.009, 0.24 * v, { p: -0.2 }); hit(k + 0.05, 'bandpass', 1300, 1.2, 0.030, 0.05 * v, { p: -0.15 }); },
     plop(r = 0.012) { if (!ctx) return; const t = now(), k = Math.min(1, r / 0.014), f = 760 - 420 * k; blip(t, f, f * 0.55, 0.05 + 0.05 * k, 0.05 + 0.17 * k, { p: 0.25, wet: 0.5, at: 0.004 }); blip(t + 0.035, f * 0.8, f * 1.7, 0.05, 0.03 + 0.07 * k, { p: 0.25, wet: 0.5 }); hit(t, 'bandpass', 1900, 0.7, 0.05, 0.04 + 0.07 * k, { p: 0.25 }); },
+    // 煮菜的手邊聲音：瓦斯爐點火、旁邊切料、碗盤碰到檯面、敲蛋、舀湯、喝一口
+    spark(v = 1) { if (!ctx) return; const t = now(); hit(t, 'highpass', 3400, 0.8, 0.007, 0.34 * v, { p: 0.2, wet: 0.35 }); hit(t + 0.004, 'bandpass', 1500, 1.4, 0.012, 0.16 * v, { p: 0.2 }); },
+    ignite(v = 1) { if (!ctx) return; const t = now(); hit(t, 'lowpass', 460, 0.6, 0.34, 0.60 * v, { at: 0.050, p: 0.2, wet: 0.4, buf: brown }); hit(t, 'bandpass', 820, 0.6, 0.17, 0.20 * v, { at: 0.030, p: 0.2, buf: pink }); blip(t, 98, 58, 0.24, 0.24 * v, { at: 0.030, p: 0.2 }); },
+    mince(n = 6) { if (!ctx) return; for (let i = 0; i < n; i++) { const k = now(i * 0.125 + rnd(0.016)), v = rnd(0.7, 1); blip(k, 262, 188, 0.046, 0.17 * v, { p: 0.1, wet: 0.45 }); hit(k, 'highpass', 2500, 0.5, 0.008, 0.10 * v, { p: 0.1 }); } },
+    clink(v = 1) { if (!ctx) return; const t = now(); metal(t, rnd(2280, 2480), 0.090, 0.034 * v, { p: 0.2, wet: 0.5, r: [1, 1.47, 2.09] }); blip(t, 205, 148, 0.050, 0.17 * v, { p: 0.2, wet: 0.4 }); hit(t, 'bandpass', 1700, 1, 0.012, 0.08 * v, { p: 0.2 }); },
+    pick(v = 1) { if (!ctx) return; hit(now(), 'bandpass', rnd(1500, 2100), 1.1, 0.020, 0.07 * v, { p: 0.15 }); },
+    crack(v = 1) { if (!ctx) return; const t = now(); for (const [d, a] of [[0, 1], [0.030, 0.55], [0.075, 0.7], [0.105, 0.35]]) hit(t + d, 'bandpass', rnd(2600, 4200), 1.3, 0.013, 0.30 * a * v, { p: 0.2, wet: 0.35 }); blip(t, 420, 300, 0.030, 0.10 * v, { p: 0.2 }); },
+    scoop(v = 1) { if (!ctx) return; const t = now(); hit(t, 'bandpass', 760, 0.8, 0.17, 0.17 * v, { at: 0.040, p: 0.2, buf: pink }); blip(t + 0.05, 330, 560, 0.090, 0.10 * v, { at: 0.010, p: 0.2 }); blip(t + 0.15, 450, 690, 0.060, 0.05 * v, { p: 0.25 }); },
+    sip(v = 1) { if (!ctx) return; const t = now(), s = ctx.createBufferSource(), a = ctx.createGain(), f = filt('bandpass', 900, 1.6, a); s.buffer = pink; f.frequency.setValueAtTime(850, t); f.frequency.exponentialRampToValueAtTime(2300, t + 0.34); a.gain.setValueAtTime(0.0001, t); for (let i = 1; i < 13; i++) a.gain.linearRampToValueAtTime((i % 2 ? 0.20 : 0.09) * v * Math.sin(i / 13 * Math.PI), t + i * 0.030); a.gain.linearRampToValueAtTime(0.0001, t + 0.42); send(a, 0.15); s.connect(f); s.start(t, rnd(1.5)); s.stop(t + 0.5); blip(t + 0.62, 190, 120, 0.070, 0.10 * v, { at: 0.012, wet: 0.1 }); },
     sizzle(sec = 0.7, v = 1) { if (!ctx) return; hit(now(), 'highpass', 3300, 0.4, sec, 0.10 * v, { at: 0.03, p: 0.3 }); },
     drawer(sec = 0.55, v = 1) { if (!ctx) return; const t = now(), n = Math.floor(sec / 0.028); for (let i = 0; i < n; i++) hit(t + i * 0.028 + rnd(0.01), 'bandpass', rnd(380, 760), 1.6, 0.035, rnd(0.04, 0.11) * v * Math.sin((i + 0.5) / n * Math.PI), { buf: pink, p: -0.3, wet: 0.35 }); blip(t + sec, 150, 98, 0.09, 0.20 * v, { p: -0.3, wet: 0.6 }); hit(t + sec, 'bandpass', 620, 1, 0.03, 0.12 * v, { p: -0.3 }); },
     lock(v = 1) { if (!ctx) return; const t = now(); hit(t, 'highpass', 2400, 0.7, 0.010, 0.16 * v, { p: -0.25, wet: 0.7 }); metal(t, 1240, 0.06, 0.05 * v, { p: -0.25, wet: 0.9 }); blip(t + 0.075, 210, 130, 0.07, 0.26 * v, { p: -0.25, wet: 0.9 }); hit(t + 0.075, 'bandpass', 1500, 1, 0.014, 0.20 * v, { p: -0.25 }); metal(t + 0.078, 880, 0.10, 0.06 * v, { p: -0.25, wet: 0.9 }); },
@@ -80,7 +91,7 @@ export function createSound() {
     note(m, v = 0.5, d = 0, dec = 2.6) { if (!ctx) return; const t = now(d), f = 440 * 2 ** ((m - 69) / 12), e = ctx.createGain(); e.connect(gain(0.55, dry)); e.connect(gain(1.5, room)); const lp = filt('lowpass', Math.min(5200, 700 + f * 2.2 + v * 1400), 0.3, e); for (let i = 1; i <= 6; i++) { const o = ctx.createOscillator(), a = ctx.createGain(); o.frequency.value = f * i * Math.sqrt(1 + 0.0004 * i * i) * rnd(0.9993, 1.0007); const k = v * 0.17 * [1, 0.55, 0.26, 0.15, 0.08, 0.05][i - 1]; a.gain.setValueAtTime(0.0001, t); a.gain.linearRampToValueAtTime(k, t + 0.012); a.gain.exponentialRampToValueAtTime(k * 0.32, t + dec * 0.22 / Math.sqrt(i)); a.gain.exponentialRampToValueAtTime(0.0001, t + dec / Math.sqrt(i)); o.connect(a); a.connect(lp); o.start(t); o.stop(t + dec / Math.sqrt(i) + 0.05); } hit(t, 'lowpass', 420, 0.5, 0.04, 0.05 * v, { wet: 0.6 }); },
     chord(ms, v = 0.4, gap = 0.09, dec = 4.2) { ms.forEach((m, i) => S.note(m, v * (1 - i * 0.04), i * gap, dec)); },
     melody(cards, v = 0.4, gap = 0.62) { cards.forEach((c, i) => S.note(cardNote(c) - 12, v * [1, 0.82, 0.9, 0.8, 0.95, 1][i % 6], i * gap * (i === 5 ? 1.12 : 1), 3)); },
-    hush(sec = 0.05) { if (!ctx) return; for (const k of ['rain', 'boil', 'flame', 'tone', 'lid', 'pour', 'heart', 'clock']) set(k, 0, sec); lv.lid = 0; drips = 0; },
+    hush(sec = 0.05) { if (!ctx) return; for (const k of ['rain', 'boil', 'flame', 'tone', 'lid', 'pour', 'stir', 'blow', 'heart', 'clock']) set(k, 0, sec); lv.lid = 0; drips = 0; },
     close() { clearInterval(timer); if (ctx) ctx.close(); ctx = null; },
   };
   return S;

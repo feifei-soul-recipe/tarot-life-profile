@@ -5,8 +5,8 @@ import { CARDS } from './cards.js';
 
 const FAMILY = { serif: 'Noto+Serif+TC:wght@500', sans: 'Noto+Sans+TC', hand: 'LXGW+WenKai+TC' };
 const glyphs = () => {
-  const seen = new Set('0123456789%：「」年月日'), walk = (v) => { if (typeof v === 'string') for (const c of v) seen.add(c); else if (typeof v === 'function') walk(v('')); else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
-  walk(T); walk(CARDS); return [...seen].filter((c) => c > ' ').sort().join('');
+  const seen = new Set('0123456789%：「」年月日靈魂配方　'), walk = (v) => { if (typeof v === 'string') for (const c of v) seen.add(c); else if (typeof v === 'function') walk(v('', '', '', '')); else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
+  walk(T); walk(CARDS); return [...seen].filter((c) => c > ' ' && c !== '\u200b').sort().join('');
 };
 const sheet = (q, first) => new Promise((ok) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `https://fonts.googleapis.com/css2?${q}&display=swap`; l.onload = l.onerror = ok; first ? document.head.prepend(l) : document.head.append(l); });
 

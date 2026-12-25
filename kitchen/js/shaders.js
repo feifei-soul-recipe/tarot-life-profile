@@ -4,9 +4,16 @@ const disk = (n) => Array.from({ length: n }, (_, i) => { const r = Math.sqrt((i
 export const VS = `
 in vec3 aP;in vec3 aN;in vec2 aU;in vec4 aC;in float aS;in vec2 aL;in vec4 iP;in vec4 iQ;
 uniform mat4 uM,uVP;uniform vec3 uPc;
+#ifdef LIQ
+uniform vec4 uTip;uniform float uTop;
+#endif
 out vec3 vW,vN;out vec2 vU,vL;out vec4 vC;out float vS;
 vec3 qr(vec4 q,vec3 v){vec3 t=2.*cross(q.xyz,v);return v+q.w*t+cross(q.xyz,t);}
 void main(){vec3 p=aP,n=aN;
+#ifdef LIQ
+// 罐子歪了，裡面的蜂蜜和麻油還是平的。uTip：往哪裡歪多少、剩下幾成、罐口多高
+if(uTop>0.){float h=p.y/uTop;p.y*=uTip.z;p.y=clamp(p.y+dot(p.xz,uTip.xy)*h,p.y*.12,uTip.w);}
+#endif
 #ifdef INST
 p=qr(iQ,(p-uPc)*iP.w)+iP.xyz;n=qr(iQ,n);
 #endif
@@ -41,6 +48,8 @@ float shadow(vec3 p,vec3 n,float nl){
  float z=c.w,T=uSR.z,k=1./(z*T);vec3 nc=(uSM*vec4(n,0.)).xyw,Nl=vec3(nc.xy*T,nc.z);float pn=dot(Nl,vec3(q*z*T,z));
  float a=ign(gl_FragCoord.xy+5.588238*uFr)*6.2831853,bs=.0012+.0019*min(4.,sqrt(max(0.,1.-nl*nl))/max(nl,.15));mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a));float b=0.,m=0.;
  #define ZR(u) clamp(pn/min(-1e-3,dot(Nl,vec3((u)*T,1.))),z-.08,z+.08)
+ /* 先看正中間：碗邊這種細細的東西，只靠周圍幾點會漏看，影子裡就會冒出亮點 */
+ float d0=lz(textureLod(tSD,q*.5+.5,0.).r);if(d0<ZR(q)-bs-.0008){b=d0;m=1.;}
  for(int i=0;i<NB;i++){vec2 u=q+R*DB[i]*.034*k;float d=lz(textureLod(tSD,u*.5+.5,0.).r);if(d<ZR(u)-bs-.0008){b+=d;m+=1.;}}
  if(m<.5)return 1.;b/=m;float w=clamp(.088*(z-b)/b,.0013,.040)*k,v=0.,g=uSR.y/(uSR.y-uSR.x);
  for(int i=0;i<NF;i++){vec2 u=q+R*DF[i]*w;v+=textureLod(tSC,vec3(u*.5+.5,g*(1.-uSR.x/(ZR(u)-bs))),0.);}return v/float(NF);}
@@ -90,7 +99,7 @@ void main(){
  oc=mix(1.,oc,.0);
 #endif
  gi*=oc;so*=oc;
- vec3 fd=uFP-vW;float f2=dot(fd,fd);vec3 fl=uFC*max(dot(N,fd)*inversesqrt(f2),0.)/(f2+.004);
+ vec3 fd=uFP-vW;float f2=dot(fd,fd);vec3 fl=uFC*max(dot(N,fd)*inversesqrt(f2),0.)/(f2+.004)*(1.-smoothstep(.070,.125,vW.y));
 #ifdef LIQ
  float th=mix(1.7,.55,nv);vec3 tr=pow(uCol,vec3(th*1.45)),bk=refract(-V,N,.72);vec3 c=env(vW,bk,.55)*tr*1.5+tr*lc*(sh*.20+.80*pow(max(dot(-V,L)*.5+.5,0.),3.)*(.35+.65*sh))*.55+uCol*uCol*(gi*.55+lc*df*.16);
 #else
@@ -105,23 +114,24 @@ void main(){
 
 /* 湯面：油珠、泡泡、漣漪、浮沫 */
 export const FS_SOUP = LIT + `
-in vec3 vW,vN;in vec2 vU;out vec4 o;uniform sampler2D tNo;uniform vec3 uC,uBroth,uSwirl;uniform float uR,uBoil,uFoam,uOil,uMix,uShade,uDeep,uShd;uniform vec4 uRip[6];
+in vec3 vW,vN;in vec2 vU;out vec4 o;uniform sampler2D tNo;uniform vec3 uC,uBroth,uSwirl;uniform float uR,uBoil,uFoam,uOil,uMix,uShade,uDeep,uShd;uniform vec2 uSpin;uniform vec4 uRip[6];
 vec2 h2(vec2 p){vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));a+=dot(a,a.yzx+33.33);return fract((a.xx+a.yz)*a.zy);}
-void main(){vec2 p=vW.xz-uC.xz;float rr=length(p)/uR;vec3 V=normalize(uEye-vW);vec2 n=vec2(0.);
+// uSpin：x 是整鍋轉了多少，y 是現在轉得多快（中間比外圈快一點，才會捲出漩渦）
+void main(){vec2 p0=vW.xz-uC.xz;float rr=length(p0)/uR,tw=uSpin.x+uSpin.y*(1.-rr)*(1.-rr);vec2 cs=vec2(cos(tw),sin(tw)),p=vec2(cs.x*p0.x+cs.y*p0.y,cs.x*p0.y-cs.y*p0.x);vec3 V=normalize(uEye-vW);vec2 n=vec2(0.),nr=vec2(0.);
  vec3 n1=texture(tNo,p*3.1+uT*vec2(.011,.017)).rgb-.5,n2=texture(tNo,p*7.3-uT*vec2(.021,.013)).rgb-.5;n+=(n1.xy*.055+n2.xy*.035)*(1.+uBoil*4.5);
- for(int i=0;i<6;i++){vec2 d=p-uRip[i].xy;float l=length(d)+1e-4,t=uRip[i].z,w=exp(-pow((l-t*.10)/.012,2.))*exp(-t*2.4)*uRip[i].w;n+=d/l*sin((l-t*.10)*420.)*w*.42;}
+ for(int i=0;i<6;i++){vec2 d=p0-uRip[i].xy;float l=length(d)+1e-4,t=uRip[i].z,w=exp(-pow((l-t*.10)/.012,2.))*exp(-t*2.4)*uRip[i].w;nr+=d/l*sin((l-t*.10)*420.)*w*.42;}
  // 油珠：小小的圓，聚在一起又散開
  float oil=0.;vec2 on=vec2(0.);for(int k=0;k<2;k++){float s=k==0?34.:62.;vec2 q=(p+n1.xy*.010+float(k)*.7)*s+vec2(uT*.02,uT*.013);vec2 c=floor(q);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=c+vec2(x,y),h=h2(g+float(k)*17.);vec2 d=q-(g+.5+(h-.5)*.62);float R=(.12+.34*h.x*h.y)*step(h.y,uOil),l=length(d);float e=1.-smoothstep(R-.05,R,l);oil=max(oil,e*.9);on+=d/(l+1e-3)*exp(-pow((l-R)/.05,2.))*step(.02,R)*.34;}}
  // 滾：泡泡鼓起、破掉
  float bub=0.,rim=0.;vec2 bn=vec2(0.);for(int k=0;k<2;k++){float s=k==0?26.:52.;vec2 q=p*s+float(k)*3.3;vec2 c=floor(q);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=c+vec2(x,y),h=h2(g+floor(uT*(.9+uBoil)+h2(g).x*7.)*1.7);float f=fract(uT*(.9+uBoil)+h2(g).x*7.);vec2 d=q-(g+.5+(h-.5)*.7);float on2=step(h.x,uBoil*.95+.03),R=(.14+.34*h.y)*sqrt(f)*on2,l=length(d);if(l<R){bn+=d/R*.95;bub=max(bub,.6);}rim=max(rim,exp(-pow((l-R)/.045,2.))*on2*step(.03,R));}}
  float fo=smoothstep(.42,.66,texture(tNo,p*5.2+uT*.006).b+texture(tNo,p*14.).b*.25-.12+uFoam*.55-(1.-smoothstep(.70,1.,rr))*.34*(1.-uFoam));fo=clamp(max(fo*step(.001,uFoam+.0001),smoothstep(.965,1.,rr)*.35),0.,1.);
- vec3 fc=texture(tNo,p*31.).rgb;n+=on*.5*(1.-fo)+bn*(1.-fo*.5)+(fc.xy-.5)*fo*.9;
+ vec3 fc=texture(tNo,p*31.).rgb;n+=on*.5*(1.-fo)+bn*(1.-fo*.5)+(fc.xy-.5)*fo*.9;n=vec2(cs.x*n.x-cs.y*n.y,cs.y*n.x+cs.x*n.y)+nr;
  vec3 Ng=normalize(vN);vec3 N=normalize(Ng+vec3(n.x,0.,n.y));vec3 L;vec3 lc=lamp(vW,L);float nl=max(dot(N,L),0.),sh=mix(1.,shadow(vW,Ng,max(dot(Ng,L),0.)),uShd),nv=max(dot(N,V),.02);
- float sw=smoothstep(-.10,.16,(texture(tNo,p*2.6+n1.xy*.35+vec2(uT*.012,0.)).r-.5)+uMix*.36-.18);vec3 alb=mix(uBroth,uSwirl,sw*step(.001,uMix));
+ float ar=textureLod(tNo,vec2(atan(p.y,p.x)/6.2831853+rr*.30,rr*1.15),1.2).r-.5;float sw=smoothstep(-.10,.16,mix(texture(tNo,p*2.6+n1.xy*.35+vec2(uT*.012,0.)).r-.5,ar,smoothstep(.05,.75,abs(uSpin.y)))+uMix*.36-.18);vec3 alb=mix(uBroth,uSwirl,sw*step(.001,uMix));
  float dp=smoothstep(1.,.45,rr);alb*=mix(vec3(1.06),alb/(max(alb.r,max(alb.g,alb.b))+.02),uDeep*(.45+.75*dp)*(1.-oil*.4));alb*=.92+.22*(n2.z+n1.z);alb=mix(alb,alb*vec3(1.22,1.06,.66)+vec3(.05,.030,.0),oil*.75);alb*=1.-.30*clamp(length(on),0.,1.);alb=mix(alb,mix(vec3(.86,.80,.68),alb,.28)*(.72+.5*fc.r),fo*.92);alb+=rim*.05;
  float wall=mix(1.,.62,smoothstep(.55,1.,rr))*uShade;vec3 c=alb*(lc*nl*mix(sh,1.,.12)+irr(N)*wall);
  c+=spec(vW,N,V,L,vec3(.022),mix(.07,.6,fo))*sh*.9+env(vW,reflect(-V,N),mix(.05,.7,fo))*iblF(vec3(.022),mix(.08,.7,fo),nv)*mix(1.,.6,smoothstep(.8,1.,rr))*uShade;
- vec3 fd=uFP-vW;c+=alb*uFC*.04;o=vec4(c,coc(vW));}`;
+ o=vec4(c,coc(vW));}`;
 
 export const VS_SOUP = `
 in vec3 aP;uniform mat4 uVP;uniform vec3 uC;uniform float uR,uT,uBoil,uDome;uniform sampler2D tNo;out vec3 vW,vN;out vec2 vU;
@@ -192,6 +202,9 @@ float h(float n){return fract(sin(n*127.1)*43758.5453);}
 void main(){float i=float(gl_VertexID);vec3 b=vec3(h(i)*2.2-1.1,h(i+.37)*1.0-.02,h(i+.71)*1.5-.95);float s=.25+h(i+.9);b+=vec3(sin(uT*.11*s+i)*.07,sin(uT*.07*s+i*1.7)*.06+fract(uT*.006*s+h(i+.2))*.10,cos(uT*.09*s+i*.6)*.07);vW=b;vA=.35+.65*h(i+.55);vR=h(i+.13);gl_Position=uVP*vec4(b,1.);gl_PointSize=clamp(uPx*(.0011+.0016*vR)/gl_Position.w,1.4,14.);}`;
 export const FS_DUST = LIT + `
 in float vA,vR;in vec3 vW;out vec4 o;uniform float uA;void main(){vec2 p=gl_PointCoord*2.-1.;float d=smoothstep(1.,.2,length(p));vec3 L;vec3 lc=lamp(vW,L);float tw=.5+.5*sin(uT*(.6+vR)+vR*40.);o=vec4(lc*d*vA*(.25+.75*tw)*uA*.16,0.);}`;
+/* 瓦斯火：一根一根從鍋底下往外舔，貼著鍋子的弧度 */
+export const VS_FLAME = `
+uniform mat4 uVP;uniform vec3 uEye,uC,uUp;uniform vec2 uSz;out vec2 vU;out vec3 vW;void main(){vec2 q=vec2(float(gl_VertexID&1),float(gl_VertexID>>1));vec3 S=normalize(cross(uUp,uEye-uC));vU=q;vW=uC+S*(q.x-.5)*uSz.x+uUp*q.y*uSz.y+vec3(0.,1.,0.)*q.y*q.y*uSz.y*.12;gl_Position=uVP*vec4(vW,1.);}`;
 export const FS_FLAME = `
 in vec2 vU;in vec3 vW;out vec4 o;uniform float uA,uSeed,uT;uniform sampler2D tNo;void main(){vec2 u=vU;float n=texture(tNo,vec2(uSeed*.31+u.x*.12,u.y*.22-uT*.9)).r-.5;float x=(u.x-.5)*2.+n*.55*u.y;float w=.60*pow(1.-u.y,.62)*smoothstep(-.12,.16,u.y);float d=smoothstep(w,w*.25,abs(x));float core=smoothstep(w*.62,w*.1,abs(x))*smoothstep(.62,.05,u.y);
  vec3 c=mix(vec3(.05,.22,1.25),vec3(.55,.95,1.5),core)*d+vec3(1.4,.50,.10)*d*smoothstep(.45,1.,u.y)*.55;o=vec4(c*uA*1.6,0.);}`;
