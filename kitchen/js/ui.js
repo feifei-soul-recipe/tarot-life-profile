@@ -19,9 +19,10 @@ export const link = (label, on) => { const b = el('button', 'link', label); b.ty
 export const progress = (k) => { const v = Math.round(k * 100); $('ui').style.setProperty('--p', v); $('go').lastChild.textContent = `${T.ui.loading} ${v}%`; };
 
 export function createUI(W, { reduced = false, onStart = () => {}, onWrite = () => {} } = {}) {
-  const root = $('ui'), sayBox = $('say'), act = $('act'), marks = $('marks'), live = $('live'), title = $('title');
-  let epoch = 0, line = null, tap = null, hold = null, auto = true, keys = false, hinted = false, sim = 0;
-  const wide = () => innerWidth >= 720 && innerWidth > innerHeight * 1.1, cls = (k, v) => root.classList.toggle(k, v);
+  const root = $('ui'), sayBox = $('say'), act = $('act'), marks = $('marks'), live = $('live'), title = $('title'), page = document.documentElement;
+  let epoch = 0, line = null, tap = null, hold = null, auto = true, keys = false, hinted = false, sim = 0, finger = matchMedia('(pointer:coarse)').matches;
+  for (const n of ['paper', 'slip']) new Image().src = `assets/${n}.webp`;                          // 紙的質感先拿好，紙條出現時才不會閃一下
+  const wide = () => root.clientWidth >= 720 && root.clientWidth > root.clientHeight * 1.1, cls = (k, v) => root.classList.toggle(k, v);
   new ResizeObserver(() => root.style.setProperty('--panel', act.offsetHeight + 'px')).observe(act);
   const text = () => cls('has-text', !!sayBox.querySelector('.line:not(.out):not(.dim)') || !!act.firstChild);
 
@@ -59,7 +60,16 @@ export function createUI(W, { reduced = false, onStart = () => {}, onWrite = () 
   const side = () => W.to(W.st, 'side', root.classList.contains('has-panel') && wide() ? -0.36 : 0, 0.9);
   let was = wide(); addEventListener('resize', () => { const now = wide(); if (now === was) return; was = now; side(); }); // 玩到一半把手機轉個方向
   const show = (node, panel) => { act.replaceChildren(node); cls('has-panel', !!panel); side(); text(); if (keys) [...act.querySelectorAll('[tabindex="0"],button,select,textarea,a')].find((e) => !e.disabled && e.offsetParent)?.focus({ preventScroll: true }); };
-  const hide = () => { act.replaceChildren(); marks.replaceChildren(); marks.classList.remove('used'); track = null; tap = null; hold = null; ui.holding = false; ui.hand = null; cls('has-panel', false); side(); text(); };
+  const hide = () => { typing(false); act.replaceChildren(); marks.replaceChildren(); marks.classList.remove('used'); track = null; tap = null; hold = null; ui.holding = false; ui.hand = null; cls('has-panel', false); side(); text(); };
+  /* 手機寫字：鍵盤會蓋住下半個畫面，瀏覽器或 App 還會把整頁往上推、或是壓扁。
+     所以紙條移到最上面（鍵盤蓋不到，就不會被推），高度先固定住；等鍵盤收好、高度回來了才放開 */
+  let still = 0;
+  const typing = (on) => {
+    if (on) { if (!finger) return; clearTimeout(still); if (!root.classList.contains('still')) page.style.setProperty('--h', innerHeight + 'px'); cls('writing', true); cls('still', true); return; }
+    if (!root.classList.contains('writing')) return; cls('writing', false); const h = parseFloat(page.style.getPropertyValue('--h')), t = Date.now();
+    const back = () => { scrollTo(0, 0); if (innerHeight < h - 40 && Date.now() - t < 1600) { still = setTimeout(back, 80); return; } page.style.removeProperty('--h'); cls('still', false); }; still = setTimeout(back, 240);
+  };
+  let turned = innerWidth; addEventListener('resize', () => { if (innerWidth === turned) return; turned = innerWidth; page.style.removeProperty('--h'); });   // 寫到一半把手機轉個方向：照新的大小來
   const quietLines = () => { line?.end(); for (const b of sayBox.children) drop(b); };
   const panel = (c, ...kids) => { const p = el('div', 'panel ' + c); p.append(...kids.filter(Boolean)); return p; };
   const slip = (label, on, c = '') => { const b = lines('button', 'slip ' + c, label); b.type = 'button'; b.onclick = on; return b; };
@@ -126,12 +136,12 @@ export function createUI(W, { reduced = false, onStart = () => {}, onWrite = () 
     unsaid(q, opts) {
       return ask((done) => {
         const wrap = panel('');
-        const list = () => { const box = el('div', 'slips'); opts.forEach((o) => box.append(slip(o.label, () => done(o.v)))); box.append(slip(T.unsaidOwn, own, 'open')); wrap.replaceChildren(lines('h2', 'ask', q), box); };
+        const list = () => { const box = el('div', 'slips'); opts.forEach((o) => box.append(slip(o.label, () => done(o.v)))); box.append(slip(T.unsaidOwn, own, 'open')); typing(false); wrap.replaceChildren(lines('h2', 'ask', q), box); };
         const own = () => {
           onWrite();
-          const a = el('textarea', 'slip'), err = el('p', 'note', T.unsaidOwnHint), go = btn(T.unsaidOwnGo, 'paper'); a.id = 'own-line'; a.maxLength = 28; a.rows = 2; a.placeholder = T.ui.ownPh; a.setAttribute('aria-label', q); a.autocomplete = 'off'; a.enterKeyHint = 'done';
-          const send = () => { const v = a.value.replace(/\s+/g, ' ').trim(); if (!v) { err.textContent = T.ui.empty; err.className = 'err'; a.focus(); return; } a.blur(); done({ text: v }); }; a.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(); } }; go.onclick = send;
-          wrap.replaceChildren(lines('h2', 'ask', q), a, err, go, link(T.ui.back, list)); a.focus();
+          const sheet = el('div', 'slip write'), a = el('textarea'), err = el('p', 'note', T.unsaidOwnHint), go = btn(T.unsaidOwnGo, 'paper'), does = el('div', 'does'); a.id = 'own-line'; a.maxLength = 28; a.rows = 2; a.placeholder = T.ui.ownPh; a.setAttribute('aria-label', q); a.autocomplete = 'off'; a.enterKeyHint = 'done';
+          const send = () => { const v = a.value.replace(/\s+/g, ' ').trim(); if (!v) { err.textContent = T.ui.empty; err.className = 'err'; a.focus(); return; } a.blur(); done({ text: v }); }; a.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); } }; go.onclick = send;   // 229：注音、拼音正在選字，那一下 Enter 不算
+          sheet.append(a); does.append(go, link(T.ui.back, list)); wrap.replaceChildren(lines('h2', 'ask', q), sheet, err, does); typing(true); a.focus({ preventScroll: true });
         };
         list(); return wrap;
       });
@@ -163,7 +173,7 @@ export function createUI(W, { reduced = false, onStart = () => {}, onWrite = () 
 
   /* ---------- 點畫面、鍵盤 ---------- */
   let down = null, spaced = false; const CTRL = 'button,a,select,textarea,input,label,.panel,.menu,#title,#over';
-  root.addEventListener('pointerdown', (e) => { keys = false; look(e); if (e.target.closest(CTRL)) return; down = [e.clientX, e.clientY]; if (hold) { hold(true, e.clientX, e.clientY); return; } if (tap && !line) { down = null; tap(e.clientX, e.clientY); } });
+  root.addEventListener('pointerdown', (e) => { keys = false; finger = e.pointerType !== 'mouse'; look(e); if (e.target.closest(CTRL)) return; down = [e.clientX, e.clientY]; if (hold) { hold(true, e.clientX, e.clientY); return; } if (tap && !line) { down = null; tap(e.clientX, e.clientY); } });
   addEventListener('pointerup', (e) => { if (hold && !e.target.closest?.('.hold')) hold(false); if (down && line && !hold && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 14) line.skip(); down = null; });
   addEventListener('pointercancel', () => { hold?.(false); down = null; }); addEventListener('blur', () => hold?.(false));
   root.addEventListener('contextmenu', (e) => { if (!e.target.closest('textarea,input,img,.url')) e.preventDefault(); });
@@ -173,7 +183,5 @@ export function createUI(W, { reduced = false, onStart = () => {}, onWrite = () 
   // 手指或滑鼠移動、手機傾斜：鏡頭跟著偏一點
   const look = (e) => W.pointer(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
   addEventListener('pointermove', (e) => { look(e); if (ui.holding && ui.hand) ui.hand = [e.clientX, e.clientY]; }); let base = null; if (matchMedia('(pointer:coarse)').matches) addEventListener('deviceorientation', (e) => { if (e.gamma == null) return; base ??= [e.gamma, e.beta]; base = [base[0] + (e.gamma - base[0]) * 0.01, base[1] + (e.beta - base[1]) * 0.01]; W.pointer((e.gamma - base[0]) / 16, (e.beta - base[1]) / 20); });
-  // 手機鍵盤彈出時，把紙條往上推
-  const vv = window.visualViewport; if (vv) { const kb = () => { const k = Math.max(0, innerHeight - vv.height - vv.offsetTop); root.style.setProperty('--kb', (k > 80 && vv.scale < 1.05 ? k : 0) + 'px'); }; vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); }
   return ui;
 }
