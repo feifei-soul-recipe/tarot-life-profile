@@ -7,7 +7,7 @@ export const POT = [0.545, 0.0605, 0.015];                       // 鍋底中心
 const PIVOT = [0.02, 1.876, -0.06];                              // 燈繩掛在天花板的位置
 export const CUT = [-0.535, 0.058, 0.212];                      // 白蘿蔔的切口
 // 碗和湯勺裡面的形狀 [半徑, 高度]：湯加到多高，湯面就有多大
-const BOWL_IN = [[0, 0.0130], [0.026, 0.0145], [0.050, 0.0265], [0.0665, 0.0500], [0.0715, 0.0690]], LADLE_IN = [[0, -0.0231], [0.0168, -0.0218], [0.0277, -0.0172], [0.0337, -0.0100], [0.0351, -0.0009]];
+const BOWL_IN = [[0, 0.0130], [0.026, 0.0145], [0.050, 0.0265], [0.0665, 0.0500], [0.0715, 0.0690]], CUP = { r: 0.03885, y: 0.0157, rim: [0.0351, -0.0009] };   // CUP：湯勺裡面是一個球面，球心在 y，勺口在 rim
 const inner = (t, y) => { for (let i = 1; i < t.length; i++) if (y <= t[i][1]) return mix(t[i - 1][0], t[i][0], clamp((y - t[i - 1][1]) / (t[i][1] - t[i - 1][1]))) + 0.0012; return t[t.length - 1][0]; };
 const STILL = new Float32Array(24).fill(9), SOUP_R = 0.1166, ONE = [1, 1, 1], I4 = m4.trs([0, 0, 0], [0, 0, 0, 1], 1);
 const lin = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255].map((c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); };
@@ -16,10 +16,10 @@ export { v3, quat, m4, clamp, mix, smooth, Node, lin };
 
 /* 鏡位：看著 at，從 dir 方向拍，畫面至少容納 w×h 公尺；直式、橫式都會自動退到剛好的距離 */
 export const SHOTS = {
-  title:  { at: [0.050, 0.385, -1.80], dir: [-0.004, 0.036, 1], w: 1.16, h: 2.12, fov: 44, max: 2.70, focus: [0.06, 0.55, -1.8], ap: 0.50, full: 1, wide: { at: [-0.12, 0.42, -1.80], w: 1.9, h: 1.36 } },
+  title:  { at: [0.050, 0.385, -1.80], dir: [-0.004, 0.036, 1], w: 1.16, h: 2.12, fov: 44, focus: [0.06, 0.55, -1.8], ap: 0.50, full: 1, wide: { at: [-0.36, 0.50, -1.80], w: 1.9, h: 1.36 } },
   lamp:   { at: [0.045, 0.600, -0.60], dir: [-0.02, -0.02, 1], w: 0.46, h: 0.74, fov: 40, focus: [0.08, 0.50, -0.03], ap: 0.55 },
-  table:  { at: [0.035, 0.015, 0.035], dir: [0, 1, 0.92], w: 0.66, h: 0.42, fov: 32, focus: [0.035, 0.04, 0.06], ap: 0.75 },
-  tableP: { at: [0, 0.015, 0.040], dir: [0, 1, 0.80], w: 0.43, h: 0.62, fov: 34, focus: [0, 0.04, 0.06], ap: 0.70, full: 1, lift: 0.12 },
+  table:  { at: [0, 0.015, 0.035], dir: [0, 1, 0.92], w: 0.66, h: 0.42, fov: 32, focus: [0, 0.04, 0.06], ap: 0.75 },
+  tableP: { at: [0, 0.015, 0.045], dir: [0, 1, 0.80], w: 0.43, h: 0.62, fov: 34, focus: [0, 0.04, 0.06], ap: 0.70 },
   chest:  { at: [-0.385, 0.075, -0.09], dir: [0.36, 0.62, 1], w: 0.36, h: 0.30, fov: 34, focus: [-0.385, 0.06, -0.07], ap: 1.0 },
   drawer: { at: [-0.372, 0.040, -0.022], dir: [0.16, 1.45, 0.72], w: 0.30, h: 0.25, fov: 34, focus: [-0.372, 0.03, -0.03], ap: 0.9 },
   door:   { eye: [0.040, 0.56, -0.24], at: [0.060, 0.555, -1.80], fov: 45, fovL: 40, lift: 0.26, focus: [0.06, 0.62, -1.8], ap: 0.55 },
@@ -73,7 +73,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
 
   /* ---------- 狀態 ---------- */
   const st = {
-    t: 0, frame: 0, lamp: 0, buzz: 0, ext: 1, rain: 1, flash: 0, exposure: 1, flip: 0, vig: 0.55, cold: 0, grain: 0.042, bloom: 0.055, dust: 1, amb: 1, black: 0,
+    t: 0, frame: 0, run: false, sec: 0, skip: 0, lamp: 0, buzz: 0, ext: 1, rain: 1, flash: 0, exposure: 1, flip: 0, vig: 0.55, cold: 0, grain: 0.042, bloom: 0.055, dust: 1, amb: 1, black: 0,
     man: { a: 0.62, dist: 0.85, x: 0, y: 0, s: 1, follow: 1 }, sweep: [0.40, 0.66, 3.2], fog: 0, side: 0,
     soup: { on: true, level: 0.0705, broth: lin('#e2c8a0'), swirl: lin('#e2c8a0'), mix: 0, boil: 0.06, foam: 0, oil: 0.25, dome: 0, over: 0, puff: 1, spin: 0, turn: 0, push: null },
     bowlSoup: { on: false, broth: lin('#e2c8a0'), oil: 0.5, fill: 1 }, spoon: { on: false, fill: 1 }, steam: { pot: 0.5, bowl: 0, spoon: 0 }, flame: 0, pivot: [...PIVOT],
@@ -104,7 +104,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   /* ---------- 鏡頭 ---------- */
   const cam = { a: SHOTS.title, b: SHOTS.title, t: 1, dur: 1, e: ease.io, fd: 2.7, focus: null, rate: 3.2, shake: 0, eye: [0, 0, 1], px: 0, py: 0, tx: 0, ty: 0, near: 1 };
   let W = 0, H = 0, scale = 1, aspect = 1;
-  const resolve = (s) => { if (aspect > 1 && s.wide) s = { ...s, ...s.wide }; if (aspect < 0.8 && s.tall) s = { ...s, ...s.tall }; if (s.eye) { const e = v3.sub(s.eye, s.at), a = s.fovL && aspect > 1 ? s.fovL : s.fov; return { at: s.at, dir: v3.norm(e), d: v3.len(e), fov: a, lift: aspect < 0.8 ? (s.lift ?? 0.2) : (s.lift ?? 0.2) * 0.5, ap: s.ap, focus: s.focus || s.at }; } const safe = s.full ? 1 : aspect < 0.8 ? 0.64 : aspect < 1.25 ? 0.72 : 0.80, t0 = Math.tan(s.fov * Math.PI / 360), far = Math.max(s.h / safe / 2 / t0, s.w / 2 / (t0 * aspect)), d = Math.min(far, s.max || far); return { at: s.at, dir: v3.norm(s.dir), d, fov: Math.atan(t0 * far / d) * 360 / Math.PI, lift: s.full ? (s.lift || 0) : (s.lift ?? 1 - safe), ap: s.ap, focus: s.focus || s.at }; };
+  const resolve = (s) => { if (aspect > 1 && s.wide) s = { ...s, ...s.wide }; if (aspect < 0.8 && s.tall) s = { ...s, ...s.tall }; if (s.eye) { const e = v3.sub(s.eye, s.at), a = s.fovL && aspect > 1 ? s.fovL : s.fov; return { at: s.at, dir: v3.norm(e), d: v3.len(e), fov: a, lift: aspect < 0.8 ? (s.lift ?? 0.2) : (s.lift ?? 0.2) * 0.5, ap: s.ap, focus: s.focus || s.at }; } const safe = s.full ? 1 : aspect < 0.8 ? 0.64 : aspect < 1.25 ? 0.72 : 0.80, t0 = Math.tan(s.fov * Math.PI / 360), far = Math.max(s.h / safe / 2 / t0, s.w / 2 / (t0 * aspect)), d = far; return { at: s.at, dir: v3.norm(s.dir), d, fov: Math.atan(t0 * far / d) * 360 / Math.PI, lift: s.full ? (s.lift || 0) : (s.lift ?? 1 - safe), ap: s.ap, focus: s.focus || s.at }; };
   const shoot = (s, dur = 2.4, e = ease.io) => { const n = typeof s === 'string' ? SHOTS[s] : s; cam.a = cam.t >= 1 ? cam.b : { ...freeze() }; cam.b = n; cam.t = dur > 0 ? 0 : 1; cam.dur = dur; cam.e = e; cam.focus = null; if (dur <= 0) cam.snap = true; return new Promise((ok) => { cam.ok = ok; if (dur <= 0) ok(); }); };
   let cur = null; const freeze = () => ({ frozen: cur, focus: cur.focus });
   const pick = (s) => (s.frozen ? s.frozen : resolve(s));
@@ -156,8 +156,6 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   const split = (parts, picks) => picks.map(([i, a = 0, b = parts[i].g.base]) => ({ ...parts[i], from: a, g: { ...parts[i].g, base: b - a, pcs: [] } }));
   // 往鍋裡丟：先往上，越過鍋緣，再落到 (x, z)。peak 是 0 就直接落下
   const toss = (p, x, z, peak) => { const g = 6.2; if (!peak) { const t = (Math.sqrt(0.0225 + 2 * g * Math.max(0.01, p[1] - POT[1] - st.soup.level)) - 0.15) / g; return [(x - p[0]) / t, -0.15, (z - p[2]) / t]; } const top = Math.max(peak, p[1] + 0.02), vy = Math.sqrt(2 * g * (top - p[1])), t = vy / g + Math.sqrt(2 * (top - POT[1] - st.soup.level) / g); return [(x - p[0]) / t, vy, (z - p[2]) / t]; };
-  // 沒有拆成小塊的東西（切好的蘿蔔），整個當成一塊
-  const whole = (parts, up, r, h) => parts.map((p) => ({ ...p, g: { ...p.g, pcs: [{ start: 0, count: p.g.base, c: [0, 0, 0], r, w: r, h, up }] } }));
   // 掉進鍋裡。from：從哪裡飛過去（沒給就從正上方掉）；at：落在湯面的哪裡；rest：直接浮在湯上
   const drop = (id, parts, { sink = 0, melt = 0, spread = 0.05, h = 0.36, scale: s0 = 1, from, at, rest, q: q0, peak = 0.27 } = {}) => {
     const g = pieceGroup(id, parts); if (!g.var.length || g.list.length >= 110) return; const v = (Math.random() * g.var.length) | 0, a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * spread;
@@ -233,6 +231,8 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   let common = {};
   const use = (n) => { const p = P[n].use(); p.set(common); return p; };
   const each = (fn) => { for (const n in nodes) { const o = nodes[n]; if (o.parts && o.parts.length && o.shown()) fn(o); } for (const o of extras) if (o.parts && o.shown()) fn(o); };
+  // 湯勺裡的湯：勺子歪了，湯面還是平的；高過勺口最低的那一點就留不住，所以湯面不會跑到勺子外面
+  const cupSoup = () => { const M = nodes.ladle.world(), u = v3.norm([M[1], M[5], M[9]]), d = Math.max(CUP.y - mix(-0.0205, -0.0030, st.spoon.fill), (CUP.y - CUP.rim[1]) * u[1] + CUP.rim[0] * Math.hypot(u[0], u[2])); return d < CUP.r - 0.0002 ? { at: m4.pt(M, v3.mad([0, CUP.y, 0], u, -d)), r: Math.sqrt(CUP.r ** 2 - d * d) + 0.0016 } : null; };
   const extras = [];                                                     // 桌上的六樣食材等，由 night.js 加進來
   const drawParts = (o, prg, filt, mat) => { for (const p of o.parts) { if (!filt(p) || o.skip === p.tex) continue; const g = p.g, t = T[p.tex], k = TUNE[p.tex] || {}; if (!t) continue; prg.set({ uM: mat, tA: t.a, tN: t.n, uMetal: g.metal, uGlow: g.glow * (p.tex === 'bulb' ? 5 : 5.5), uNS: (k.ns ?? 0.9) * (o.ns ?? 1), uRg: k.rg ?? 1, uGain: k.gain || ONE, uAmb: (o.amb ?? 1) * st.amb, uCol: g.col || [1, 1, 1], uAdd: o.hot ? [o.hot, o.hot * 0.8, o.hot * 0.55] : [0, 0, 0], uTip: o.tip || [0, 0, 1, 9], uTop: o.tip ? p.top || 0 : 0 }); p.mesh.draw(p.from || 0, g.base); } };
   const drawInst = (g, prg, full) => {
@@ -262,9 +262,9 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
     if (groups.some((g) => g.list.length)) { p = use('inst'); p.set({ uOccN: 0 }); for (const g of groups) if (g.list.length) drawInst(g, p, true); }
     p = use('liq'); p.set({ uOccN: 0 }); each((o) => drawParts(o, p, (q) => q.g.kind === 'liquid', o.world()));
     if (s.on) { p = use('soup'); p.set({ tNo: T.noise, uC: [POT[0], POT[1] + s.level, POT[2]], uBroth: s.broth, uSwirl: s.swirl, uR: SOUP_R, uBoil: s.boil, uFoam: s.foam, uOil: s.oil, uMix: s.mix, uSpin: [s.turn, clamp(s.spin * 0.34, -1.5, 1.5)], uShade: 1, uDeep: 0.45, uDome: hump(), uShd: 1, uRip: rip }); M.soup.draw(); }
-    const pool = (n, y, r, broth, oil, deep) => { const c = m4.pt(n.world(), [0, y, 0]); p = use('soup'); p.set({ tNo: T.noise, uC: [c[0], c[1], c[2]], uBroth: broth, uSwirl: broth, uR: r * n.s, uBoil: 0, uFoam: 0, uOil: oil, uMix: 0, uSpin: [0, 0], uShade: 1, uDeep: deep, uDome: 0, uShd: 1, uRip: STILL }); M.soup.draw(); };
-    if (st.bowlSoup.on && st.bowlSoup.fill > 0.01 && nodes.bowl.shown()) { const y = mix(0.0155, 0.0545, st.bowlSoup.fill); pool(nodes.bowl, y, inner(BOWL_IN, y), st.bowlSoup.broth, st.bowlSoup.oil, 0.4); }
-    if (st.spoon.on && st.spoon.fill > 0.02 && nodes.ladle.shown()) { const y = mix(-0.0205, -0.0030, st.spoon.fill); pool(nodes.ladle, y, inner(LADLE_IN, y), s.broth, 0.5, 0.35); }
+    const pool = (c, r, broth, oil, deep) => { p = use('soup'); p.set({ tNo: T.noise, uC: [c[0], c[1], c[2]], uBroth: broth, uSwirl: broth, uR: r, uBoil: 0, uFoam: 0, uOil: oil, uMix: 0, uSpin: [0, 0], uShade: 1, uDeep: deep, uDome: 0, uShd: 1, uRip: STILL }); M.soup.draw(); };
+    if (st.bowlSoup.on && st.bowlSoup.fill > 0.01 && nodes.bowl.shown()) { const y = mix(0.0155, 0.0545, st.bowlSoup.fill); pool(m4.pt(nodes.bowl.world(), [0, y, 0]), inner(BOWL_IN, y) * nodes.bowl.s, st.bowlSoup.broth, st.bowlSoup.oil, 0.4); }
+    if (st.spoon.on && st.spoon.fill > 0.02 && nodes.ladle.shown()) { const c = cupSoup(); if (c) pool(c.at, c.r, s.broth, 0.5, 0.35); }
     if (s.over > 0.005) { p = use('foam'); p.set({ tNo: T.noise, uC: POT, uOver: s.over, uPuff: s.puff, uBroth: s.broth, uAmt: s.over }); M.foam.draw(); }
     if (door.shown() && door.glass !== false) { const m = st.man; p = use('door'); p.set({ uM: door.world(), tH: T.hai, tM: T.shade, tNo: T.noise, uBack: v3.mul([0.30, 0.50, 0.74], 1.15 * st.ext), uGlowPos: st.sweep, uMan: [0.403 + m.x + cam.px * 0.075 * m.follow, m.y, m.s, 0], uDist: m.dist, uManA: m.a, uRain: st.rain, uFlash: st.flash, uFog: [0.403 + m.x + cam.px * 0.075 * m.follow, 0.655 + m.y, 0.10, st.fog] }); M.glass.draw(); }
     p = use('win'); p.set({ uM: m4.trs([0, 0, -1.84], [0, 0, 0, 1], 1), tCity: T.city, tNo: T.noise, uRain: st.rain, uWet: 1, uFlash: st.flash, uBack: v3.mul(ONE, 1.0 * st.ext) }); M.win.draw();
@@ -275,7 +275,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
     const bill = (o, n = 1) => { p.set(o); G.strip(4); };
     if (st.steam.pot > 0.01) { p = use('steam'); p.set({ tNo: T.noise, uRight: cam.right }); const a = st.steam.pot, r = Math.min(1.8, 0.8 + a * 0.35); for (let i = 0; i < 3; i++) bill({ uC: [POT[0] + [-0.035, 0.03, 0.0][i], POT[1] + 0.085, POT[2] + [-0.03, 0.0, 0.035][i]], uSz: [0.26 * r, 0.40 * r], uA: 0.42 * Math.min(2, a) * [0.8, 1, 0.8][i], uSeed: i * 3.7 + 0.4, uSpeed: 0.9 + a * 0.5 }); }
     if (st.steam.bowl > 0.01 && nodes.bowl.shown()) { p = use('steam'); p.set({ tNo: T.noise, uRight: cam.right }); const c = m4.pt(nodes.bowl.world(), [0, 0.056, 0]), k = nodes.bowl.s; for (let i = 0; i < 2; i++) bill({ uC: [c[0] + [-0.012, 0.014][i] * k, c[1], c[2] + [-0.01, 0.012][i] * k], uSz: [0.13 * k, 0.24 * k], uA: 0.55 * st.steam.bowl, uSeed: i * 2.9 + 1.3, uSpeed: 0.8 }); }
-    if (st.steam.spoon > 0.01 && nodes.ladle.shown()) { p = use('steam'); p.set({ tNo: T.noise, uRight: cam.right }); const c = m4.pt(nodes.ladle.world(), [0, -0.003, 0]); for (let i = 0; i < 2; i++) bill({ uC: [c[0] + [-0.008, 0.009][i], c[1], c[2]], uSz: [0.075, 0.13], uA: 0.62 * st.steam.spoon, uSeed: i * 2.3 + 5.1, uSpeed: 0.9 }); }
+    if (st.steam.spoon > 0.01 && nodes.ladle.shown()) { p = use('steam'); p.set({ tNo: T.noise, uRight: cam.right }); const c = cupSoup()?.at || m4.pt(nodes.ladle.world(), [0, -0.003, 0]); for (let i = 0; i < 2; i++) bill({ uC: [c[0] + [-0.008, 0.009][i], c[1], c[2]], uSz: [0.075, 0.13], uA: 0.62 * st.steam.spoon, uSeed: i * 2.3 + 5.1, uSpeed: 0.9 }); }
     gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
     if (st.flame > 0.01) { p = use('flame'); p.set({ tNo: T.noise }); const f = Math.min(1.6, st.flame); for (let i = 0; i < 34; i++) { const a = i / 34 * 6.2832 + 0.05 + 0.03 * Math.sin(i * 5.1), c = Math.cos(a), s = Math.sin(a), w = 0.86 + 0.14 * Math.sin(st.t * 9.1 + i * 2.7) * Math.sin(st.t * 5.3 + i); bill({ uC: [POT[0] + c * 0.050, 0.0365, POT[2] + s * 0.050], uUp: v3.norm([c, 0.30 + 0.10 * Math.sin(i * 3.7), s]), uSz: [0.0150, (0.018 + 0.038 * f) * w * (0.88 + 0.12 * Math.sin(i * 7.3))], uA: Math.min(1, f * 1.3), uSeed: i * 1.7 }); } }
     if (lampNow > 0.05 && st.dust > 0) { p = use('dust'); p.set({ uA: st.dust, uPx: H * 1.6 }); G.points(150); }
@@ -302,8 +302,8 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   function update(dt) {
     st.t += dt; stepTweens(dt); for (const h of hooks) h(dt, st.t); stepLamp(dt); stepPieces(dt); stepStream(dt); for (let i = 0; i < 6; i++) rip[i * 4 + 2] += dt;
     if (st.soup.boil > 0.15 && Math.random() < dt * 5 * st.soup.boil) ripple(POT[0] + (Math.random() - 0.5) * 0.15, POT[2] + (Math.random() - 0.5) * 0.15, 0.3 * st.soup.boil);
-    // 兩點十七分
-    const sec = Math.floor(st.t), f = Math.min(1, (st.t - sec) * 9), ss = sec - 1 + f + 0.12 * Math.sin(f * 3.14) , mm = 17 + (sec % 60) / 60; nodes.hourhand.q = quat.axis([0, 0, 1], (2 + mm / 60) * -30); nodes.minutehand.q = quat.axis([0, 0, 1], mm * -6); nodes.sechand.q = quat.axis([0, 0, 1], (ss % 60) * -6);
+    // 鐘：故事開始的時候是兩點十七分，之後照真的時間走；skip 是小火慢慢煮的時候跳過的分鐘數。還沒開始（run）就停在同一分鐘裡
+    st.sec = st.run ? st.sec + dt : (st.sec + dt) % 60; const sec = Math.floor(st.sec), f = Math.min(1, (st.sec - sec) * 9), ss = sec - 1 + f + 0.12 * Math.sin(f * 3.14), mm = 17 + st.skip + st.sec / 60; nodes.hourhand.q = quat.axis([0, 0, 1], (2 + mm / 60) * -30); nodes.minutehand.q = quat.axis([0, 0, 1], mm * -6); nodes.sechand.q = quat.axis([0, 0, 1], (ss % 60) * -6);
     stepCam(dt); for (const f of after) f(dt);
   }
   let run = false, last = 0, acc = 0, cnt = 0, cool = 0;
@@ -321,5 +321,5 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   resize(); update(0.001);
   // 門開 a 度：繞著外側的門邊轉，才不會卡進門框
   const DOOR = [...nodes.door.pos], openDoor = (a) => { const q = quat.euler(0, a, 0), h = [0, 0, -0.021]; nodes.door.q = q; nodes.door.pos = v3.add(DOOR, v3.sub(h, quat.rot(q, h))); };
-  return { G, st, nodes, slices, extras, openDoor, cam, to, shoot, focusOn, place, facing, project, ground, get aspect() { return aspect; }, hit, swing, ripple, drop, whole, split, heap, launch, level, garnish, paintSlip, stream, load, later, hooks, after, halt, start, stop, update, render, resize, setSize, pointer, photo, groups, T, onSplash: (f) => { onSplash = f; }, get lampNow() { return lampNow; }, get info() { return { W, H, scale, Q, half, samples: cfg.ms }; }, clearPieces: () => groups.forEach((g) => { g.list = []; }) };
+  return { G, st, nodes, slices, extras, openDoor, cam, to, shoot, focusOn, place, facing, project, ground, get aspect() { return aspect; }, hit, swing, ripple, drop, split, heap, launch, level, garnish, paintSlip, stream, load, later, hooks, after, halt, start, stop, update, render, resize, setSize, pointer, photo, groups, T, onSplash: (f) => { onSplash = f; }, get lampNow() { return lampNow; }, get info() { return { W, H, scale, Q, half, samples: cfg.ms }; }, clearPieces: () => groups.forEach((g) => { g.list = []; }) };
 }
