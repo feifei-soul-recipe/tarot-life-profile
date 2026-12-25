@@ -77,8 +77,9 @@ function ending(S, { W, ui, snd, restart }) {
   });
   const pick = el('div', 'pick'), row = el('div', 'row'), site = el('div', 'site'), a = el('a', 'link', T.siteGo), box = el('div', 'panel end'); a.href = SITE; a.target = '_blank'; a.rel = 'noopener';
   pick.append(prev, deck, next); row.append(link(T.ui.cardGo, () => picture(S, W)), link(T.again, () => restart({}))); site.append(lines('span', '', T.site), a);
-  // 直式：湯往上移，把下半邊讓給紙條
-  if (innerHeight > innerWidth) W.shoot({ ...SHOTS.bowl, w: 0.285, h: 0.285, full: 1, lift: 0.50 }, 2.4);
+  // 直式：湯往上移，把下半邊讓給紙條。手機轉方向時，重新取景
+  const tall = () => innerHeight > innerWidth, frame = (dur) => W.shoot(tall() ? { ...SHOTS.bowl, w: 0.285, h: 0.285, full: 1, lift: 0.50 } : 'bowl', dur); let was = tall(); if (was) frame(2.4);
+  const turned = () => { if (!box.isConnected) removeEventListener('resize', turned); else if (tall() !== was) { was = tall(); frame(0.9); } }; addEventListener('resize', turned);
   box.append(el('h2', 'ask', T.shareTitle), el('p', 'note', T.shareAsk), pick, go, note, extra, row, site); ui.panel(box);
 }
 

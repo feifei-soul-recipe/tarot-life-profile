@@ -43,8 +43,10 @@ export function createUI(W, { reduced = false, onStart = () => {}, onWrite = () 
   }
 
   /* ---------- 行動區 ---------- */
-  const show = (node, panel) => { act.replaceChildren(node); cls('has-panel', !!panel); W.to(W.st, 'side', panel && wide() ? -0.36 : 0, 0.9); text(); if (keys) act.querySelector('button,select,textarea,a')?.focus({ preventScroll: true }); };
-  const hide = () => { act.replaceChildren(); tap = null; hold = null; ui.holding = false; cls('has-panel', false); W.to(W.st, 'side', 0, 0.9); text(); };
+  const side = () => W.to(W.st, 'side', root.classList.contains('has-panel') && wide() ? -0.36 : 0, 0.9);
+  let was = wide(); addEventListener('resize', () => { const now = wide(); if (now === was) return; was = now; side(); }); // 玩到一半把手機轉個方向
+  const show = (node, panel) => { act.replaceChildren(node); cls('has-panel', !!panel); side(); text(); if (keys) [...act.querySelectorAll('[tabindex="0"],button,select,textarea,a')].find((e) => !e.disabled && e.offsetParent)?.focus({ preventScroll: true }); };
+  const hide = () => { act.replaceChildren(); tap = null; hold = null; ui.holding = false; cls('has-panel', false); side(); text(); };
   const quietLines = () => { line?.end(); for (const b of sayBox.children) drop(b); };
   const panel = (c, ...kids) => { const p = el('div', 'panel ' + c); p.append(...kids.filter(Boolean)); return p; };
   const slip = (label, on, c = '') => { const b = lines('button', 'slip ' + c, label); b.type = 'button'; b.onclick = on; return b; };
@@ -146,7 +148,7 @@ export function createUI(W, { reduced = false, onStart = () => {}, onWrite = () 
 
   // 手指或滑鼠移動、手機傾斜：鏡頭跟著偏一點
   const look = (e) => W.pointer(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
-  addEventListener('pointermove', look); let base = null; addEventListener('deviceorientation', (e) => { if (e.gamma == null || !matchMedia('(pointer:coarse)').matches) return; base ??= [e.gamma, e.beta]; base = [base[0] + (e.gamma - base[0]) * 0.01, base[1] + (e.beta - base[1]) * 0.01]; W.pointer((e.gamma - base[0]) / 16, (e.beta - base[1]) / 20); });
+  addEventListener('pointermove', look); let base = null; if (matchMedia('(pointer:coarse)').matches) addEventListener('deviceorientation', (e) => { if (e.gamma == null) return; base ??= [e.gamma, e.beta]; base = [base[0] + (e.gamma - base[0]) * 0.01, base[1] + (e.beta - base[1]) * 0.01]; W.pointer((e.gamma - base[0]) / 16, (e.beta - base[1]) / 20); });
   // 手機鍵盤彈出時，把紙條往上推
   const vv = window.visualViewport; if (vv) { const kb = () => { const k = Math.max(0, innerHeight - vv.height - vv.offsetTop); root.style.setProperty('--kb', (k > 80 && vv.scale < 1.05 ? k : 0) + 'px'); }; vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); }
   return ui;

@@ -155,11 +155,33 @@ textarea.slip::placeholder { color: rgba(56, 42, 36, .52); }
   .has-panel .stage { padding-right: 0; }
   .has-panel #act { position: absolute; right: max(5vw, 28px); top: 64px; bottom: 24px; width: min(40vw, 430px); align-items: flex-start; overflow-y: auto; scrollbar-width: none; }
   .has-panel #act .panel { margin-block: auto; }
+  .pick { width: 100%; margin-inline: 0; }
   .line { font-size: clamp(20px, 2.1vw, 27px); max-width: 26em; }
   .line.big { font-size: clamp(28px, 3.4vw, 44px); }
 }
-@media (max-height: 480px) and (min-width: 720px) { .tools { flex-direction: column; } .menu { top: 0; right: 52px; } .has-panel #act { top: 10px; bottom: 10px; right: 68px; } }
-@media (max-height: 480px) { .stage { padding-top: 12px; padding-bottom: 14px; gap: 8px; } #title .btn { margin-top: 14px; } h1 { margin: 8px 0 4px; font-size: 40px; } .hint { margin-top: 8px; } .panel { gap: 9px; } .slip { min-height: 44px; padding: 7px 14px; font-size: 16px; } .slips { gap: 7px; } #act { min-height: 58px; } }
+/* 手機橫放：右上角的按鈕直排，面板放不下時可以上下滑 */
+@media (max-height: 480px) {
+  .stage { padding-top: 12px; padding-bottom: 14px; gap: 8px; }
+  .tools { flex-direction: column; }
+  .menu { top: 0; right: 52px; }
+  h1 { margin: 8px 0 4px; font-size: 40px; }
+  #title .btn { margin-top: 14px; }
+  .hint { margin-top: 8px; }
+  #act { min-height: 58px; }
+  .panel { gap: 9px; }
+  .slips { gap: 7px; }
+  .slip { min-height: 44px; padding: 7px 14px; font-size: 16px; }
+  .pick { width: 100%; margin-inline: 0; }
+  .end { gap: 5px; }
+  .end .ask { line-height: 1.4; }
+  .end .deck { padding-block: 2px 7px; }
+  .end .deck .paper { min-height: 66px; padding: 8px 16px; font-size: 18px; }
+  .end .btn { min-height: 46px; padding-block: 8px; }
+  .end .site { padding-top: 2px; font-size: 14px; }
+  .end .site .link { font-size: 14px; padding-inline: 8px; }
+}
+@media (max-height: 480px) and (min-width: 720px) { .has-panel #act { top: 10px; bottom: 10px; right: 68px; width: min(46vw, 430px); } }
+@media (max-height: 480px) and (max-width: 719px) { .has-panel #act { align-items: flex-start; overflow-y: auto; scrollbar-width: none; } .has-panel #act .panel { margin-top: auto; } }
 @media (max-width: 720px) and (max-height: 700px) { .slip { min-height: 48px; padding-block: 9px; font-size: 17px; } .panel { gap: 11px; } .food .taste { margin-bottom: 12px; } }
 
 @media (prefers-reduced-motion: reduce) {
