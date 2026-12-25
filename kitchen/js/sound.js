@@ -57,7 +57,8 @@ export function createSound() {
 
   const S = {
     get on() { return !!ctx; }, get muted() { return muted; },
-    unlock() { init(); if (ctx && ctx.state !== 'running') ctx.resume(); },
+    // iPhone 開靜音時也要聽得到，跟按下播放看影片一樣；不想聽，右上角可以關
+    unlock() { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* 舊版沒有這個設定 */ } init(); if (ctx && ctx.state !== 'running') ctx.resume(); },
     mute(v) { muted = v; if (ctx) ramp(out.gain, v ? 0 : MASTER, 0.15); }, set, level: lv,
     lampClick(ok) { if (!ctx) return; const t = now(); hit(t, 'highpass', 2600, 0.6, 0.012, 0.20, { p: 0.05 }); metal(t, 2150, 0.045, 0.045); hit(t + 0.085, 'highpass', 1900, 0.6, 0.016, 0.15); metal(t + 0.085, 1560, 0.05, 0.035); if (ok) blip(t + 0.02, 118, 96, 0.11, 0.10, { wet: 0.5 }); },
     buzz(sec = 0.35, v = 1) { if (!ctx) return; const t = now(), o = ctx.createOscillator(), a = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = 120; for (let k = 0; k < sec; k += 0.035) a.gain.setValueAtTime(Math.random() < 0.55 ? rnd(0.05, 0.13) * v : 0.002, t + k); a.gain.setValueAtTime(0, t + sec); const f = filt('bandpass', 1900, 0.7, a); o.connect(f); send(a, 0.2); o.start(t); o.stop(t + sec + 0.05); },
@@ -79,7 +80,7 @@ export function createSound() {
     note(m, v = 0.5, d = 0, dec = 2.6) { if (!ctx) return; const t = now(d), f = 440 * 2 ** ((m - 69) / 12), e = ctx.createGain(); e.connect(gain(0.55, dry)); e.connect(gain(1.5, room)); const lp = filt('lowpass', Math.min(5200, 700 + f * 2.2 + v * 1400), 0.3, e); for (let i = 1; i <= 6; i++) { const o = ctx.createOscillator(), a = ctx.createGain(); o.frequency.value = f * i * Math.sqrt(1 + 0.0004 * i * i) * rnd(0.9993, 1.0007); const k = v * 0.17 * [1, 0.55, 0.26, 0.15, 0.08, 0.05][i - 1]; a.gain.setValueAtTime(0.0001, t); a.gain.linearRampToValueAtTime(k, t + 0.012); a.gain.exponentialRampToValueAtTime(k * 0.32, t + dec * 0.22 / Math.sqrt(i)); a.gain.exponentialRampToValueAtTime(0.0001, t + dec / Math.sqrt(i)); o.connect(a); a.connect(lp); o.start(t); o.stop(t + dec / Math.sqrt(i) + 0.05); } hit(t, 'lowpass', 420, 0.5, 0.04, 0.05 * v, { wet: 0.6 }); },
     chord(ms, v = 0.4, gap = 0.09, dec = 4.2) { ms.forEach((m, i) => S.note(m, v * (1 - i * 0.04), i * gap, dec)); },
     melody(cards, v = 0.4, gap = 0.62) { cards.forEach((c, i) => S.note(cardNote(c) - 12, v * [1, 0.82, 0.9, 0.8, 0.95, 1][i % 6], i * gap * (i === 5 ? 1.12 : 1), 3)); },
-    hush(sec = 0.05) { if (!ctx) return; for (const k of ['rain', 'boil', 'flame', 'tone', 'lid', 'pour', 'heart']) set(k, 0, sec); lv.lid = 0; drips = 0; },
+    hush(sec = 0.05) { if (!ctx) return; for (const k of ['rain', 'boil', 'flame', 'tone', 'lid', 'pour', 'heart', 'clock']) set(k, 0, sec); lv.lid = 0; drips = 0; },
     close() { clearInterval(timer); if (ctx) ctx.close(); ctx = null; },
   };
   return S;

@@ -1,14 +1,16 @@
 /* 分享：一條連結（朋友打開會先聽到你敲門），和一張不透露結局的圖卡 */
 import { T } from './story.js';
+import { phrases } from './text.js';
 
 const LIVE = /(^|\.)github\.io$/.test(location.hostname) || /^https?:$/.test(location.protocol) && !/claude|localhost|127\.0\.0\.1/.test(location.hostname);
 export const isLive = LIVE;                                            // 預覽環境裡，朋友打不開連結
 
-export const link = (i) => { const u = new URL(location.href); u.search = ''; u.hash = 'k=' + (i + 1); return u.href; };
-export const incoming = () => { const m = /[#&]k=(\d{1,2})\b/.exec(location.hash); return m ? T.knocks[m[1] - 1] || null : null; };
+// 連結只帶兩件事：第幾句話，和你點燈的節奏（百分之一秒）。朋友聽到的三下，就是那個節奏
+export const link = (i, k = [0, 0.52, 1.04]) => { const u = new URL(location.href); u.search = ''; u.hash = ['knock', i + 1, Math.round((k[1] - k[0]) * 100), Math.round((k[2] - k[1]) * 100)].join('-'); return u.href; };
+export const incoming = (hash = location.hash) => { const m = /^#knock-(\d{1,2})(?:-(\d{1,3})-(\d{1,3}))?$/.exec(hash), text = m && T.knocks[m[1] - 1]; if (!text) return null; const gap = (v) => Math.min(1.35, Math.max(0.28, (v || 52) / 100)), a = gap(m[2]); return { text, knock: [0, a, a + gap(m[3])] }; };
 
-export async function send(i) {
-  const url = link(i), text = T.knocks[i];
+export async function send(i, knock) {
+  const url = link(i, knock), text = T.knocks[i];
   if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ title: T.title, text: `「${text}」\n`, url }); return 'shared'; } catch (e) { if (e.name === 'AbortError') return 'cancel'; } }
   return copy(`「${text}」\n${url}`);
 }
@@ -19,7 +21,11 @@ async function copy(s) {
 
 const SERIF = '"Noto Serif TC","Songti TC","PMingLiU",serif', SANS = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
 const KIN = '，。、？！：；」』）…';                                      // 不放在行首的標點
-export function wrap(x, text, max) { const out = []; let s = ''; for (const c of text) { if (x.measureText(s + c).width > max && !KIN.includes(c)) { out.push(s); s = c; } else s += c; } if (s) out.push(s); return out; }
+export function wrap(x, text, max) {
+  const fit = (s) => x.measureText(s).width <= max, out = []; let s = '';
+  for (const p of phrases(text)) { if (fit(s + p)) { s += p; continue; } if (s) out.push(s); s = ''; for (const c of p) { if (fit(s + c) || KIN.includes(c)) s += c; else { out.push(s); s = c; } } }
+  if (s) out.push(s); return out;
+}
 
 /* 圖卡：上半是門外的影子，下半是兩個人各說的一句話 */
 export function card(photo, his, mine) {

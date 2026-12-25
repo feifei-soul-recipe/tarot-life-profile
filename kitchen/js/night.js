@@ -9,7 +9,9 @@ const DEG = Math.PI / 180, DRAWER = 17 * DEG;
 const LAY = { wide: [[-0.205, -0.055], [0, -0.055], [0.205, -0.055], [-0.205, 0.125], [0, 0.125], [0.205, 0.125]], tall: [[-0.105, -0.135], [0.105, -0.135], [-0.105, 0.035], [0.105, 0.035], [-0.105, 0.205], [0.105, 0.205]] };
 const TURN = [14, -22, 8, -10, 25, -6];
 
-export function createNight(W, ui, snd, { reduced = false } = {}) {
+const HAND = '"LXGW WenKai TC","Kaiti TC","BiauKai","Noto Serif TC",serif';
+
+export function createNight(W, ui, snd, { reduced = false, onAct = () => {} } = {}) {
   const { st, nodes, to } = W; let S = {};
   const wait = (sec) => new Promise((ok) => { let t = 0; const h = (dt) => { t += dt; if (t >= sec) { W.hooks.delete(h); ok(); } }; W.hooks.add(h); });
   const tall = () => W.G.canvas.clientHeight > W.G.canvas.clientWidth * 1.05;
@@ -23,7 +25,7 @@ export function createNight(W, ui, snd, { reduced = false } = {}) {
 
   function reset() {
     S = { taps: [], knock: [0, 0.52, 1.04], added: [], said: 0 }; W.clearPieces(); W.extras.length = 0;
-    Object.assign(st, { lamp: 0, buzz: 0, ext: 0.92, rain: 1, flash: 0, exposure: 1, flip: 0, vig: 0.55, cold: 0, black: 0, fog: 0, flame: 0, pivot: [0.02, 1.876, -0.06], amb: 1, dust: 1 }); Object.assign(st.man, { a: 0.62, dist: 0.8, x: 0, y: 0, s: 1, follow: 1 });
+    Object.assign(st, { lamp: 0, buzz: 0, ext: 0.92, rain: 1, flash: 0, exposure: 1, flip: 0, vig: 0.55, cold: 0, black: 0, fog: 0, side: 0, flame: 0, pivot: [0.02, 1.876, -0.06], amb: 1, dust: 1 }); Object.assign(st.man, { a: 0.62, dist: 0.8, x: 0, y: 0, s: 1, follow: 1 });
     Object.assign(st.soup, { on: true, level: 0.0705, broth: lin('#e2c8a0'), swirl: lin('#e2c8a0'), mix: 0, boil: 0.05, foam: 0, oil: 0.22, dome: 0, over: 0, puff: 1 }); Object.assign(st.steam, { pot: 0.25, bowl: 0 }); st.bowlSoup.on = false;
     for (const n of ['key', 'slip', 'bowl', 'figure']) { nodes[n].on = false; nodes[n].parent = null; nodes[n].s = 1; } nodes.door.on = true; nodes.door.q = quat.id(); nodes.lamp.skip = null; nodes.knob.q = quat.id(); drawer(0, 0); W.slices.forEach((s) => { s.on = false; });
     Object.assign(nodes.daikon, { pos: [...CUT], s: 1, on: true }); Object.assign(nodes.knife, { pos: [-0.435, 0.028, 0.325], q: quat.euler(90, 192, 0), on: true }); Object.assign(nodes.lid, { pos: [0.93, 0.001, -0.12], q: quat.id() }); Object.assign(nodes.clock, { pos: [0.92, 0.92, -1.745], q: quat.id() }); W.cam.shake = 0;
@@ -43,12 +45,13 @@ export function createNight(W, ui, snd, { reduced = false } = {}) {
   }
 
   /* ---------- 二、桌上的六樣 ---------- */
-  const place = (n, i) => { const [x, z] = LAY[tall() ? 'tall' : 'wide'][i]; return [x, 0.0065, z]; };
+  const place = (i) => { const [x, z] = LAY[tall() ? 'tall' : 'wide'][i]; return [x, 0.0065, z]; };
+  const dish = (parts, i, y) => { const [x, y0, z] = place(i), n = new Node({ parts, card: S.six[i], pos: [x, y ?? y0, z], q: quat.euler(0, TURN[i], 0), occ: [0, 0.025, 0, 0.046], home: i }); W.extras.push(n); return n; };
   const tableShot = () => (tall() ? 'tableP' : 'table');
   async function tableScene() {
     shoot(tableShot(), 3.2); await wait(1.4); await say(T.birthIntro[0]); S.birth = await ui.birth(); const { y, m, d } = S.birth; S.six = external(y, m, d); S.hid = hidden(y, m, d);
     const parts = await ui.busy(Promise.all(S.six.map(food))); S.hid.forEach(food); W.later();
-    for (let i = 0; i < 6; i++) { const p = place(null, i), n = new Node({ parts: parts[i], card: S.six[i], pos: [p[0], 0.13, p[2]], q: quat.euler(0, TURN[i], 0), occ: [0, 0.025, 0, 0.046], home: i }); W.extras.push(n); to(n, 'pos', p, 0.42, ease.in).then(() => { snd.plop(0.004); }); snd.note(cardNote(S.six[i]) - 12, 0.42, 0.34, 3.2); await wait(0.50); }
+    for (let i = 0; i < 6; i++) { const p = place(i), n = dish(parts[i], i, 0.13); to(n, 'pos', p, 0.42, ease.in).then(() => { snd.plop(0.004); }); snd.note(cardNote(S.six[i]) - 12, 0.42, 0.34, 3.2); await wait(0.50); }
     await wait(0.5); await say(T.shelf); const cnt = {}; S.six.forEach((n) => { cnt[n] = (cnt[n] || 0) + 1; }); for (const n in cnt) if (cnt[n] > 1) await say(T.repeat[Math.min(4, cnt[n])](CARDS[n].food));
     const uniq = [...new Set(S.six)];
     for (;;) {
@@ -66,29 +69,32 @@ export function createNight(W, ui, snd, { reduced = false } = {}) {
   }
 
   /* ---------- 三、沒說出口的那一句 ---------- */
+  const SLIP = { pos: [-0.052, 0.0125, -0.058], q: quat.euler(0, 9, 0) };
   async function unsaidScene() {
     shoot('chest', 2.8); await wait(1.2); snd.drawer(0.5, 0.8); drawer(0.105, 0.9); await say(T.unsaidAsk[0]);
     const opts = S.hid.slice(0, 3).map((n) => ({ v: n, label: CARDS[n].unsaid })); const r = await ui.unsaid(T.unsaidAsk[1], opts); const cand = S.hid.filter((n) => !S.six.includes(n)), first = (cand.length ? cand : S.hid)[0];
     if (typeof r === 'number') { S.guest = r; S.line = CARDS[r].unsaid; S.note = S.line; } else if (r === 'none') { S.guest = first; S.line = CARDS[first].unsaid; S.note = T.unsaidNothing; } else { S.guest = first; S.line = r.text; S.note = r.text; S.own = true; }
-    await W.paintSlip(S.note, '"LXGW WenKai TC","Kaiti TC","BiauKai","Noto Serif TC",serif'); const s = nodes.slip, V = SHOTS.drawer, D = tall() ? 0.46 : 0.36, ny = tall() ? 0.30 : 0.24, eye = W.place(0, ny, D, V); s.on = true; s.parent = null; s.pos = W.place(0.2, -1.5, D, V); s.q = W.facing(-22, V); shoot('drawer', 1.5); snd.paper(1); W.focusOn(eye, 5); to(s, 'q', W.facing(-3, V), 1.5); await to(s, 'pos', eye, 1.5, ease.out);
+    await ui.busy(W.paintSlip(S.note, HAND)); const s = nodes.slip, V = SHOTS.drawer, D = tall() ? 0.46 : 0.36, ny = tall() ? 0.30 : 0.24, eye = W.place(0, ny, D, V); s.on = true; s.parent = null; s.pos = W.place(0.2, -1.5, D, V); s.q = W.facing(-22, V); shoot('drawer', 1.5); snd.paper(1); W.focusOn(eye, 5); to(s, 'q', W.facing(-3, V), 1.5); await to(s, 'pos', eye, 1.5, ease.out);
     say(T.drawerLock[0], { stay: true }); await wait(reduced ? 2.6 : 2.3); snd.paper(0.7); W.focusOn(V.focus, 3); to(s, 'q', quat.euler(4, 25, 2), 1.3); await to(s, 'pos', [-0.372, 0.126, -0.010], 1.3); await wait(0.15); snd.paper(0.5);
-    s.parent = nodes.drawer; const c = Math.cos(DRAWER), n = Math.sin(DRAWER), dx = -0.372 - nodes.drawer.pos[0], dz = -0.010 - nodes.drawer.pos[2]; s.pos = [c * dx - n * dz, 0.126 - 0.0155, n * dx + c * dz]; s.q = quat.euler(4, 8, 2); to(s, 'q', quat.euler(0, 9, 0), 0.5); await to(s, 'pos', [-0.052, 0.0125, -0.058], 0.5, ease.in); await wait(0.6);
+    s.parent = nodes.drawer; const c = Math.cos(DRAWER), n = Math.sin(DRAWER), dx = -0.372 - nodes.drawer.pos[0], dz = -0.010 - nodes.drawer.pos[2]; s.pos = [c * dx - n * dz, 0.126 - 0.0155, n * dx + c * dz]; s.q = quat.euler(4, 8, 2); to(s, 'q', SLIP.q, 0.5); await to(s, 'pos', SLIP.pos, 0.5, ease.in); await wait(0.6);
     snd.drawer(0.55, 1); await drawer(0, 0.6); await wait(0.55); snd.lock(1); await wait(0.25); await say(T.drawerLock[1]);
   }
 
   /* ---------- 四、敲門 ---------- */
-  const knock = (v = 1) => { snd.knock(S.knock, v); for (const t of S.knock) wait(t + 0.02).then(() => { nodes.door.q = quat.euler(0, 0.16, 0); to(nodes.door, 'q', quat.id(), 0.16, ease.out); W.swing(0.018, 0.028); }); return wait(S.knock[2] + 0.25); };
+  const rap = (times) => { for (const t of times) wait(t + 0.02).then(() => { nodes.door.q = quat.euler(0, 0.16, 0); to(nodes.door, 'q', quat.id(), 0.16, ease.out); W.swing(0.018, 0.028); }); return wait(times[2] + 0.25); };
+  const knock = (v = 1) => { snd.knock(S.knock, v); return rap(S.knock); };
   async function knockScene() {
     ui.clear(); shoot(tableShot(), 2.6); await wait(2.3); Object.assign(st.man, { a: 0, dist: 0.5 }); await knock(1); await wait(0.9); to(st.man, 'a', 0.95, 0.9); to(st.man, 'dist', 0.12, 2.6); shoot('door', 2.6); await wait(1.5); await say(T.knock[0]); await say(T.knock[1]); await say(T.knock[2]); await wait(0.5); shoot('close', 9); for (const l of T.greet) await he(l); await wait(0.3);
   }
 
   /* ---------- 五、切菜：切一刀，他說一句 ---------- */
+  const sliceAt = (k, n) => ({ pos: [CUT[0] + 0.034 + 0.0172 * (n - k), 0.0425, CUT[2] + (n === k ? 0 : 0.002 * (k % 2))], q: quat.euler(0, 5 + (k % 3) * 3 - 3, -[80, 63, 58, 61, 57][k]) });
   async function cutScene() {
     ui.clear(); const kn = nodes.knife, q0 = quat.euler(0, 95, 0), tilt = quat.mul(q0, quat.euler(0, 0, 9)), up = [CUT[0] + 0.006, 0.142, CUT[2] + 0.10], dn = [CUT[0] + 0.004, 0.0745, CUT[2] + 0.094]; shoot('cut', 2.8); to(kn, 'q', tilt, 1.6); await to(kn, 'pos', up, 1.6); await wait(0.7);
     const lines = [...T.cutLead, ...CARDS[S.guest].say];
     for (let i = 0; i < 5; i++) {
       await ui.press(T.cutAsk, { also: () => true }); W.focusOn(SHOTS.cut.focus, 9); snd.chop(1); to(kn, 'q', q0, 0.07); await to(kn, 'pos', dn, 0.075, ease.in); W.cam.shake = 0.6; to(W.cam, 'shake', 0, 0.2);
-      const s = W.slices[i]; s.on = true; s.pos = [CUT[0] + 0.008, CUT[1], CUT[2]]; s.q = quat.euler(0, 5, 0); W.slices.slice(0, i).forEach((o, k) => to(o, 'pos', [CUT[0] + 0.034 + 0.0172 * (i - k), 0.0425, CUT[2] + 0.002 * (k % 2)], 0.26, ease.out)); to(s, 'q', quat.euler(0, 5 + (i % 3) * 3 - 3, -[80, 63, 58, 61, 57][i]), 0.30, ease.in); to(s, 'pos', [CUT[0] + 0.034, 0.0425, CUT[2]], 0.30, ease.in); nodes.daikon.s = [1 - 0.13 * (i + 1), 1, 1];
+      const s = W.slices[i]; s.on = true; s.pos = [CUT[0] + 0.008, CUT[1], CUT[2]]; s.q = quat.euler(0, 5, 0); W.slices.slice(0, i).forEach((o, k) => to(o, 'pos', sliceAt(k, i).pos, 0.26, ease.out)); to(s, 'q', sliceAt(i, i).q, 0.30, ease.in); to(s, 'pos', sliceAt(i, i).pos, 0.30, ease.in); nodes.daikon.s = [1 - 0.13 * (i + 1), 1, 1];
       await wait(0.12); to(kn, 'q', tilt, 0.34); await to(kn, 'pos', up, 0.34, ease.out); if (i === 4) { shoot('cutLook', 2.2); await wait(0.9); } await he(lines[i]); if (i < 4) W.focusOn(SHOTS.cut.focus, 3);
     }
     await wait(0.4); await he(T.cutBreak[0]); await wait(1.1); await he(T.cutBreak[1]); await say(T.cutAfter); to(kn, 'q', quat.euler(90, 192, 0), 1); to(kn, 'pos', [-0.435, 0.028, 0.325], 1);
@@ -155,13 +161,35 @@ export function createNight(W, ui, snd, { reduced = false } = {}) {
 
   /* ---------- 十一、趁熱 ---------- */
   async function lastScene() {
-    ui.clear(); Object.assign(st, { flip: 0, ext: 0.5, exposure: 1.12, vig: 0.55, lamp: 1, pivot: [0.02, 1.876, -0.06], rain: 0 }); st.man.a = 0; nodes.figure.on = false; nodes.lamp.skip = null; nodes.door.on = true; nodes.door.q = quat.euler(0, 62, 0); nodes.key.on = false; nodes.clock.pos = [0.92, 0.92, -1.745]; nodes.clock.q = quat.id(); W.clearPieces(); Object.assign(nodes.bowl, { parent: null, pos: [0.02, 0.0065, -0.06], q: quat.id() }); const ids = [...new Set([...S.added.map((a) => a.id), S.guest])], list = []; for (const id of ids) if (CARDS[id].add !== 'pour') list.push({ id, parts: await food(id) }); W.garnish(list, 8); Object.assign(st.bowlSoup, { on: true, broth: [...st.soup.broth], oil: 0.5 }); st.steam.bowl = 1;
+    ui.clear(); Object.assign(st, { flip: 0, ext: 0.5, exposure: 1.12, vig: 0.55, lamp: 1, pivot: [0.02, 1.876, -0.06], rain: 0 }); st.man.a = 0; nodes.figure.on = false; nodes.lamp.skip = null; nodes.door.on = true; nodes.door.q = quat.euler(0, 62, 0); nodes.key.on = false; nodes.clock.pos = [0.92, 0.92, -1.745]; nodes.clock.q = quat.id(); W.clearPieces(); Object.assign(nodes.bowl, { on: true, s: 1, parent: null, pos: [0.02, 0.0065, -0.06], q: quat.id() }); const ids = [...new Set([...S.added.map((a) => a.id), S.guest])], list = []; for (const id of ids) if (CARDS[id].add !== 'pour') list.push({ id, parts: await food(id) }); W.garnish(list, 8); Object.assign(st.bowlSoup, { on: true, broth: [...st.soup.broth], oil: 0.5 }); st.steam.bowl = 1;
     shoot({ ...SHOTS.bowl, w: 0.30, h: 0.27 }, 0); shoot('bowl', 6, ease.out); await to(st, 'black', 0, 1.8); await wait(1.0); snd.chord([50, 57, 62, 66, 69], 0.34, 0.22, 7); await say(T.last, { big: 1, min: 3.4 }); await wait(0.8);
   }
 
-  async function play({ from = 0, to: last = 10, state } = {}) {
-    reset(); Object.assign(S, state); shoot('title', 0); shoot({ ...SHOTS.title, h: 1.86, wide: { ...SHOTS.title.wide, w: 1.7, h: 1.2 } }, 26, ease.lin); await ui.title(); snd.unlock(); snd.set('rain', 1, 2.2); snd.set('tone', 1, 3); snd.note(38, 0.4, 0.2, 6);
-    const acts = [lampScene, tableScene, unsaidScene, knockScene, cutScene, addScene, boilScene, quietScene, doorScene, mirrorScene, lastScene]; for (let i = from; i <= last; i++) { S.act = i; await acts[i](); }
+  /* ---------- 朋友來敲門：從分享的連結進來 ---------- */
+  async function friendScene({ text, knock: beat }) {
+    S.knock = beat; Object.assign(st.man, { a: 0.7, dist: 0.6 }); shoot('door', 3); await wait(1.0); to(st.man, 'a', 0.95, 1.2); to(st.man, 'dist', 0.1, 1.8); await wait(1.1); await knock(1); await wait(1.0); to(st, 'fog', 0.75, 0.6);
+    await say(text, { who: 'f', big: 1, min: 4 }); to(st, 'fog', 0, 2.6); to(st.man, 'dist', 0.95, 2.6); to(st.man, 'a', 0, 2.4); await wait(1.2); for (const l of T.friendAfter) await say(l);
+  }
+
+  /* ---------- 從中途接回來：把廚房擺成那一幕開始前的樣子 ---------- */
+  async function restore(i) {
+    st.lamp = 1; st.man.a = 0; const after = (n) => i > n;
+    if (after(1) && i < 9) { const parts = await ui.busy(Promise.all(S.six.map(food))); parts.forEach((p, k) => dish(p, k)); W.later(); }
+    if (after(2) && i < 9) { await W.paintSlip(S.note, HAND); Object.assign(nodes.slip, { on: true, parent: nodes.drawer, ...SLIP }); }
+    if (after(3)) Object.assign(st.man, { a: 0.95, dist: 0.12 });
+    if (after(4)) { W.slices.forEach((s, k) => Object.assign(s, { on: true, ...sliceAt(k, 4) })); nodes.daikon.s = [1 - 0.13 * 5, 1, 1]; }
+    if (after(5)) { let c = st.soup.broth; for (const { id, k } of S.added) c = v3.mix(c, lin(CARDS[id].broth), 0.28 + 0.34 * k); st.soup.broth = c; if (i === 6) { st.flame = 1; st.soup.boil = 0.16; st.steam.pot = 0.7; snd.set('flame', 1); snd.set('boil', 0.16); } }
+    if (after(6)) { st.rain = 0; st.flame = 0; snd.set('rain', 0, 0.1); snd.set('tone', 0.35); if (i === 8) snd.set('clock', 1); }
+    if (after(8)) await W.later();
+  }
+
+  // friend：朋友敲門；saved：上次離開的地方；from／to／state：測試用
+  async function play({ friend, saved, again, from = 0, to: last = 10, state } = {}) {
+    reset(); Object.assign(S, state); shoot('title', 0); shoot({ ...SHOTS.title, h: 1.86, wide: { ...SHOTS.title.wide, w: 1.7, h: 1.2 } }, 26, ease.lin);
+    let idle = !!friend; (async () => { while (idle) { await wait(1.8); if (idle) await rap(friend.knock); await wait(3.4); } })();
+    const how = await ui.title({ friend: !!friend, again, resume: !!saved }); idle = false; snd.unlock(); snd.set('rain', 1, 2.2); snd.set('tone', 1, 3); snd.note(38, 0.4, 0.2, 6);
+    if (saved && how !== 'fresh') { Object.assign(S, saved); from = saved.act; } if (from) await restore(from); else if (friend) await friendScene(friend);
+    const acts = [lampScene, tableScene, unsaidScene, knockScene, cutScene, addScene, boilScene, quietScene, doorScene, mirrorScene, lastScene]; for (let i = from; i <= last; i++) { S.act = i; onAct(S); await acts[i](); }
     return S;
   }
   return { play, reset, get state() { return S; }, set state(v) { S = v; }, knock, wait, scenes: { lampScene, tableScene, unsaidScene, knockScene, cutScene, addScene, boilScene, quietScene, doorScene, mirrorScene, lastScene } };

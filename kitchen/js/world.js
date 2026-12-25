@@ -22,15 +22,15 @@ export const SHOTS = {
   door:   { eye: [0.040, 0.56, -0.24], at: [0.060, 0.555, -1.80], fov: 45, fovL: 40, lift: 0.26, focus: [0.06, 0.62, -1.8], ap: 0.55 },
   close:  { eye: [0.050, 0.62, -0.62], at: [0.060, 0.655, -1.80], fov: 40, fovL: 36, lift: 0.22, focus: [0.06, 0.66, -1.8], ap: 0.55 },
   // 切菜、煮湯：手邊的東西在前面，門外的人一直在後面
-  cut:    { eye: [-0.70, 0.30, 0.80], at: [-0.34, 0.13, -0.5], fov: 52, lift: 0.18, focus: [-0.515, 0.05, 0.21], ap: 0.62, wide: { eye: [-0.72, 0.34, 0.84], at: [-0.16, 0.06, -0.5], fov: 46, lift: 0.24 } },
+  cut:    { eye: [-0.70, 0.30, 0.80], at: [-0.34, 0.13, -0.5], fov: 52, lift: 0.18, focus: [-0.515, 0.05, 0.21], ap: 0.62, wide: { eye: [-0.74, 0.34, 0.88], at: [-0.16, 0.10, -0.5], fov: 49, lift: 0.24 } },
   cutLook: { eye: [-0.66, 0.44, 0.60], at: [0.03, 0.46, -1.80], fov: 36, fovL: 34, lift: 0.26, focus: [0.06, 0.6, -1.8], ap: 0.70 },
-  pot:    { eye: [0.74, 0.46, 0.70], at: [0.36, 0.24, -0.5], fov: 52, lift: 0.18, focus: [0.545, 0.13, 0.03], ap: 0.62, wide: { eye: [0.86, 0.46, 0.70], at: [0.24, 0.16, -0.5], fov: 46, lift: 0.28 } },
-  potNear: { eye: [0.71, 0.42, 0.56], at: [0.37, 0.24, -0.5], fov: 50, lift: 0.17, focus: [0.545, 0.15, 0.05], ap: 0.62, wide: { eye: [0.80, 0.42, 0.56], at: [0.27, 0.17, -0.5], fov: 45, lift: 0.28 } },
+  pot:    { eye: [0.74, 0.46, 0.70], at: [0.36, 0.24, -0.5], fov: 52, lift: 0.18, focus: [0.545, 0.13, 0.03], ap: 0.62, wide: { eye: [0.88, 0.46, 0.74], at: [0.24, 0.19, -0.5], fov: 48, lift: 0.26 } },
+  potNear: { eye: [0.71, 0.42, 0.56], at: [0.37, 0.24, -0.5], fov: 50, lift: 0.17, focus: [0.545, 0.15, 0.05], ap: 0.62, wide: { eye: [0.82, 0.42, 0.60], at: [0.27, 0.20, -0.5], fov: 47, lift: 0.26 } },
   potUp:  { at: [0.545, 0.135, 0.015], dir: [0.12, 1, 0.52], w: 0.29, h: 0.27, fov: 34, focus: [0.545, 0.13, 0.03], ap: 1.0 },
   knob:   { at: [0.375, 0.02, -1.78], dir: [-0.30, 0.30, 1], w: 0.27, h: 0.27, fov: 30, focus: [0.408, 0.01, -1.76], ap: 0.9 },
   lock:   { at: [0.404, 0.000, -1.772], dir: [-0.62, 0.30, 1], w: 0.185, h: 0.185, fov: 30, focus: [0.406, 0.0, -1.765], ap: 0.8 },
   clock:  { at: [0.92, 0.92, -1.74], dir: [-0.34, -0.10, 1], w: 0.42, h: 0.40, fov: 30, focus: [0.92, 0.92, -1.72], ap: 0.8 },
-  mirror: { eye: [0.0, 0.62, -2.46], at: [0.0, 0.60, -1.00], fov: 42, lift: 0.20, focus: [0.0, 0.55, -1.15], ap: 0.85, wide: { eye: [0.0, 0.61, -2.34], at: [0.0, 0.585, -1.00], fov: 44, lift: 0.36 } },
+  mirror: { eye: [0.0, 0.62, -2.46], at: [0.0, 0.60, -1.00], fov: 42, lift: 0.20, focus: [0.0, 0.55, -1.15], ap: 0.85, wide: { eye: [0.0, 0.61, -2.32], at: [0.0, 0.575, -1.00], fov: 43, lift: 0.42 } },
   bowl:   { at: [0.02, 0.060, -0.06], dir: [-0.10, 0.62, -1], w: 0.225, h: 0.21, fov: 34, focus: [0.02, 0.06, -0.10], ap: 1.05 },
 };
 
@@ -43,9 +43,11 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   /* ---------- 載入 ---------- */
   let total = 1, done = 0; const tick = () => { done++; onProgress(clamp(done / total)); };
   const track = (p) => { total++; return p.then((r) => { tick(); return r; }); };
-  const json = (u) => fetch(base + u).then((r) => { if (!r.ok) throw new Error('載入失敗 ' + u); return r.json(); });
+  // 網路斷一下很常見：隔一秒、三秒再試，真的不行才放棄
+  const retry = async (f) => { for (const s of [1, 3]) try { return await f(); } catch { await new Promise((r) => setTimeout(r, s * 1000)); } return f(); };
+  const json = (u) => retry(() => fetch(base + u).then((r) => { if (!r.ok) throw new Error('載入失敗 ' + u); return r.json(); })), picture = (u) => retry(() => G.loadImage(base + 't/' + u));
   const T = {}, texP = {}, models = {};
-  const image = (f, o) => track(G.loadImage(base + 't/' + f)).then((i) => G.texImage(i, o));
+  const image = (f, o) => track(picture(f)).then((i) => G.texImage(i, o));
   const tex = (n) => texP[n] ??= Promise.all([image(n + '_a.webp', { srgb: true }), image(n + '_n.jpg')]).then(([a, nr]) => (T[n] = { a, n: nr }));
   const load = (name) => models[name] ??= track(json(`m/${name}.json`)).then(async (j) => {
     const parts = decodeModel(j).map((d) => ({ g: d.g, tex: d.g.tex === 'own' ? name : d.g.tex, mesh: G.mesh(d) }));
@@ -55,7 +57,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   const TUNE = { counter: { ns: 0.6, rg: 1.05 }, cabinet: { ns: 0.8 }, plaster: { ns: 0.8 }, enamel: { ns: 0.5 }, glaze: { ns: 0.6 }, linen: { ns: 0.9 }, steel: { ns: 0.28 } };
 
   const env = async () => {
-    const [L, img] = await Promise.all([track(json('light.json')), track(G.loadImage(base + 't/env.png'))]);
+    const [L, img] = await Promise.all([track(json('light.json')), track(picture('env.png'))]);
     const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data, H = img.height / 2;
     ['EL', 'EW'].forEach((k, i) => { let y0 = i * H; T[k] = G.texHalf(L.lev.map(([w, h]) => { const o = new Float32Array(w * h * 4); for (let y = 0; y < h; y++) for (let q = 0; q < w; q++) { const s = ((y0 + y) * c.width + q) * 4, t = (y * w + q) * 4; for (let b = 0; b < 3; b++) o[t + b] = Math.exp(d[s + b] / 255 * L.env[i][1] + L.env[i][0]) - 1e-4; o[t + 3] = 1; } y0 += h; return { w, h, d: o }; })); });
     return L;
@@ -64,7 +66,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   /* ---------- 狀態 ---------- */
   const st = {
     t: 0, frame: 0, lamp: 0, buzz: 0, ext: 1, rain: 1, flash: 0, exposure: 1, flip: 0, vig: 0.55, cold: 0, grain: 0.042, bloom: 0.055, dust: 1, amb: 1, black: 0,
-    man: { a: 0.62, dist: 0.85, x: 0, y: 0, s: 1, follow: 1 }, sweep: [0.40, 0.66, 3.2], fog: 0,
+    man: { a: 0.62, dist: 0.85, x: 0, y: 0, s: 1, follow: 1 }, sweep: [0.40, 0.66, 3.2], fog: 0, side: 0,
     soup: { on: true, level: 0.0705, broth: lin('#e2c8a0'), swirl: lin('#e2c8a0'), mix: 0, boil: 0.06, foam: 0, oil: 0.25, dome: 0, over: 0, puff: 1 },
     bowlSoup: { on: false, broth: lin('#e2c8a0'), oil: 0.5, foam: 0 }, steam: { pot: 0.5, bowl: 0 }, flame: 0, pivot: [...PIVOT],
   };
@@ -103,18 +105,18 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
     const a = pick(cam.a), b = pick(cam.b), k = cam.e(cam.t); const dir = v3.norm(v3.mix(a.dir, b.dir, k));
     cur = { at: v3.mix(a.at, b.at, k), dir, d: Math.exp(mix(Math.log(a.d), Math.log(b.d), k)), fov: mix(a.fov, b.fov, k), lift: mix(a.lift, b.lift, k), ap: mix(a.ap, b.ap, k), focus: cam.focus || b.focus };
     const s = 1 - Math.exp(-dt * 3.0); cam.px += (cam.tx - cam.px) * s; cam.py += (cam.ty - cam.py) * s;
-    const m = reduced ? 0 : 1, t = st.t, r = v3.norm(v3.cross([0, 1, 0], dir)), u = v3.cross(dir, r), br = 0.0022 * cur.d * m, k2 = 0.045 * cur.d * m;
+    const m = reduced ? 0 : 1, t = st.t, r = v3.norm(v3.cross([0, 1, 0], dir)), u = v3.cross(dir, r), br = 0.0022 * cur.d * m, back = cur.d * (1 + Math.abs(st.side) * 0.55), k2 = 0.045 * Math.min(cur.d, 1.5) * m;
     const n1 = Math.sin(t * 0.61) * 0.6 + Math.sin(t * 1.13 + 1) * 0.4, n2 = Math.sin(t * 0.83 + 2) * 0.6 + Math.sin(t * 0.47) * 0.4, sh = cam.shake * 0.0022 * m;
-    let eye = v3.mad(cur.at, dir, cur.d); eye = v3.mad(eye, r, cam.px * k2 + n1 * br + (Math.sin(t * 61) + Math.sin(t * 43.7)) * sh * 0.5); eye = v3.mad(eye, u, cam.py * k2 * 0.6 + n2 * br + (Math.sin(t * 57) + Math.sin(t * 39.1)) * sh * 0.5);
+    let eye = v3.mad(cur.at, dir, back); eye = v3.mad(eye, r, cam.px * k2 + n1 * br + (Math.sin(t * 61) + Math.sin(t * 43.7)) * sh * 0.5); eye = v3.mad(eye, u, cam.py * k2 * 0.6 + n2 * br + (Math.sin(t * 57) + Math.sin(t * 39.1)) * sh * 0.5);
     const at = v3.mad(cur.at, u, Math.sin(t * 53) * sh * 0.35); cam.eye = eye;
-    const view = m4.look(eye, at), proj = m4.persp(cur.fov, aspect, 0.04, 9); proj[9] -= cur.lift; cam.vp = m4.mul(proj, view); cam.right = [view[0], view[4], view[8]];
+    const view = m4.look(eye, at), proj = m4.persp(cur.fov, aspect, 0.04, 9); proj[9] -= cur.lift; proj[8] -= st.side; cam.vp = m4.mul(proj, view); cam.right = [view[0], view[4], view[8]];
     const fd = v3.len(v3.sub(cur.focus, eye)); cam.fd = cam.snap ? fd : cam.fd + (fd - cam.fd) * (1 - Math.exp(-dt * cam.rate)); cam.snap = false; cam.ap = cur.ap;
   };
   const focusOn = (p, rate = 3.2) => { cam.focus = p; cam.rate = rate; };
   const project = (p) => { const c = m4.pt(cam.vp, p); return [(c[0] * 0.5 + 0.5) * canvas.clientWidth, (0.5 - c[1] * 0.5) * canvas.clientHeight, c[3]]; };
 
   // 畫面上某個位置（-1～1）、離鏡頭 depth 公尺的點；以及讓一張紙正對鏡頭的方向
-  const place = (nx, ny, depth, s) => { const c = s ? resolve(s) : cur, d = v3.norm(c.dir), r = v3.norm(v3.cross([0, 1, 0], d)), u = v3.cross(d, r), tn = Math.tan(c.fov * Math.PI / 360) * depth, eye = v3.mad(c.at, d, c.d); return v3.mad(v3.mad(v3.mad(eye, d, -depth), r, nx * tn * aspect), u, (ny - c.lift) * tn); };
+  const place = (nx, ny, depth, s) => { const c = s ? resolve(s) : cur, d = v3.norm(c.dir), r = v3.norm(v3.cross([0, 1, 0], d)), u = v3.cross(d, r), tn = Math.tan(c.fov * Math.PI / 360) * depth, eye = v3.mad(c.at, d, c.d); return v3.mad(v3.mad(v3.mad(eye, d, -depth), r, (nx - st.side) * tn * aspect), u, (ny - c.lift) * tn); };
   const facing = (roll = 0, s) => { const d = v3.norm((s ? resolve(s) : cur).dir), r = v3.norm(v3.cross([0, 1, 0], d)), u = v3.cross(d, r); return quat.mul(quat.axis(d, roll), quat.basis(r, d, v3.mul(u, -1))); };
 
   /* ---------- 燈：搖晃與閃爍 ---------- */
@@ -251,13 +253,13 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
 
   /* 紙條：把玩家的那句話寫在紙上 */
   const paintSlip = async (text, font) => {
-    const c = document.createElement('canvas'), x = c.getContext('2d'), img = await G.loadImage(base + 't/slip_a.webp'); c.width = 2048; c.height = 1176; x.drawImage(img, 0, 0, 2048, 1176); x.translate(16, 9);   // 紙只用到貼圖左上的四分之一
+    const c = document.createElement('canvas'), x = c.getContext('2d'), img = await picture('slip_a.webp'); c.width = 2048; c.height = 1176; x.drawImage(img, 0, 0, 2048, 1176); x.translate(16, 9);   // 紙只用到貼圖左上的四分之一
     if (text) { if (document.fonts?.load) await document.fonts.load(`64px ${font}`, text).catch(() => {}); let n = 96, ls; do { n -= 4; x.font = `400 ${n}px ${font}`; ls = []; for (const part of text.match(/[^，。？！…、]+[，。？！…、]*|[，。？！…、]+/g) || [text]) { let s = ls.length && x.measureText(ls[ls.length - 1] + part).width <= 850 && ls[ls.length - 1].length + part.length <= 9 ? ls.pop() : ''; for (const ch of part) { if (x.measureText(s + ch).width > 850 && !'，。、？！…'.includes(ch)) { ls.push(s); s = ch; } else s += ch; } ls.push(s); } } while (ls.length * n * 1.5 > 470); x.fillStyle = 'rgba(38,26,22,.97)'; x.strokeStyle = 'rgba(38,26,22,.55)'; x.lineWidth = n * 0.028; x.textBaseline = 'middle'; ls.forEach((l, i) => { const a = 84 + (i % 2) * 6, b = 294 + (i - (ls.length - 1) / 2) * n * 1.5; x.fillText(l, a, b); x.strokeText(l, a, b); }); }
     const t = G.texImage(c, { srgb: true }); if (T.slip.own) gl.deleteTexture(T.slip.a); T.slip = { a: t, n: T.slip.n, own: 1 };
   };
 
   /* ---------- 時間 ---------- */
-  const hooks = new Set();
+  const hooks = new Set(), halt = () => { hooks.clear(); tweens.length = 0; stream.on = 0; stream.a = stream.b = 0; };
   function update(dt) {
     st.t += dt; stepTweens(dt); for (const h of hooks) h(dt, st.t); stepLamp(dt); stepPieces(dt); stepStream(dt); for (let i = 0; i < 6; i++) rip[i * 4 + 2] += dt;
     if (st.soup.boil > 0.15 && Math.random() < dt * 5 * st.soup.boil) ripple(POT[0] + (Math.random() - 0.5) * 0.15, POT[2] + (Math.random() - 0.5) * 0.15, 0.3 * st.soup.boil);
@@ -278,5 +280,5 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   // 拍一張固定尺寸的照片（分享圖用）
   const photo = (w, h, shot, tweak = () => {}) => { const keep = { a: cam.a, b: cam.b, t: cam.t, f: cam.focus, px: cam.px, py: cam.py, fd: cam.fd }; const undo = tweak() || (() => {}); setSize(w, h); cam.a = cam.b = shot; cam.t = 1; cam.focus = null; cam.snap = true; cam.px = cam.py = cam.tx = cam.ty = 0; update(0.0001); render(); const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(canvas, 0, 0); undo(); Object.assign(cam, { a: keep.a, b: keep.b, t: keep.t, focus: keep.f, px: keep.px, py: keep.py, fd: keep.fd }); resize(); update(0.0001); render(); return c; };
   resize(); update(0.001);
-  return { G, st, nodes, slices, extras, cam, to, shoot, focusOn, place, facing, project, get aspect() { return aspect; }, hit, swing, ripple, drop, garnish, paintSlip, stream, load, later, hooks, start, stop, update, render, resize, setSize, pointer, photo, groups, T, onSplash: (f) => { onSplash = f; }, get lampNow() { return lampNow; }, get info() { return { W, H, scale, Q, half, samples: cfg.ms }; }, clearPieces: () => groups.forEach((g) => { g.list = []; }) };
+  return { G, st, nodes, slices, extras, cam, to, shoot, focusOn, place, facing, project, get aspect() { return aspect; }, hit, swing, ripple, drop, garnish, paintSlip, stream, load, later, hooks, halt, start, stop, update, render, resize, setSize, pointer, photo, groups, T, onSplash: (f) => { onSplash = f; }, get lampNow() { return lampNow; }, get info() { return { W, H, scale, Q, half, samples: cfg.ms }; }, clearPieces: () => groups.forEach((g) => { g.list = []; }) };
 }
