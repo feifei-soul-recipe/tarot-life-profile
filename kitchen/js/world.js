@@ -79,6 +79,10 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
     soup: { on: true, level: 0.0705, broth: lin('#e2c8a0'), swirl: lin('#e2c8a0'), mix: 0, boil: 0.06, foam: 0, oil: 0.25, dome: 0, over: 0, puff: 1, spin: 0, turn: 0, wind: 0, fizz: 0, bob: 0, push: null },
     bowlSoup: { on: false, broth: lin('#e2c8a0'), oil: 0.5, fill: 1 }, spoon: { on: false, fill: 1 }, steam: { pot: 0.5, bowl: 0, spoon: 0, run: 0 }, flame: 0, pivot: [...PIVOT],
   };
+  /* 第二夜掛進來的東西（第一夜都是空的）。
+     before：正式畫之前（先畫一張屋裡的小圖，給玻璃用），第二個參數可以把共用的設定換掉；first：牆外先畫，擋住屋裡；last：雨；panes：門和窗的玻璃由誰畫
+     puffs：桌上小碟的熱氣 { pos, size, a, seed }；pools：小碗裡的湯 { node, y, r, broth, oil, deep } */
+  const plug = { before: null, first: null, last: null, panes: null }, puffs = [], pools = [];
   const LC = [0.893, 0.608, 0.333].map((c) => c * 1.5);                // 燈的總強度（含燈罩反光）
   const nodes = {}, add = (n, o = {}) => (nodes[n] = new Node({ name: n, ...o })), draws = [];
   const lampNode = add('lamp', { cast: false }), bulb = add('bulb', { parent: lampNode, pos: [0, 0.029, 0], cast: false });
@@ -237,7 +241,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   const cupSoup = () => { const M = nodes.ladle.world(), u = v3.norm([M[1], M[5], M[9]]), d = Math.max(CUP.y - mix(-0.0205, -0.0030, st.spoon.fill), (CUP.y - CUP.rim[1]) * u[1] + CUP.rim[0] * Math.hypot(u[0], u[2])); return d < CUP.r - 0.0002 ? { at: m4.pt(M, v3.mad([0, CUP.y, 0], u, -d)), r: Math.sqrt(CUP.r ** 2 - d * d) + 0.0016 } : null; };
   const extras = [];                                                     // 桌上的六樣食材等，由 night.js 加進來
   const tilt = (o, p) => ({ uTip: o.tip || [0, 0, 1, 9], uNeck: o.neck || [8, 9, 1, 1], uTop: o.tip ? p.top || 0 : 0 });    // 歪著的罐子：裡面的東西要流平
-  const drawParts = (o, prg, filt, mat) => { for (const p of o.parts) { if (!filt(p) || o.skip === p.tex) continue; const g = p.g, t = T[p.tex], k = TUNE[p.tex] || {}; if (!t) continue; prg.set({ uM: mat, tA: t.a, tN: t.n, uMetal: g.metal, uGlow: g.glow * (p.tex === 'bulb' ? 5 : 5.5), uNS: (k.ns ?? 0.9) * (o.ns ?? 1), uRg: k.rg ?? 1, uGain: k.gain || ONE, uAmb: (o.amb ?? 1) * st.amb, uCol: g.col || [1, 1, 1], uAdd: o.hot ? [o.hot, o.hot * 0.8, o.hot * 0.55] : [0, 0, 0], ...tilt(o, p) }); p.mesh.draw(p.from || 0, g.base); } };
+  const drawParts = (o, prg, filt, mat) => { for (const p of o.parts) { if (!filt(p) || o.skip === p.tex || o.skip === true) continue; const g = p.g, t = T[p.tex], k = TUNE[p.tex] || {}; if (!t) continue; prg.set({ uM: mat, tA: t.a, tN: t.n, uMetal: g.metal, uGlow: g.glow * (p.tex === 'bulb' ? 5 : 5.5), uNS: (k.ns ?? 0.9) * (o.ns ?? 1), uRg: k.rg ?? 1, uGain: k.gain || ONE, uAmb: (o.amb ?? 1) * st.amb, uCol: g.col || [1, 1, 1], uAdd: o.hot ? [o.hot, o.hot * 0.8, o.hot * 0.55] : [0, 0, 0], ...tilt(o, p) }); p.mesh.draw(p.from || 0, g.base); } };
   const drawInst = (g, prg, full) => {
     for (const p of g.ps) {
       let off = 0; const rng = p.g.pcs.map((c) => { const s = off; for (const o of g.list) if (g.var[o.k].c === c && off < 120) { p.data.set([o.p[0], o.p[1], o.p[2], o.s, ...o.q], off * 8); off++; } return [s, off - s]; }); if (!off) continue;
@@ -259,7 +263,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
       const p = P.sh.use(); p.set({ uVP: lampVP, uM: I4, uTop: 0 }); for (const q of stat) if (q.tex !== 'plaster') q.mesh.draw(); each((o) => { if (o.cast === false) return; p.set({ uM: o.world() }); for (const q of o.parts) if (q.g.kind !== 'glass') { p.set(tilt(o, q)); q.mesh.draw(q.from || 0, q.g.base); } });
       const pi = P.shi.use(); pi.set({ uVP: lampVP }); for (const g of groups) if (g.list.length) drawInst(g, pi, false); gl.disable(gl.POLYGON_OFFSET_FILL);
     }
-    bind(TG.main); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const solids = () => {
     // 靜態場景（烘焙光照）
     const occ = new Float32Array(32); let on = 0; each((o) => { if (o.occ && on < 8) { const w = m4.pt(o.world(), o.occ); occ.set([w[0], w[1], w[2], o.occ[3] * (typeof o.s === 'number' ? o.s : 1)], on++ * 4); } });
     let p = use('lm'); p.set({ tLL: T.LL, tLW: T.LW, uLS: [L.lm[0] * L.k[0], L.lm[1] * L.k[1]], uOcc: occ, uOccN: on }); drawParts({ parts: stat }, p, () => true, I4);
@@ -270,9 +274,13 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
     const pool = (c, r, broth, oil, deep) => { p = use('soup'); p.set({ tNo: T.noise, uC: [c[0], c[1], c[2]], uBroth: broth, uSwirl: broth, uR: r, uBoil: 0, uBub: st.t * 0.9, uFoam: 0, uOil: oil, uMix: 9, uWind: 0, uSpin: [0, 0], uShade: 1, uDeep: deep, uDome: 0, uShd: 1, uRip: STILL }); M.soup.draw(); };
     if (st.bowlSoup.on && st.bowlSoup.fill > 0.01 && nodes.bowl.shown()) { const y = mix(0.0155, 0.0545, st.bowlSoup.fill); pool(m4.pt(nodes.bowl.world(), [0, y, 0]), inner(BOWL_IN, y) * nodes.bowl.s, st.bowlSoup.broth, st.bowlSoup.oil, 0.4); }
     if (st.spoon.on && st.spoon.fill > 0.02 && nodes.ladle.shown()) { const c = cupSoup(); if (c) pool(c.at, c.r, s.broth, 0.5, 0.35); }
+    for (const b of pools) if (b.node.shown()) pool(m4.pt(b.node.world(), [0, b.y, 0]), b.r * b.node.s, b.broth, b.oil ?? 0.3, b.deep ?? 0.4);
     if (s.over > 0.005) { p = use('foam'); p.set({ tNo: T.noise, uC: POT, uOver: s.over, uPuff: s.puff, uBroth: s.broth }); M.foam.draw(); }
-    if (door.shown() && door.glass !== false) { const m = st.man; p = use('door'); p.set({ uM: door.world(), tH: T.hai, tM: T.shade, tNo: T.noise, uBack: v3.mul([0.30, 0.50, 0.74], 1.15 * st.ext), uGlowPos: st.sweep, uMan: [0.403 + m.x + cam.px * 0.075 * m.follow, m.y, m.s, 0], uDist: m.dist, uManA: m.a, uRain: st.slide, uFlash: st.flash, uFog: [0.403 + m.x + cam.px * 0.075 * m.follow, 0.655 + m.y, 0.10, st.fog] }); M.glass.draw(); }
-    p = use('win'); p.set({ uM: m4.trs([0, 0, -1.84], [0, 0, 0, 1], 1), tCity: T.city, tNo: T.noise, uFall: st.fall, uWet: 1, uFlash: st.flash, uBack: v3.mul(ONE, 1.0 * st.ext) }); M.win.draw();
+    };
+    const plain = common; plug.before?.(solids, (f) => { common = f ? { ...plain, ...f(plain) } : plain; }); let p;
+    bind(TG.main); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); plug.first?.(); solids();
+    if (plug.panes) plug.panes(); else { if (door.shown() && door.glass !== false) { const m = st.man; p = use('door'); p.set({ uM: door.world(), tH: T.hai, tM: T.shade, tNo: T.noise, uBack: v3.mul([0.30, 0.50, 0.74], 1.15 * st.ext), uGlowPos: st.sweep, uMan: [0.403 + m.x + cam.px * 0.075 * m.follow, m.y, m.s, 0], uDist: m.dist, uManA: m.a, uRain: st.slide, uFlash: st.flash, uFog: [0.403 + m.x + cam.px * 0.075 * m.follow, 0.655 + m.y, 0.10, st.fog] }); M.glass.draw(); }
+    p = use('win'); p.set({ uM: m4.trs([0, 0, -1.84], [0, 0, 0, 1], 1), tCity: T.city, tNo: T.noise, uFall: st.fall, uWet: 1, uFlash: st.flash, uBack: v3.mul(ONE, 1.0 * st.ext) }); M.win.draw(); }
     // 透明的東西：保留景深用的 alpha
     gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
     p = use('glass'); p.set({ uOccN: 0 }); gl.enable(gl.CULL_FACE); for (const f of [gl.FRONT, gl.BACK]) { gl.cullFace(f); each((o) => drawParts(o, p, (q) => q.g.kind === 'glass', o.world())); } gl.disable(gl.CULL_FACE);
@@ -281,6 +289,8 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
     if (st.steam.pot > 0.01) { p = use('steam'); p.set({ tNo: T.noise, uRight: cam.right }); const a = st.steam.pot, r = Math.min(1.8, 0.8 + a * 0.35); for (let i = 0; i < 3; i++) bill({ uC: [POT[0] + [-0.035, 0.03, 0.0][i], POT[1] + 0.085, POT[2] + [-0.03, 0.0, 0.035][i]], uSz: [0.26 * r, 0.40 * r], uA: 0.42 * Math.min(2, a) * [0.8, 1, 0.8][i], uSeed: i * 3.7 + 0.4, uRun: st.steam.run }); }
     if (st.steam.bowl > 0.01 && nodes.bowl.shown()) { p = use('steam'); p.set({ tNo: T.noise, uRight: cam.right }); const c = m4.pt(nodes.bowl.world(), [0, 0.056, 0]), k = nodes.bowl.s; for (let i = 0; i < 2; i++) bill({ uC: [c[0] + [-0.012, 0.014][i] * k, c[1], c[2] + [-0.01, 0.012][i] * k], uSz: [0.13 * k, 0.24 * k], uA: 0.55 * st.steam.bowl, uSeed: i * 2.9 + 1.3, uRun: st.t * 0.8 }); }
     if (st.steam.spoon > 0.01 && nodes.ladle.shown()) { p = use('steam'); p.set({ tNo: T.noise, uRight: cam.right }); const c = cupSoup()?.at || m4.pt(nodes.ladle.world(), [0, -0.003, 0]); for (let i = 0; i < 2; i++) bill({ uC: [c[0] + [-0.008, 0.009][i], c[1], c[2]], uSz: [0.075, 0.13], uA: 0.62 * st.steam.spoon, uSeed: i * 2.3 + 5.1, uRun: st.t * 0.9 }); }
+    if (puffs.length) { p = use('steam'); p.set({ tNo: T.noise, uRight: cam.right }); for (const o of puffs) if (o.a > 0.01) for (let i = 0; i < 2; i++) bill({ uC: [o.pos[0] + [-0.010, 0.011][i], o.pos[1], o.pos[2] + [-0.008, 0.009][i]], uSz: o.size, uA: 0.5 * o.a, uSeed: o.seed + i * 2.9, uRun: st.t * 0.8 }); }
+    plug.last?.();
     gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
     if (st.flame > 0.01) { p = use('flame'); p.set({ tNo: T.noise }); const f = Math.min(1.6, st.flame); for (let i = 0; i < 34; i++) { const a = i / 34 * 6.2832 + 0.05 + 0.03 * Math.sin(i * 5.1), c = Math.cos(a), s = Math.sin(a), w = 0.86 + 0.14 * Math.sin(st.t * 9.1 + i * 2.7) * Math.sin(st.t * 5.3 + i); bill({ uC: [POT[0] + c * 0.050, 0.0365, POT[2] + s * 0.050], uUp: v3.norm([c, 0.30 + 0.10 * Math.sin(i * 3.7), s]), uSz: [0.0150, (0.018 + 0.038 * f) * w * (0.88 + 0.12 * Math.sin(i * 7.3))], uA: Math.min(1, f * 1.3), uSeed: i * 1.7 }); } }
     if (lampNow > 0.05 && st.dust > 0) { p = use('dust'); p.set({ uA: st.dust, uPx: H * 1.6 }); G.points(150); }
@@ -330,5 +340,5 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   resize(); update(0.001);
   // 門開 a 度：繞著外側的門邊轉，才不會卡進門框
   const DOOR = [...nodes.door.pos], openDoor = (a) => { const q = quat.euler(0, a, 0), h = [0, 0, -0.021]; nodes.door.q = q; nodes.door.pos = v3.add(DOOR, v3.sub(h, quat.rot(q, h))); };
-  return { G, st, nodes, slices, extras, openDoor, cam, to, shoot, focusOn, place, facing, project, ground, get aspect() { return aspect; }, hit, swing, ripple, drop, split, heap, launch, level, garnish, paintSlip, stream, load, later, hooks, after, halt, start, stop, update, render, resize, setSize, pointer, photo, groups, T, onSplash: (f) => { onSplash = f; }, onSecond: (f) => { onSecond = f; }, get lampNow() { return lampNow; }, get info() { return { W, H, scale, Q, half, samples: cfg.ms }; }, clearPieces: () => groups.forEach((g) => { g.list = []; }) };
+  return { G, st, nodes, slices, extras, plug, puffs, pools, S, prog, use, bind, M, sw, get size() { return [W, H]; }, get lampPos() { return lampPos; }, openDoor, cam, to, shoot, focusOn, place, facing, project, ground, get aspect() { return aspect; }, hit, swing, ripple, drop, split, heap, launch, level, garnish, paintSlip, stream, load, later, hooks, after, halt, start, stop, update, render, resize, setSize, pointer, photo, groups, T, onSplash: (f) => { onSplash = f; }, onSecond: (f) => { onSecond = f; }, get lampNow() { return lampNow; }, get info() { return { W, H, scale, Q, half, samples: cfg.ms }; }, clearPieces: () => groups.forEach((g) => { g.list = []; }) };
 }

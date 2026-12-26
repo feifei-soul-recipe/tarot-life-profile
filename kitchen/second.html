@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>深夜靈魂廚房・第二夜</title>
+<meta name="claude:search" content="靈魂配方的 3D 互動短片「深夜靈魂廚房」第二夜。雨夜的巷子裡，換你站在門外敲門，進去坐下，填一張點菜單；生日換成六碟小菜和完整的牌義解讀，再翻開一本被湯氣暈開的食譜。結帳畫面只是示意，不會收錢。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0807">
+<meta name="description" content="凌晨兩點十七分，雨還沒停。整條巷子，只剩一盞燈。這一次，換你站在門外。">
+<meta property="og:title" content="這一次，換你站在門外">
+<meta property="og:description" content="凌晨兩點十七分，雨還沒停。燈亮著，就可以敲門。">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://feifei-soul-recipe.github.io/tarot-life-profile/kitchen/assets/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="zh_TW">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23191210'/%3E%3Cpath d='M32.500 14.200a13.500 13.500 0 1 0 4.700 8' fill='none' stroke='%23e6b4ab' stroke-width='2.600' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600&amp;text=%E6%B7%B1%E5%A4%9C%E9%9D%88%E9%AD%82%E5%BB%9A%E6%88%BF%E9%85%8D%E6%96%B9%E7%AC%AC%E4%BA%8C&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="second.css">
+</head>
+<body>
+<picture id="poster"><source media="(min-aspect-ratio: 1/1)" srcset="assets/lane_wide.webp"><img src="assets/lane_tall.webp" alt=""></picture>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div id="ui" class="on-title second">
+  <div class="scrim" aria-hidden="true"></div>
+  <div class="tools" hidden>
+    <button id="sound" class="ic" type="button"></button>
+    <button id="menu" class="ic" type="button" aria-expanded="false" aria-controls="menuBox"></button>
+    <div id="menuBox" class="menu" hidden></div>
+  </div>
+  <svg id="marks" aria-hidden="true"></svg>
+  <main class="stage">
+    <section id="title">
+      <p class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="ring" pathLength="100" d="M36.6 9.3C32.6 6 27.6 4.6 22.4 5.2 12.2 6.4 4.6 14.9 4.9 25.2 5.2 35.8 13.8 43.4 24.3 43.3 34.9 43.2 43 35 43.2 24.6c0-1.3-.1-2.5-.4-3.7"/></svg>靈魂配方</p>
+      <h1>深夜靈魂廚房</h1>
+      <p class="night">第二夜</p>
+      <p class="hook">這一次，換你站在門外。</p>
+      <button id="go" class="btn paper" type="button" disabled><i></i><span>正在走過去</span></button>
+      <button id="fresh" class="link" type="button" hidden></button>
+      <p class="hint"></p>
+    </section>
+    <div id="say"></div>
+    <div id="act"></div>
+  </main>
+  <div id="over" hidden></div>
+  <p id="live" class="sr" aria-live="polite"></p>
+</div>
+<noscript><p style="position:fixed;inset:0;display:grid;place-items:center;background:#0b0807;color:#f8f4ef">請先打開瀏覽器的 JavaScript，巷子裡的燈才點得亮。</p></noscript>
+<script type="module" src="js/second/main.js"></script>
+</body>
+</html>

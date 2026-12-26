@@ -36,7 +36,7 @@ export const FS_NONE = 'void main(){}';
 export const VS_FULL = 'out vec2 vU;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);vU=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
 
 /* 光：一盞燈（可搖晃、柔影）、門窗外的冷光、爐火，加上烘焙的環境反射 */
-const LIT = `
+export const LIT = `
 uniform vec3 uEye,uLP,uLO,uLC,uLX,uTW,uSh[9],uFP,uFC;uniform float uEL,uEW,uFocus,uAp,uT,uLods,uFr;uniform mat4 uSM;uniform vec3 uSR;
 uniform sampler2D tEL,tEW,tSD;uniform sampler2DShadow tSC;
 const vec3 BMIN=vec3(-2.05,-.9,-1.75),BMAX=vec3(2.05,1.77,1.45),PROBE=vec3(0.,.19,.05);

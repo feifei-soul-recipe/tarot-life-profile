@@ -1,0 +1,16 @@
+/* 第二夜多出來的樣式。底子（顏色、字、按鈕、字幕）都在 style.css。 */
+
+/* ---------- 標題：字在上面的夜色裡，按鈕在下面，中間留給那扇門 ---------- */
+.second #title { height: 100%; }
+.second .night { font: 500 17px/1.6 var(--serif); letter-spacing: .32em; text-indent: .32em; color: var(--him); }
+.second h1 { margin: 12px 0 4px .05em; font-size: clamp(34px, 10vw, 54px); }
+.second .hook { margin: 6px 0 auto; }
+.second.on-title .scrim { height: 100%; opacity: 1; background: linear-gradient(to bottom, rgba(11, 8, 7, .62), rgba(11, 8, 7, .34) 20%, rgba(11, 8, 7, 0) 34%, rgba(11, 8, 7, 0) 66%, rgba(11, 8, 7, .62)); }
+.line.c .who { color: var(--gold); }
+
+@media (min-width: 720px) and (min-aspect-ratio: 11/10) {
+  .second #title { height: auto; }
+  .second .hook { margin-bottom: 0; }
+  .second .night { text-indent: 0; }
+  .second.on-title .scrim { background: linear-gradient(to right, rgba(11, 8, 7, .80), rgba(11, 8, 7, .46) 52%, rgba(11, 8, 7, 0)); }
+}
