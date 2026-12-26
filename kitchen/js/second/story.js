@@ -25,7 +25,7 @@ export const T = {
   sit: ['坐吧，外面冷。', '湯還在滾，我就不回頭了。'],
   slipIn: '一張點菜單，推到你面前。',
   slip: {
-    head: '點菜單', no: '22',
+    head: '點菜單', table: '桌號', no: '22',
     name: '怎麼叫你', writeHere: { phone: '用手指寫在這裡', desk: '按住滑鼠，寫在這裡' }, erase: '擦掉重寫', typeIt: '改用打字', writeIt: '改用手寫', namePh: '打你的名字', nameErr: '先寫一個字，或是改用打字。',
     birth: '生日', birthNote: '只在這支裝置上計算，不會傳出去。', birthErr: '年、月、日都要選，料才拿得出來。', demo: '先借一個生日看看',
     worry: '最近，什麼事讓你睡不著？', other: '其他', otherPh: '寫一句就好', blank: '空著也可以。',
@@ -70,6 +70,7 @@ export const T = {
     whole: { title: '煮在一起' },
     year: { title: '今年的火候', annual: '年度流年｜外在時間', birthday: '生日流年｜內在階段', five: '五年旅程', now: '今年' },
     sign: { title: '寫這本食譜的人' },
+    of: (t) => `在完整報告的「${t}」`,                              // 暈開的頁，下面小字寫清楚對應報告的哪一章
     open: '展開解讀', close: '收起來',
   },
 
@@ -80,14 +81,14 @@ export const T = {
       { k: 'A', name: '完整版', note: '一份照你的命盤寫的完整報告，可以下載保存。', price: 888 },
       { k: 'B', name: '完整版＋小菲助理', note: '完整報告，再加上可以一直問、也可以合盤的小菲助理。', price: 1980 },
     ],
-    mail: '寄到哪個信箱', mailPh: '你的信箱', sum: '合計',
+    mail: '寄到哪個信箱', mailPh: '你的信箱', sum: '合計', cur: 'NT$ ',
     pay: '結帳', mock: '示意', mockNote: '這是示意畫面，還沒有接付款：不會收錢，信箱也不會送出或存下來。',
     back: '先這樣就好', stamped: '示意・未收款',
   },
   paid: ['好，這一鍋要熬久一點。', '天亮以前，寄到你的信箱。'],
   later: ['那前面幾頁，你帶走。', '燈，我留著。'],
   leave: '雨小了一點。',
-  end: { title: '想回來的時候，再敲三下。', again: '再走一次', book: '再翻一次食譜', site: '到靈魂配方網站看看' },
+  end: { title: '想回來的時候，再敲三下。', again: '再走一次', book: '再翻一次食譜', site: '到靈魂配方網站看看', url: 'https://feifei-soul-recipe.github.io/tarot-life-profile/02_建立命卡頁.html' },
 
   // 介面上的小字
   ui: {

@@ -1,0 +1,83 @@
+/* 食譜本：一本舊帳本。前五頁是官方的免費內容，全部看得到；
+   後面幾頁被湯氣暈開。暈開的字只是一團墨，沒有藏答案（見 ink.js 的 blot）。
+   頁面用官方原文，不改字；暈開的句子在 story.js 的 WET。 */
+import { T, WET, WORRY } from './story.js';
+import { CARDS } from '../cards.js';
+import { balance } from './official.js';
+import { el, lines, btn, ICON } from '../ui.js';
+import { blot, mist, drawInk } from './ink.js';
+
+export function createBook(W, ui, snd, { reduced, story, signature }) {
+  const host = document.getElementById('book'), root = document.getElementById('ui'), B = T.pages, wait = (sec) => new Promise((ok) => { let t = 0; const h = (dt) => { t += dt; if (t >= sec) { W.hooks.delete(h); ok(); } }; W.hooks.add(h); });
+
+  /* ---------- 每一頁 ---------- */
+  const page = (title, ...kids) => { const p = el('article', 'leaf'), s = el('div', 'scroll'), t = el('div', 'text'); s.tabIndex = -1; t.append(el('h2', title.length > 9 ? 'long' : '', title), ...kids.filter(Boolean)); s.append(t); p.append(s, el('i', 'shade')); return p; };
+  // 可以展開的一段：先看到名字和一句話，點開是整段官方解讀
+  function fold(c, { tag, open } = {}) {
+    const s = el('section', 'fold'), b = el('button', 'row2'), t = el('span', 'who3'), m = el('span', 'more2'), d = el('div', 'body'), i = el('div', 'in'); b.type = 'button'; t.append(el('b', '', CARDS[c.n].food), el('span', '', c.name)); if (tag) t.append(el('em', '', tag)); b.append(t, m); i.append(story(c)); d.append(i);
+    const set = (v) => { s.classList.toggle('on', v); b.setAttribute('aria-expanded', v); m.textContent = v ? B.close : B.open; d.inert = !v; }; b.onclick = () => { snd.page?.(0.25); set(!s.classList.contains('on')); }; set(!!open); s.append(b, lines('p', 'teaser', c.teaser), d); s.set = set; s.n = c.n; return s;
+  }
+  function build(F, S) {
+    const uniq = F.cards.filter((c, i, a) => a.findIndex((d) => d.n === c.n) === i), hero = uniq.reduce((a, b) => (b.count > a.count ? b : a)), other = uniq.find((c) => c !== hero) || hero, odd = F.hidden.find((c) => !uniq.some((d) => d.n === c.n)) || F.hidden[0], next = F.journey[F.journey.findIndex((j) => j.now) + 1], D = { A: hero.name, B: other.name, H: odd.name, N: next?.name || '', balance: balance(hero.n) };
+    // 句子裡的 [4] 換成一團暈開的墨，{A} 換成牌名；墨跡和後面的標點不分開，句號才不會自己掉到下一行
+    const wet = (k, no) => {
+      const w = WET[k]; let i = 0; const ps = w.lines.map((l) => { const p = el('p', 'say'); for (const part of l.split(/(\[\d+\][，。、]?|\{\w+\})/)) { const m = part.match(/^\[(\d+)\]([，。、]?)$/), v = part.match(/^\{(\w+)\}$/); if (m) { const b = el('span', 'blot'), k2 = blot(+m[1], no * 100 + ++i, 56); b.style.setProperty('--w', k2.w + 'em'); b.style.setProperty('--d', (0.1 + i * 0.13 % 0.6).toFixed(2) + 's'); k2.fresh.className = 'fresh'; k2.wet.className = 'wet'; b.setAttribute('role', 'img'); b.setAttribute('aria-label', T.ui.blot); b.append(k2.fresh, k2.wet); const keep = el('span', 'nb'); keep.append(b, m[2]); p.append(keep); } else if (v) p.append(v[1] === 'balance' ? D.balance : el('b', 'card', D[v[1]])); else if (part) p.append(part); } return p; });
+      const g = page(w.title, ...ps, el('p', 'of', B.of(w.of))); g.wet = true; return g;
+    };
+    const list = (cards, at) => { const u = el('ul', 'menu2'); for (const c of cards) { const li = el('li'), b = el('button'); b.type = 'button'; b.append(el('b', '', CARDS[c.n].food), el('i'), el('span', '', c.name)); b.onclick = () => jump(at, c.n); li.append(b); u.append(li); } return u; };
+    const year = (y, label) => { const s = el('section', 'yr'); s.append(el('p', 'cap', label), el('p', 'when', y.when), fold(y), el('p', 'say', y.text)); return s; }, five = () => { const o = el('ol', 'five'); for (const j of F.journey) { const li = el('li', j.now ? 'now' : ''); li.append(el('b', '', j.year), el('span', '', j.name), el('p', '', j.line)); if (j.now) li.append(el('em', '', B.year.now)); o.append(li); } return o; };
+    const worry = WORRY.find((w) => w.k === S.worry?.k)?.page || 'where';
+    const sign = page(B.sign.title); sign.classList.add('mine'); { const box = el('div', 'name'); if (S.name?.ink) { const c = el('canvas'); c.setAttribute('role', 'img'); c.setAttribute('aria-label', T.ui.yourName); box.append(c); } else box.append(signature(S.name)); sign.querySelector('.text').append(box); }
+    return [
+      page(B.first.title, el('p', 'when', B.first.when), list(F.cards, 1), el('p', 'cap', B.first.under), list(F.hidden, 2)),
+      page(B.six.title, el('p', 'lead', B.six.lead), ...uniq.map((c) => fold(c, { tag: c.count > 1 && B.six.times(c.count) }))),
+      page(B.under.title, el('p', 'lead', B.under.lead), ...F.hidden.map((c) => fold(c))),
+      page(B.whole.title, ...F.whole.flatMap((w) => [el('h3', '', w.title), el('p', 'say', w.text)])),
+      page(B.year.title, year(F.annual, B.year.annual), year(F.birthday, B.year.birthday), el('p', 'cap', B.year.five), five()),
+      wet('decide', 1), wet(worry, 2), wet('year', 3), wet('tune', 4), sign,
+    ];
+  }
+
+  /* ---------- 翻頁 ---------- */
+  let leaves = [], at = 0, busy = false, nav = null, seen = 0, onTurn = () => {};
+  const jump = (to, n) => turn(to).then(() => { const f = [...leaves[to].querySelectorAll('.fold')].find((x) => x.n === n); if (!f) return; f.set(true); const s = leaves[to].firstChild; s.scrollTo({ top: Math.max(0, f.offsetTop - 14), behavior: reduced ? 'auto' : 'smooth' }); });
+  async function turn(to) {
+    if (busy || to === at || to < 0 || to >= leaves.length || (nav && to > at && nav.last != null && to > nav.last)) return; busy = true; const a = leaves[at], b = leaves[to], fwd = to > at; snd.page(0.8); ui.haptic(5); b.classList.remove('out', 'back'); b.inert = false; a.inert = true;
+    if (fwd) host.insertBefore(b, a); else { b.classList.add('out'); host.append(b); void b.offsetWidth; } const m = fwd ? a : b, end = new Promise((ok) => { const f = () => { m.removeEventListener('transitionend', g); ok(); }, g = (e) => { if (e.target === m && e.propertyName === 'transform') f(); }; m.addEventListener('transitionend', g); setTimeout(f, reduced ? 60 : 760); });
+    b.firstChild.scrollTop = b.top ?? 0; a.top = a.firstChild.scrollTop; if (fwd) a.classList.add('out'); else b.classList.remove('out'); at = to; paint(); await end; a.remove(); a.classList.remove('out'); busy = false; onTurn(at);
+  }
+  const paint = () => { if (!nav) return; nav.no.textContent = `${at + 1} / ${leaves.length}`; nav.no.setAttribute('aria-label', T.ui.page(at + 1, leaves.length)); nav.prev.disabled = at === 0; nav.next.disabled = at === leaves.length - 1; };
+  function bar() {
+    const d = el('div', 'turns'), ic = (svg, label, on) => { const b = el('button', 'ic'); b.type = 'button'; b.innerHTML = svg; b.setAttribute('aria-label', label); b.onclick = on; return b; }, prev = ic(ICON.prev, T.ui.prev, () => turn(at - 1)), next = ic(ICON.next, T.ui.next, () => turn(at + 1)), no = el('span'); d.append(prev, no, next); nav = { ...nav, d, prev, next, no }; paint(); ui.put(d); return d;
+  }
+  // 往左右滑也可以翻；上下滑是看這一頁的下面
+  let from = null; host.addEventListener('pointerdown', (e) => { from = e.target.closest('.mist') ? null : [e.clientX, e.clientY]; }); host.addEventListener('pointerup', (e) => { if (!from || !nav?.d?.isConnected) return; const dx = e.clientX - from[0], dy = e.clientY - from[1]; from = null; if (Math.abs(dx) > 46 && Math.abs(dx) > Math.abs(dy) * 1.7) turn(at + (dx < 0 ? 1 : -1)); }); host.addEventListener('pointercancel', () => { from = null; });
+  addEventListener('keydown', (e) => { if (!nav?.d?.isConnected || host.hidden) return; if (e.key === 'ArrowRight') turn(at + 1); if (e.key === 'ArrowLeft') turn(at - 1); });
+
+  function show() { host.replaceChildren(leaves[at]); leaves[at].classList.remove('out'); leaves[at].inert = false; host.hidden = false; root.classList.add('booking'); requestAnimationFrame(() => requestAnimationFrame(() => host.classList.add('in'))); setTimeout(() => { if (host.classList.contains('in')) W.plug.rest = true; }, reduced ? 50 : 900); }
+  async function shut() { W.plug.rest = false; ui.hide(); nav = null; host.classList.remove('in'); snd.page(0.6); await wait(reduced ? 0.05 : 0.55); host.hidden = true; host.replaceChildren(); root.classList.remove('booking'); }
+  const arrive = (n) => new Promise((ok) => { if (at >= n) return ok(); onTurn = (i) => { if (i >= n) { onTurn = () => {}; ok(); } }; });
+
+  // 湯滾出來：先是霧，霧裡的字化開；擦掉霧，看到的已經是暈開的樣子
+  async function spill(boil) {
+    const she = (t) => ui.say(t, { who: 'c' }); ui.hide(); await wait(0.5); boil(); const m = mist(host, { reduced }); m.el.classList.add('rise'); wait(0.9).then(() => { for (const l of leaves) if (l.wet) l.classList.add('ran'); }); await wait(0.6); await she(T.spill[0]);
+    const phone = matchMedia('(pointer:coarse)').matches, go = btn(phone ? T.wipe.phone : T.wipe.desk, 'call soft', () => { gone = true; }); let gone = false; ui.put(go); let idle = 0; await new Promise((ok) => { const h = (dt) => { idle += dt; if (gone || m.wiped > 0.42 || idle > (m.touched ? 9 : 14)) { W.hooks.delete(h); ok(); } }; W.hooks.add(h); }); ui.hide(); m.clear(1.3); await wait(0.9);
+    await she(T.spill[1]); await ui.say(T.wiped);
+  }
+  // 最後一頁：名字一筆一筆寫出來，是你自己剛剛寫的字
+  async function signing(S) {
+    const box = leaves[at].querySelector('.name'), c = box.querySelector('canvas'); await wait(0.7);
+    if (c) { const r = box.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1), x = c.getContext('2d'), n = S.name.ink.reduce((v, s) => v + s.length, 0), sec = Math.min(3.2, 0.9 + S.name.ink.length * 0.16), starts = S.name.ink.reduce((a, s) => [...a, a[a.length - 1] + s.length], [0]); c.width = r.width * d; c.height = r.height * d; let t = 0, k = 0; await new Promise((ok) => { const h = (dt) => { t = Math.min(1, t + dt / sec); x.clearRect(0, 0, c.width, c.height); drawInk(x, S.name.ink, [18 * d, 14 * d, c.width - 36 * d, c.height - 28 * d], { t, most: 1.2 }); while (k < starts.length - 1 && starts[k] <= t * n) { snd.pencil(1, 0.16); k++; } if (t >= 1) { W.hooks.delete(h); ok(); } }; W.hooks.add(h); }); }
+    else { box.classList.add('in'); for (let i = 0; i < 5; i++) { snd.pencil(1, 0.14); await wait(0.17); } }
+    await wait(0.5); await ui.say(c ? T.sign.hand : T.sign.typed);
+  }
+
+  /* 翻這本食譜。story 模式：湯會滾出來，最後看到自己的名字；review：看過的人回來翻，沒有霧，隨時可以合上 */
+  return async function open(F, S, { boil = () => {}, review = false } = {}) {
+    if (!leaves.length || leaves.k !== F.k + JSON.stringify(S.name)) { leaves = build(F, S); leaves.k = F.k + JSON.stringify(S.name); } at = 0; busy = false; for (const l of leaves) l.top = 0; const first = leaves.findIndex((l) => l.wet), close = btn(T.signAfter, 'paper'); if (review) for (const l of leaves) l.classList.add('ran');
+    show(); await wait(0.7); bar(); if (review) { redraw(S); await new Promise((ok) => { close.classList.add('shut'); close.onclick = ok; nav.d.append(close); }); await shut(); return; }
+    await arrive(first); await spill(boil); bar(); const talk = ui.say(T.yours[0], { who: 'c', flow: true }).then(() => ui.say(T.yours[1], { who: 'c', flow: true })); await arrive(leaves.length - 1); await talk; ui.hide(); await signing(S);
+    await new Promise((ok) => { bar(); close.classList.add('shut'); close.onclick = ok; nav.next.replaceWith(close); }); await shut();
+  };
+  function redraw(S) { const l = leaves[leaves.length - 1]; if (!S.name?.ink) { l.querySelector('.name').classList.add('in'); return; } const run = onTurn; onTurn = (i) => { run(i); if (i !== leaves.length - 1) return; const box = l.querySelector('.name'), c = box.querySelector('canvas'), r = box.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1); c.width = r.width * d; c.height = r.height * d; drawInk(c.getContext('2d'), S.name.ink, [18 * d, 14 * d, c.width - 36 * d, c.height - 28 * d], { most: 1.2 }); }; }
+}

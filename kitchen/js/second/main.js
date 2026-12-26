@@ -18,7 +18,7 @@ const keep = (where, k) => ({
   set(v) { try { v == null ? window[where].removeItem(k) : window[where].setItem(k, JSON.stringify(v)); } catch { /* 無痕模式可能不給存，那就不存 */ } },
 });
 const seen = keep('localStorage', 'kitchen.second.seen'), silent = keep('localStorage', 'kitchen.silent'), manual = keep('localStorage', 'kitchen.manual'), tonight = keep('sessionStorage', 'kitchen.second');
-const usable = (s) => (s && s.v === 1 && s.act >= 2 && s.birth && Date.now() - s.at < 3 * 3600e3 ? s : null);
+const usable = (s) => (s && s.v === 1 && s.act >= 2 && s.act < 6 && s.birth && s.name && Date.now() - s.at < 3 * 3600e3 ? s : null);
 
 function cover(...kids) { const o = $('over'); o.replaceChildren(...kids.filter(Boolean)); o.hidden = !kids.length; if (kids.length) o.querySelector('button,a')?.focus({ preventScroll: true }); }
 const fail = (text, label) => cover(lines('p', 'ask', text), label && btn(label, 'paper', () => location.reload()));
@@ -37,12 +37,12 @@ async function boot() {
   addEventListener('unhandledrejection', (e) => { console.error(e.reason); if (/載入失敗/.test(e.reason?.message)) fail(T.ui.noLoad, T.ui.retry); });
 
   const ui = createUI(W, { T, reduced, onStart: () => snd.unlock() }), panels = createPanels(W, ui, snd, { reduced, HAND });
-  const night = createNight(W, ui, snd, { X, cook, panels, reduced, onAct: (S) => tonight.set({ ...S, at: Date.now() }) });
+  const night = createNight(W, ui, snd, { X, cook, panels, reduced, onAct: (S) => { tonight.set({ ...S, at: Date.now() }); if (S.act === 6) seen.set(1); } });
   snd.mute(!!silent.get()); ui.auto = !manual.get(); W.onSplash((r) => snd.plop(r));
   for (const k of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, () => { if (snd.on) snd.unlock(); }, true);   // 接電話回來，手機會把聲音停掉；再碰一下畫面就接回來
   hot?.snapshot?.(() => { const S = tonight.get(); return S ? { night: S } : {}; });
 
-  const run = async (o = {}) => { await night.play({ ...o, again: !!seen.get() }); seen.set(1); };
+  const run = (o = {}) => night.play({ ...o, again: !!seen.get() });
   const restart = async (o) => { document.body.classList.remove('ready'); W.halt(); ui.abort(); cover(); snd.hush(0.4); tonight.set(null); await new Promise((r) => setTimeout(r, reduced ? 50 : 700)); run(o); requestAnimationFrame(() => document.body.classList.add('ready')); };
   panels.restart = restart; tools({ ui, snd, restart });
   const data = await carried; W.start(); run({ saved: usable(tonight.get()) || usable(data?.night) }); requestAnimationFrame(() => document.body.classList.add('ready')); setTimeout(() => $('poster')?.remove(), 2500);

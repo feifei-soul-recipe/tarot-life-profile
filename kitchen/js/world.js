@@ -328,7 +328,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   let run = false, last = 0, acc = 0, cnt = 0, cool = 0;
   const loop = (now) => {
     if (!run) return; requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; const dt = clamp(raw, 0.001, 0.05); if (gl.isContextLost()) return;
-    resize(); update(dt); render();
+    const w = canvas.width, h = canvas.height; resize(); update(dt); if (!plug.rest || canvas.width !== w || canvas.height !== h) render(); if (plug.rest) return;   // rest：整個畫面被紙蓋住的時候，時間照走、不用重畫
     // 跟不上就降一點解析度，順了再慢慢調回來
     if (raw < 0.25) { acc += raw; cnt++; } if (acc > 1.2) { const f = acc / cnt; acc = cnt = 0; cool--; if (f > 0.030 && scale > 0.5) { scale = Math.max(0.5, scale * 0.86); cool = 6; } else if (f < 0.0175 && scale < 1 && cool <= 0) { scale = Math.min(1, scale * 1.07); cool = 5; } }
   };

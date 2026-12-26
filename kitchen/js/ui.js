@@ -24,7 +24,7 @@ export function createUI(W, { T = FIRST, reduced = false, onStart = () => {}, on
   for (const n of ['paper', 'slip']) new Image().src = `assets/${n}.webp`;                          // 紙的質感先拿好，紙條出現時才不會閃一下
   const wide = () => root.clientWidth >= 720 && root.clientWidth > root.clientHeight * 1.1, cls = (k, v) => root.classList.toggle(k, v);
   new ResizeObserver(() => root.style.setProperty('--panel', act.offsetHeight + 'px')).observe(act);
-  const text = () => cls('has-text', !!sayBox.querySelector('.line:not(.out):not(.dim)') || !!act.firstChild);
+  const text = () => { const l = !!sayBox.querySelector('.line:not(.out):not(.dim)'); cls('has-line', l); cls('has-text', l || !!act.firstChild); };
 
   /* ---------- 字幕 ---------- */
   const drop = (b) => { if (b.classList.contains('out')) return; b.classList.add('out'); setTimeout(() => { b.remove(); text(); }, 340); };
@@ -165,7 +165,7 @@ export function createUI(W, { T = FIRST, reduced = false, onStart = () => {}, on
     set auto(v) { auto = v; if (v) line?.step(0); }, get auto() { return auto; },
     // 從頭開始：舊的流程停在原地，不再往下走
     abort() { epoch++; line = null; sayBox.replaceChildren(); hide(); cls('on-dark', false); W.hooks.add(frame); },
-    panel: (node) => { quietLines(); show(node, true); }, hide,
+    panel: (node) => { quietLines(); show(node, true); }, put: (node) => show(node), hide,    // put：放在下面就好，不當成面板
   };
 
   // 按住的手勢：手指、滑鼠、空白鍵都可以；輔助工具只送出「點一下」時，用固定的時間代替

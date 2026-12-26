@@ -20,7 +20,7 @@ const VIEW = {
   near:  { eye: [-0.02, 0.50, -1.02], at: [0.44, 0.24, -0.24], fov: 50, focus: [0.5, 0.25, -0.2], wide: { eye: [-0.10, 0.50, -1.06], at: [0.34, 0.24, -0.20], fov: 44 } },
   seat:  { eye: [0.02, 0.53, -0.93], at: [0.02, 0.0, 0.07], fov: 56, lift: 0.14, focus: [0.02, 0.05, 0.16], wide: { eye: [-0.02, 0.46, -0.98], at: [-0.02, 0.04, 0.10], fov: 48 } },
   slip:  { eye: [0.0, 0.46, -0.50], at: [0.0, 0.0, -0.11], fov: 38, lift: 0.1, focus: [0.0, 0.0, -0.10], wide: { eye: [0.0, 0.44, -0.50], at: [0.0, 0.0, -0.10], fov: 34 } },
-  table: { eye: [0.0, 0.56, -0.86], at: [0.0, 0.0, 0.02], fov: 52, lift: 0.18, focus: [0.0, 0.02, -0.03], ap: 0.12, wide: { eye: [0.0, 0.50, -0.74], at: [0.0, 0.0, 0.03], fov: 44 } },
+  table: { eye: [0.0, 0.56, -0.86], at: [0.0, 0.0, 0.03], fov: 54, lift: 0.18, focus: [0.0, 0.02, -0.03], ap: 0.12, wide: { eye: [0.0, 0.50, -0.74], at: [0.0, 0.0, 0.03], fov: 44 } },
   cover: { eye: [0.02, 0.44, -0.46], at: [0.02, 0.05, 0.25], fov: 46, lift: 0.14, focus: [0.02, 0.08, 0.20], ap: 0.3, wide: { eye: [0.02, 0.40, -0.42], at: [0.02, 0.05, 0.25], fov: 42 } },
   under: { eye: [0.02, 0.62, -0.10], at: [0.02, 0.0, 0.225], fov: 40, lift: 0.22, focus: [0.02, 0.03, 0.25], ap: 0.2, wide: { eye: [0.02, 0.56, -0.08], at: [0.02, 0.0, 0.225], fov: 38 } },
   book:  { eye: [-0.385, 0.68, -0.60], at: [-0.415, 0.222, -0.20], fov: 43, lift: 0.1, focus: [-0.41, 0.23, -0.2], ap: 0.3, wide: { eye: [-0.375, 0.62, -0.58], at: [-0.405, 0.222, -0.19], fov: 38 } },
@@ -29,8 +29,8 @@ const VIEW = {
 };
 const DOOR = 104;                                                         // 門開到幾度
 /* 小碟的位置：從客人這邊看，左到右、上到下。菜罩在後面，食譜本放在右邊的抽屜櫃上 */
-const COL = [0.150, 0, -0.150], ROW = [0.055, -0.140], TOP = 0.0065, SPOT = (i) => [COL[i % 3], TOP, ROW[i < 3 ? 0 : 1]], COVER = [0.02, TOP, 0.262], BOOK = [-0.412, 0.2145, -0.190], BOARD = [-0.44, 0.030, 0.30];
-const UNDER = { 2: [[0.081, 0.262], [-0.041, 0.262]], 3: [[0.080, 0.300], [-0.040, 0.300], [0.02, 0.196]] };
+const COL = [1, 0, -1], ROW = [[0.150, 0.066], [0.137, -0.142]], TOP = 0.0065, SPOT = (i) => { const [x, z] = ROW[i < 3 ? 0 : 1]; return [COL[i % 3] * x, TOP, z]; }, COVER = [0.02, TOP, 0.270], BOOK = [-0.412, 0.2145, -0.190], BOARD = [-0.44, 0.030, 0.30];
+const UNDER = { 2: [[0.081, 0.270], [-0.041, 0.270]], 3: [[0.080, 0.308], [-0.040, 0.308], [0.02, 0.204]] };
 const BARE = new Set([2, 4, 8, 16, 18, 22]), SMALL = { 5: 0.92, 7: 0.90, 11: 0.84, 12: 0.78, 15: 0.92, 17: 0.86 };   // 自己就有碟子的，不再墊一層；太大的縮一點，才不會超出碟子
 
 export function createNight(W, ui, snd, { X, cook, panels: P, reduced = false, onAct = () => {} }) {
@@ -47,19 +47,19 @@ export function createNight(W, ui, snd, { X, cook, panels: P, reduced = false, o
     Object.assign(st, { run: false, sec: 0, skip: 0, lamp: 1, buzz: 0, ext: 0.35, rain: 1, slide: 1, flash: 0, exposure: 1, flip: 0, vig: 0.42, cold: 0, black: 0, fog: 0, side: 0, flame: 0.75, pivot: [0.02, 1.876, -0.06], amb: 1, dust: 1 }); st.man.a = 0;
     Object.assign(st.soup, { on: true, level: 0.0705, broth: lin('#d9a765'), swirl: lin('#e6bd80'), mix: 1, boil: 0.35, foam: 0, oil: 0.4, dome: 0, over: 0, puff: 1, push: null }); Object.assign(st.steam, { pot: 0.85, bowl: 0, spoon: 0 }); st.bowlSoup.on = st.spoon.on = false; W.stream.on = 0;
     for (const n of ['key', 'slip', 'bowl', 'figure', 'plate', 'knife', 'daikon']) nodes[n].on = false; W.slices.forEach((s) => { s.on = false; }); nodes.door.on = true; W.openDoor(0); Object.assign(nodes.lid, { pos: [0.93, 0.001, -0.12], q: quat.id() }); W.cam.shake = 0;
-    cook.stir = 1; cook.listen = 0; cook.enter(); X.set(true); X.door(0); X.turn = 0; six = []; under = []; P.clear?.(); props();
+    cook.stir = 1; cook.listen = 0; cook.enter(); X.set(true); X.door(0); X.turn = 0; six = []; under = []; P.clear?.(); ready = props();
   }
 
   /* ---------- 桌上的東西 ---------- */
-  let six = [], under = [], cover = null, book = null, front = null;
+  let era = 0, six = [], under = [], cover = null, book = null, front = null, ready = null;
   // 一碟：小碟子和食材一起動
   async function dish(n, pos, i = 0, s = 1) {
-    const [parts, plate] = await Promise.all([W.load('f' + n), W.load('plate')]), root = new Node({ pos: [...pos], s }), bare = BARE.has(n), a = 180 + (i * 37) % 50 - 25; root.n = n; root.center = [0, 0.03, 0]; root.radius = 0.075; W.extras.push(root);
+    const e = era, [parts, plate] = await Promise.all([W.load('f' + n), W.load('plate')]), root = new Node({ pos: [...pos], s }), bare = BARE.has(n), a = 180 + (i * 37) % 50 - 25; root.n = n; root.center = [0, 0.03, 0]; root.radius = 0.075; if (e !== era) return root; W.extras.push(root);    // 等載入的時候已經從頭開始了，就不要再放上桌
     if (!bare) W.extras.push(new Node({ parts: plate, parent: root, q: quat.euler(0, i * 53, 0), occ: [0, 0.010, 0, 0.050] })); W.extras.push(new Node({ parts, parent: root, pos: [0, bare ? 0 : 0.0052, 0], s: SMALL[n] || 1, q: quat.euler(0, a, 0), occ: [0, 0.025, 0, 0.046] })); return root;
   }
   const gone = (list) => { for (const d of list) for (let i = W.extras.length - 1; i >= 0; i--) if (W.extras[i] === d || W.extras[i].parent === d) W.extras.splice(i, 1); };
   async function props() {
-    const [c, b, f] = await Promise.all(['cover', 'book', 'bookcover'].map(W.load)); cover = new Node({ parts: c, pos: [...COVER] }); book = new Node({ parts: b, pos: [...BOOK], q: quat.euler(0, 12, 0), occ: [0, 0.01, 0, 0.08] }); front = new Node({ parts: f, parent: book, pos: [0.070, 0.0157, 0] }); W.extras.push(cover, book, front);
+    const e = ++era, [c, b, f] = await Promise.all(['cover', 'book', 'bookcover'].map(W.load)); if (e !== era) return; cover = new Node({ parts: c, pos: [...COVER] }); book = new Node({ parts: b, pos: [...BOOK], q: quat.euler(0, 12, 0), occ: [0, 0.01, 0, 0.08] }); front = new Node({ parts: f, parent: book, pos: [0.070, 0.0157, 0] }); W.extras.push(cover, book, front);
     under = await Promise.all([8, 18].map((n, i) => dish(n, [UNDER[2][i][0], TOP, UNDER[2][i][1]], i, 0.88)));                          // 還不知道是誰的時候，先隨便放兩碟；隔著網子看不清楚
   }
 
@@ -89,13 +89,15 @@ export function createNight(W, ui, snd, { X, cook, panels: P, reduced = false, o
   /* ---------- 二、坐下來，點菜單 ---------- */
   async function orderScene() {
     ui.clear(); shoot('seat', 3.2); await wait(2.4); const s = nodes.slip, y = TOP + 0.0012; await paper.paint(null); Object.assign(s, { on: true, parent: null, s: 1.5, pos: [0.46, y, -0.02], q: quat.euler(0, 72, 0) }); snd.paper(0.8); to(s, 'q', quat.euler(0, 93, 0), 1.3, ease.out); to(s, 'pos', [0.0, y, -0.095], 1.3, ease.out); await say(T.slipIn); shoot('slip', 1.8); await wait(0.9);
+    // 拿起來填：紙靠近眼前，接著就是畫面上的那一張
+    const near = () => (W.aspect > 1 ? [-0.30, 0.20, -0.42] : [0, 0.20, -0.42]), flat = quat.euler(0, 93, 0); snd.paper(0.5); to(s, 'q', quat.mul(quat.euler(-34, 0, 0), flat), 0.5, ease.in); to(s, 'pos', near(), 0.5, ease.in).then(() => { s.on = false; }); await wait(0.28);
     const o = await P.order(); Object.assign(S, o); await ui.busy(Promise.all([fill(), ...table().map((c) => W.load('f' + c.n)), W.load('plate')]));
     // 遞回去：紙條滑回煮湯的人那邊，名字被看到了
-    await paper.paint(S); await wait(0.5); snd.paper(0.8); to(s, 'q', quat.euler(0, 78, 0), 1.2); to(s, 'pos', [0.46, y, -0.02], 1.2, ease.in); await wait(0.6); shoot('near', 2.2); await wait(1.4); s.on = false; await paper.paint(null); cook.stir = 0; snd.set('stir', 0, 0.2); await wait(0.5); await say(T.named); await wait(0.3); cook.stir = 1; await she(WORRY.find((w) => w.k === S.worry.k).say);
+    await paper.paint(S); s.on = true; s.pos = near(); to(s, 'q', flat, 0.7, ease.out); await to(s, 'pos', [0.0, y, -0.095], 0.7, ease.out); await wait(0.55); snd.paper(0.8); to(s, 'q', quat.euler(0, 78, 0), 1.2); to(s, 'pos', [0.46, y, -0.02], 1.2, ease.in); await wait(0.6); shoot('near', 2.2); await wait(1.4); s.on = false; await paper.paint(null); cook.stir = 0; snd.set('stir', 0, 0.2); await wait(0.5); await say(T.named); await wait(0.3); cook.stir = 1; await she(WORRY.find((w) => w.k === S.worry.k).say);
   }
   let who = null; const facts = () => { const { y, m, d } = S.birth, k = [y, m, d].join('-'); if (who?.k !== k) who = { k, ...read({ y, m, d }, external(y, m, d), hidden(y, m, d)) }; return who; }, table = () => facts().cards;
   // 菜罩底下換成這個人的
-  async function fill() { const h = facts().hidden, at = UNDER[h.length] || UNDER[3], next = await Promise.all(h.map((c, i) => W.load('f' + c.n))); gone(under); under = await Promise.all(h.map((c, i) => dish(c.n, [at[i][0], TOP, at[i][1]], i + 2, 0.88))); return next; }
+  async function fill() { await ready; const h = facts().hidden, at = UNDER[h.length] || UNDER[3], next = await Promise.all(h.map((c, i) => W.load('f' + c.n))); gone(under); under = await Promise.all(h.map((c, i) => dish(c.n, [at[i][0], TOP, at[i][1]], i + 2, 0.88))); return next; }
 
   /* ---------- 三、六碟上桌，再看菜罩底下 ---------- */
   const at = (p) => ({ eye: [p[0] * 0.8, p[1] + 0.29, p[2] - 0.35], at: [p[0], p[1] + 0.026, p[2]], fov: 40, lift: 0.52, focus: [p[0], p[1] + 0.03, p[2] - 0.01], ap: 0.55, wide: { lift: 0.0, fov: 36 } });
@@ -123,11 +125,29 @@ export function createNight(W, ui, snd, { X, cook, panels: P, reduced = false, o
   async function boil() { snd.set('boil', 0.9, 0.4); snd.set('lid', 0.5, 0.2); st.soup.boil = 1; await wait(0.6); snd.gush(2.2, 1); snd.set('lid', 0, 0.8); wait(2).then(() => { snd.set('boil', 0.45, 2); st.soup.boil = 0.35; }); }
   async function closeBook() { await paper.paint(null, S.name); await wait(0.3); snd.page(0.7); await to(front, 'q', quat.id(), 0.9, ease.io); snd.clink(0.1); shoot('label', 2.4); await wait(1.6); await she(T.truth[0]); await say(T.truth[1]); }
 
-  const acts = [laneScene, orderScene, dishScene, coverScene, bookScene];
-  async function play({ again, saved, from = 0, to: last = acts.length - 1 } = {}) {
-    reset(); shoot('far', 0); shoot('lane', 24, ease.lin); const how = await ui.title({ again, resume: !!saved }); snd.unlock(); snd.set('rain', 2.1, 1.6); snd.set('stir', 0.35, 2); snd.note(38, 0.4, 0.2, 6);
-    if (saved && how !== 'fresh') Object.assign(S, saved);
-    for (let i = from; i <= last; i++) { S.act = i; onAct(S); await acts[i](); }
+  /* ---------- 五、要補回來嗎、結帳單（示意）、離開 ---------- */
+  async function billScene() {
+    ui.clear(); shoot('cook', 2.4); await wait(1.3); let plan = null; if (await P.choice(T.ask, T.askYes, T.askNo)) { shoot('slip', 2.2); snd.paper(0.8); await wait(0.7); plan = await P.bill(S); }
+    shoot('near', 2.2); await wait(0.9); for (const l of plan ? T.paid : T.later) await she(l); await wait(0.3);
+  }
+  async function endScene() {
+    ui.clear(); shoot('cook', 3); snd.creak(1.4, 0.6); await wait(0.5); await to(st, 'black', 1, 1.1); snd.unlatch(0.7); outside(); X.rain = 0.42; st.rain = 0.45; snd.set('rain', 1.25, 1.5); snd.set('boil', 0.16, 1); snd.set('flame', 0, 1); snd.set('stir', 0.2, 1);
+    shoot('door', 0); shoot('lane', 13, ease.io); (async () => { for (let i = 0; i < 9; i++) { await wait(0.9 + i * 0.06); snd.step(0.7 - i * 0.07); } })(); to(st, 'black', 0, 1.8); await wait(2.0); await say(T.leave); await wait(1.2); bye();
+  }
+  const outside = () => { P.clear(); X.set(true); X.door(0); X.turn = 0; cook.stir = 1; cook.listen = 0; };
+  const bye = () => P.finish({ again: () => P.restart({}), book: async () => { ui.hide(); await P.book(facts(), S, { review: true }); bye(); } });
+
+  /* 回到剛才那一刻：把桌上擺成那時候的樣子 */
+  async function restore(from) {
+    await ready; X.set(false); st.run = true; st.sec = S.sec || 0; snd.set('rain', 0.75, 1); snd.set('tone', 1, 2); snd.set('boil', 0.45, 1); snd.set('flame', 0.7, 1); await fill();
+    if (from > 2) { for (let i = 0; i < 6; i++) await serve(i, true); P.quiet(true); } if (from > 3) { cover.pos = [...BOARD]; P.clear(); } if (from > 4) await paper.paint(null, S.name); shoot(from > 2 ? 'table' : 'seat', 0);
+  }
+
+  const acts = [laneScene, orderScene, dishScene, coverScene, bookScene, billScene, endScene];
+  async function play({ again, saved, from = 0, to: last = acts.length - 1, state } = {}) {
+    reset(); Object.assign(S, state); shoot('far', 0); shoot('lane', 24, ease.lin); const how = await ui.title({ again, resume: !!saved }); snd.unlock(); snd.set('rain', 2.1, 1.6); snd.set('stir', 0.35, 2); snd.note(38, 0.4, 0.2, 6);
+    if (saved && how !== 'fresh') { Object.assign(S, saved); from = saved.act; } if (from > 1) { await to(st, 'black', 1, 0.45); await restore(from); to(st, 'black', 0, 1.1); }
+    for (let i = from; i <= last; i++) { S.act = i; S.sec = Math.round(st.sec); onAct(S); await acts[i](); }
     return S;
   }
   return { play, reset, get state() { return S; }, set state(v) { S = v; }, wait, VIEW, dev: { serve, lift, fill, closeBook, dish, facts, taste, shoot, get six() { return six; }, get under() { return under; }, get cover() { return cover; }, get book() { return book; }, get front() { return front; } } };

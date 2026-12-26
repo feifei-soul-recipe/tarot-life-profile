@@ -36,10 +36,10 @@ export const pack = (S) => S.map((s) => s.filter((p, i) => i === 0 || i === s.le
 /* ---------- 被湯氣暈開的字 ----------
    先亂畫幾個像字又不是字的筆畫，再讓墨水往外化開，邊緣留一圈水痕 */
 export function blot(chars, seed, size = 40) {
-  const R = rng(seed * 7919 + 13), W = Math.round(size * (chars + 0.7)), H = Math.round(size * 1.7), make = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; }, fresh = make(), wet = make(), f = fresh.getContext('2d'), w = wet.getContext('2d');
+  const R = rng(seed * 7919 + 13), W = Math.round(size * (chars + 0.9)), H = Math.round(size * 2), make = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; }, fresh = make(), wet = make(), f = fresh.getContext('2d'), w = wet.getContext('2d');
   f.strokeStyle = INK; f.lineCap = 'round'; const line = (a, b, c, d, t) => { f.lineWidth = t; f.beginPath(); f.moveTo(a, b); f.quadraticCurveTo((a + c) / 2 + (R() - 0.5) * size * 0.10, (b + d) / 2 + (R() - 0.5) * size * 0.10, c, d); f.stroke(); };
   for (let i = 0; i < chars; i++) {
-    const x = size * (0.35 + i), y = size * 0.36, s = size * 0.88, L = () => x + s * (0.08 + R() * 0.18), Rr = () => x + s * (0.72 + R() * 0.2), T = size * 0.075, n = 3 + Math.floor(R() * 3);
+    const x = size * (0.45 + i + (R() - 0.5) * 0.12), y = size * (0.52 + (R() - 0.5) * 0.10), s = size * (0.82 + R() * 0.12), L = () => x + s * (0.08 + R() * 0.18), Rr = () => x + s * (0.72 + R() * 0.2), T = size * 0.075, n = 3 + Math.floor(R() * 3);
     for (let k = 0; k < n; k++) { const yy = y + s * (0.12 + (k + R() * 0.5) / n * 0.8); line(L(), yy, Rr(), yy - s * 0.04, T); }
     for (let k = 0, m = 1 + Math.floor(R() * 2); k < m; k++) { const xx = x + s * (0.25 + R() * 0.5); line(xx, y + s * R() * 0.25, xx + s * (R() - 0.5) * 0.12, y + s * (0.7 + R() * 0.28), T); }
     if (R() < 0.7) line(x + s * 0.5, y + s * (0.35 + R() * 0.2), x + s * 0.08, y + s * 0.95, T); if (R() < 0.6) line(x + s * 0.5, y + s * (0.4 + R() * 0.2), x + s * 0.94, y + s * 0.93, T);
@@ -50,20 +50,24 @@ export function blot(chars, seed, size = 40) {
   const k = size / 40, near = blur(blur(D, Math.round(3 * k)), Math.round(3 * k)), far = blur(blur(blur(D, Math.round(6 * k)), Math.round(5 * k)), Math.round(4 * k));
   // 紙的纖維讓水走得不平均
   const cell = 9 * k, gx = Math.ceil(W / cell) + 2, gy = Math.ceil(H / cell) + 2, G = Float32Array.from({ length: gx * gy }, R), noise = (x, y) => { const a = x / cell, b = y / cell, i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j, s = u * u * (3 - 2 * u), t = v * v * (3 - 2 * v), g = (p, q) => G[(j + q) * gx + i + p]; return (g(0, 0) * (1 - s) + g(1, 0) * s) * (1 - t) + (g(0, 1) * (1 - s) + g(1, 1) * s) * t; };
+  // 水漬：幾灘水連成一片，比字大一圈；墨在裡面有的地方濃、有的地方被沖淡
+  const wells = Math.ceil(chars * 0.9) + 1, pool = Array.from({ length: wells }, (_, i) => [size * (0.55 + (i + R() * 0.6) / wells * (chars - 0.1)), size * (0.98 + (R() - 0.5) * 0.30), size * (0.60 + R() * 0.34), size * (0.46 + R() * 0.24)]), slow = (x, y) => noise(x * 0.36 + 3 * cell * 0.36, y * 0.36 + cell * 0.2);
   const out = w.createImageData(W, H), o = out.data; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const i = y * W + x, n = noise(x, y), v = far[i] * (0.45 + 1.15 * n), rim = Math.exp(-(((v - 0.062) / 0.016) ** 2)), inside = clamp((v - 0.050) / 0.09), edge = Math.min(1, x / (3 * k), y / (3 * k), (W - 1 - x) / (3 * k), (H - 1 - y) / (3 * k));
-    const a = clamp(0.24 * rim + inside * (0.16 + 1.05 * far[i] * (0.6 + 0.8 * n) + 0.42 * near[i] * near[i] + 0.10 * near[i]) + (R() - 0.5) * 0.015) * edge; o[i * 4] = 62 + 26 * (1 - inside); o[i * 4 + 1] = 48 + 20 * (1 - inside); o[i * 4 + 2] = 46 + 22 * (1 - inside); o[i * 4 + 3] = a * 255;
-  } w.putImageData(out, 0, 0); return { fresh, wet, w: chars + 0.7 };
+    const i = y * W + x, n = noise(x, y), m = slow(x, y); let q = 0; for (const [a, b, rx, ry] of pool) { const d = ((x - a) / rx) ** 2 + ((y - b) / ry) ** 2; q += Math.exp(-d * 1.5); } q = Math.min(1.4, q) * (0.62 + 0.76 * n);
+    const wash = clamp((q - 0.30) / 0.10), tide = Math.exp(-(((q - 0.335) / 0.040) ** 2)), v = far[i] * (0.45 + 1.15 * n), rim = Math.exp(-(((v - 0.062) / 0.018) ** 2)), inside = clamp((v - 0.050) / 0.10), thin = 0.45 + 0.85 * m, edge = Math.min(1, x / (4 * k), y / (4 * k), (W - 1 - x) / (4 * k), (H - 1 - y) / (4 * k));
+    const ink = inside * (0.14 + 1.0 * far[i] * (0.6 + 0.8 * n) + 0.42 * near[i] * near[i]) * thin + 0.13 * rim, a = clamp(ink + (1 - ink) * (0.115 * wash + 0.15 * tide) + (R() - 0.5) * 0.012) * edge, c = clamp(ink * 2.2); o[i * 4] = 60 + 62 * (1 - c); o[i * 4 + 1] = 47 + 48 * (1 - c); o[i * 4 + 2] = 45 + 32 * (1 - c); o[i * 4 + 3] = a * 255;
+  } w.putImageData(out, 0, 0); return { fresh, wet, w: chars + 0.9 };
 }
 
 /* ---------- 眼前的霧：手指擦得掉 ---------- */
 export function mist(host, { reduced = false, onWipe = () => {} } = {}) {
   const c = document.createElement('canvas'), x = c.getContext('2d'); c.className = 'mist'; c.setAttribute('aria-hidden', 'true'); host.append(c); let W = 0, H = 0, d = 1, last = null, wiped = 0, live = true, drops = [], raf = 0, prev = 0, touched = false;
-  const R = rng(20260217), puff = (r) => { const p = document.createElement('canvas'); p.width = p.height = r * 2; const q = p.getContext('2d'), g = q.createRadialGradient(r, r, 0, r, r, r); g.addColorStop(0, 'rgba(236,231,222,.50)'); g.addColorStop(0.5, 'rgba(232,226,216,.22)'); g.addColorStop(1, 'rgba(228,221,210,0)'); q.fillStyle = g; q.fillRect(0, 0, r * 2, r * 2); return p; };
+  const R = rng(20260217), puff = (r) => { const p = document.createElement('canvas'); p.width = p.height = r * 2; const q = p.getContext('2d'), g = q.createRadialGradient(r, r, 0, r, r, r); g.addColorStop(0, 'rgba(226,216,200,.50)'); g.addColorStop(0.5, 'rgba(222,211,194,.22)'); g.addColorStop(1, 'rgba(218,206,188,0)'); q.fillStyle = g; q.fillRect(0, 0, r * 2, r * 2); return p; };
   const fog = () => {
     const r = c.getBoundingClientRect(); W = r.width; H = r.height; if (!W || !H) return; d = Math.min(2, devicePixelRatio || 1); c.width = W * d; c.height = H * d; x.setTransform(d, 0, 0, d, 0, 0); x.globalCompositeOperation = 'source-over';
-    x.fillStyle = 'rgba(214,206,194,.90)'; x.fillRect(0, 0, W, H); const p = puff(128); for (let i = 0; i < 70; i++) { const s = 0.7 + R() * 1.9; x.globalAlpha = 0.35 + R() * 0.5; x.drawImage(p, R() * W - 128 * s, R() * H - 128 * s, 256 * s, 256 * s); } x.globalAlpha = 1;
-    for (let i = 0, n = W * H / 210; i < n; i++) { const a = R() * W, b = R() * H, q = 0.5 + R() * R() * 2.1; x.fillStyle = `rgba(120,106,94,${0.10 + R() * 0.16})`; x.beginPath(); x.arc(a, b, q, 0, TAU); x.fill(); x.fillStyle = 'rgba(255,252,244,.42)'; x.beginPath(); x.arc(a - q * 0.3, b - q * 0.35, q * 0.42, 0, TAU); x.fill(); }
+    x.fillStyle = 'rgba(190,178,162,.80)'; x.fillRect(0, 0, W, H); const p = puff(128); for (let i = 0; i < 64; i++) { const s = 0.6 + R() * 2.0; x.globalAlpha = 0.25 + R() * 0.55; x.drawImage(p, R() * W - 128 * s, (0.08 + R() * 0.96) * H - 128 * s, 256 * s, 256 * s); } x.globalAlpha = 1;
+    x.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 9; i++) { const s = 0.5 + R() * 1.1; x.globalAlpha = 0.10 + R() * 0.16; x.drawImage(p, R() * W - 128 * s, R() * H * 0.5 - 128 * s, 256 * s, 256 * s); } x.globalAlpha = 1; { const g = x.createLinearGradient(0, 0, 0, H * 0.16); g.addColorStop(0, 'rgba(0,0,0,.42)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H * 0.16); } x.globalCompositeOperation = 'source-over';
+    for (let i = 0, n = W * H / 330; i < n; i++) { const a = R() * W, b = R() * H, q = 0.4 + R() ** 4 * 2.7; x.fillStyle = `rgba(96,80,68,${0.10 + R() * 0.16})`; x.beginPath(); x.arc(a, b, q, 0, TAU); x.fill(); x.fillStyle = 'rgba(255,248,234,.34)'; x.beginPath(); x.arc(a - q * 0.3, b - q * 0.35, q * 0.42, 0, TAU); x.fill(); }
   };
   fog(); const tip = 44, soft = document.createElement('canvas'); soft.width = soft.height = tip * 2; { const q = soft.getContext('2d'), g = q.createRadialGradient(tip, tip, tip * 0.45, tip, tip, tip); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.72, 'rgba(0,0,0,.82)'); g.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = g; q.fillRect(0, 0, tip * 2, tip * 2); }
   const rub = (a, b) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 9)); x.globalCompositeOperation = 'destination-out'; for (let i = 1; i <= n; i++) x.drawImage(soft, a[0] + (b[0] - a[0]) * i / n - tip, a[1] + (b[1] - a[1]) * i / n - tip); x.globalCompositeOperation = 'source-over'; wiped += Math.hypot(b[0] - a[0], b[1] - a[1]) * tip * 1.5 / (W * H); };
