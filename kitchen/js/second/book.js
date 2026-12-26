@@ -24,7 +24,7 @@ export function createBook(W, ui, snd, { reduced, story, signature }) {
       const w = WET[k]; let i = 0; const ps = w.lines.map((l) => { const p = el('p', 'say'); for (const part of l.split(/(\[\d+\][，。、]?|\{\w+\})/)) { const m = part.match(/^\[(\d+)\]([，。、]?)$/), v = part.match(/^\{(\w+)\}$/); if (m) { const b = el('span', 'blot'), k2 = blot(+m[1], no * 100 + ++i, 56); b.style.setProperty('--w', k2.w + 'em'); b.style.setProperty('--d', (0.1 + i * 0.13 % 0.6).toFixed(2) + 's'); k2.fresh.className = 'fresh'; k2.wet.className = 'wet'; b.setAttribute('role', 'img'); b.setAttribute('aria-label', T.ui.blot); b.append(k2.fresh, k2.wet); const keep = el('span', 'nb'); keep.append(b, m[2]); p.append(keep); } else if (v) p.append(v[1] === 'balance' ? D.balance : el('b', 'card', D[v[1]])); else if (part) p.append(part); } return p; });
       const g = page(w.title, ...ps, el('p', 'of', B.of(w.of))); g.wet = true; return g;
     };
-    const list = (cards, at) => { const u = el('ul', 'menu2'); for (const c of cards) { const li = el('li'), b = el('button'); b.type = 'button'; b.append(el('b', '', CARDS[c.n].food), el('i'), el('span', '', c.name)); b.onclick = () => jump(at, c.n); li.append(b); u.append(li); } return u; };
+    const list = (cards, at) => { const u = el('ul', 'menu2'); for (const c of cards) { const li = el('li'), b = el('button'); b.type = 'button'; b.append(el('b', '', CARDS[c.n].food), el('i'), el('span', '', c.count > 1 ? `${c.name} ×${c.count}` : c.name)); b.onclick = () => jump(at, c.n); li.append(b); u.append(li); } return u; };
     const year = (y, label) => { const s = el('section', 'yr'); s.append(el('p', 'cap', label), el('p', 'when', y.when), fold(y), el('p', 'say', y.text)); return s; }, five = () => { const o = el('ol', 'five'); for (const j of F.journey) { const li = el('li', j.now ? 'now' : ''); li.append(el('b', '', j.year), el('span', '', j.name), el('p', '', j.line)); if (j.now) li.append(el('em', '', B.year.now)); o.append(li); } return o; };
     const worry = WORRY.find((w) => w.k === S.worry?.k)?.page || 'where';
     const sign = page(B.sign.title); sign.classList.add('mine'); { const box = el('div', 'name'); if (S.name?.ink) { const c = el('canvas'); c.setAttribute('role', 'img'); c.setAttribute('aria-label', T.ui.yourName); box.append(c); } else box.append(signature(S.name)); sign.querySelector('.text').append(box); }
@@ -39,12 +39,12 @@ export function createBook(W, ui, snd, { reduced, story, signature }) {
   }
 
   /* ---------- 翻頁 ---------- */
-  let leaves = [], at = 0, busy = false, nav = null, seen = 0, onTurn = () => {};
+  let leaves = [], at = 0, busy = false, more = 0, limit = Infinity, nav = null, onTurn = () => {};       // more：還在翻就又按了，翻完接著翻；limit：湯滾出來以前，最多翻到這一頁
   const jump = (to, n) => turn(to).then(() => { const f = [...leaves[to].querySelectorAll('.fold')].find((x) => x.n === n); if (!f) return; f.set(true); const s = leaves[to].firstChild; s.scrollTo({ top: Math.max(0, f.offsetTop - 14), behavior: reduced ? 'auto' : 'smooth' }); });
   async function turn(to) {
-    if (busy || to === at || to < 0 || to >= leaves.length || (nav && to > at && nav.last != null && to > nav.last)) return; busy = true; const a = leaves[at], b = leaves[to], fwd = to > at; snd.page(0.8); ui.haptic(5); b.classList.remove('out', 'back'); b.inert = false; a.inert = true;
+    if (to === at || to < 0 || to >= leaves.length || to > limit) return; if (busy) { more = Math.sign(to - at); return; } busy = true; const a = leaves[at], b = leaves[to], fwd = to > at; snd.page(0.8); ui.haptic(5); b.classList.remove('out', 'back'); b.inert = false; a.inert = true;
     if (fwd) host.insertBefore(b, a); else { b.classList.add('out'); host.append(b); void b.offsetWidth; } const m = fwd ? a : b, end = new Promise((ok) => { const f = () => { m.removeEventListener('transitionend', g); ok(); }, g = (e) => { if (e.target === m && e.propertyName === 'transform') f(); }; m.addEventListener('transitionend', g); setTimeout(f, reduced ? 60 : 760); });
-    b.firstChild.scrollTop = b.top ?? 0; a.top = a.firstChild.scrollTop; if (fwd) a.classList.add('out'); else b.classList.remove('out'); at = to; paint(); await end; a.remove(); a.classList.remove('out'); busy = false; onTurn(at);
+    b.firstChild.scrollTop = b.top ?? 0; a.top = a.firstChild.scrollTop; if (fwd) a.classList.add('out'); else b.classList.remove('out'); at = to; paint(); await end; a.remove(); a.classList.remove('out'); busy = false; onTurn(at); if (more) { const d = more; more = 0; turn(at + d); }
   }
   const paint = () => { if (!nav) return; nav.no.textContent = `${at + 1} / ${leaves.length}`; nav.no.setAttribute('aria-label', T.ui.page(at + 1, leaves.length)); nav.prev.disabled = at === 0; nav.next.disabled = at === leaves.length - 1; };
   function bar() {
@@ -74,9 +74,9 @@ export function createBook(W, ui, snd, { reduced, story, signature }) {
 
   /* 翻這本食譜。story 模式：湯會滾出來，最後看到自己的名字；review：看過的人回來翻，沒有霧，隨時可以合上 */
   return async function open(F, S, { boil = () => {}, review = false } = {}) {
-    if (!leaves.length || leaves.k !== F.k + JSON.stringify(S.name)) { leaves = build(F, S); leaves.k = F.k + JSON.stringify(S.name); } at = 0; busy = false; for (const l of leaves) l.top = 0; const first = leaves.findIndex((l) => l.wet), close = btn(T.signAfter, 'paper'); if (review) for (const l of leaves) l.classList.add('ran');
-    show(); await wait(0.7); bar(); if (review) { redraw(S); await new Promise((ok) => { close.classList.add('shut'); close.onclick = ok; nav.d.append(close); }); await shut(); return; }
-    await arrive(first); await spill(boil); bar(); const talk = ui.say(T.yours[0], { who: 'c', flow: true }).then(() => ui.say(T.yours[1], { who: 'c', flow: true })); await arrive(leaves.length - 1); await talk; ui.hide(); await signing(S);
+    if (!leaves.length || leaves.k !== F.k + JSON.stringify(S.name)) { leaves = build(F, S); leaves.k = F.k + JSON.stringify(S.name); } at = more = 0; busy = false; for (const l of leaves) l.top = 0; const first = leaves.findIndex((l) => l.wet), close = btn(T.signAfter, 'paper'); if (review) for (const l of leaves) l.classList.add('ran');
+    limit = review ? Infinity : first; show(); await wait(0.7); bar(); if (review) { redraw(S); await new Promise((ok) => { close.classList.add('shut'); close.onclick = ok; nav.d.append(close); }); await shut(); return; }
+    await arrive(first); more = 0; await spill(boil); limit = Infinity; bar(); const talk = ui.say(T.yours[0], { who: 'c', flow: true }).then(() => ui.say(T.yours[1], { who: 'c', flow: true })); await arrive(leaves.length - 1); await talk; ui.hide(); await signing(S);
     await new Promise((ok) => { bar(); close.classList.add('shut'); close.onclick = ok; nav.next.replaceWith(close); }); await shut();
   };
   function redraw(S) { const l = leaves[leaves.length - 1]; if (!S.name?.ink) { l.querySelector('.name').classList.add('in'); return; } const run = onTurn; onTurn = (i) => { run(i); if (i !== leaves.length - 1) return; const box = l.querySelector('.name'), c = box.querySelector('canvas'), r = box.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1); c.width = r.width * d; c.height = r.height * d; drawInk(c.getContext('2d'), S.name.ink, [18 * d, 14 * d, c.width - 36 * d, c.height - 28 * d], { most: 1.2 }); }; }

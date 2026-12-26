@@ -24,14 +24,14 @@ function cover(...kids) { const o = $('over'); o.replaceChildren(...kids.filter(
 const fail = (text, label) => cover(lines('p', 'ask', text), label && btn(label, 'paper', () => location.reload()));
 
 async function boot() {
-  const hot = window.claude?.hot, carried = new Promise((ok) => (hot?.ready ? hot.ready(ok) : ok(hot?.data))), load = (k) => progress(k, T.ui.loading);
+  const hot = window.claude?.hot, carried = new Promise((ok) => (hot?.ready ? hot.ready(ok) : ok(hot?.data))), load = (k) => { if (!up) progress(k, T.ui.loading); }; let up = false;                    // up：標題的按鈕能按了，之後在背景載入的東西就不再改按鈕上的字
   const foods = Object.values(CARDS).map((c) => c.food), readings = Object.keys(CARDS).map((n) => official.card(n)); load(0);
   loadFonts({ serif: [story, foods, readings.map((c) => [c.name, c.teaser])], sans: [story, foods], hand: [story, foods, readings, official.GLYPHS] });
   const probe = document.createElement('canvas').getContext('webgl2'); if (!probe) return fail(T.ui.noGL); probe.getExtension('WEBGL_lose_context')?.loseContext();
   const snd = createSound(); let W = null, X, cook;
   try {
     W = await createWorld($('scene'), { onProgress: (k) => load(k * 0.8), reduced }); if (!W) return fail(T.ui.noGL);
-    [X, cook] = await Promise.all([createOutside(W, { plate: T.plate, no: T.no, note: T.doorNote, font: HAND }), createCook(W, { reduced, onStir: (a) => snd.set('stir', a > 0.2 ? 0.25 + 0.25 * Math.random() : 0, 0.3) }), ...['cover', 'book', 'bookcover'].map(W.load)]); load(1);
+    [X, cook] = await Promise.all([createOutside(W, { plate: T.plate, no: T.no, note: T.doorNote, font: HAND }), createCook(W, { reduced, onStir: (a) => snd.set('stir', a > 0.2 ? 0.25 + 0.25 * Math.random() : 0, 0.3) }), ...['cover', 'book', 'bookcover'].map(W.load)]); load(1); up = true;
   } catch (e) { console.error(e); return fail(T.ui.noLoad, T.ui.retry); }
   $('scene').addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail(T.ui.lost, T.ui.lostGo); });
   addEventListener('unhandledrejection', (e) => { console.error(e.reason); if (/載入失敗/.test(e.reason?.message)) fail(T.ui.noLoad, T.ui.retry); });

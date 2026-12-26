@@ -12,7 +12,7 @@ import { createPaper } from './paper.js';
 const VIEW = {
   far:   { eye: [-0.95, -0.02, -7.55], at: [-0.02, -0.10, -1.9], fov: 58, focus: [0.05, 0.4, -1.9], wide: { eye: [-1.05, -0.30, -7.1], at: [0.72, 0.12, -1.9], fov: 44 } },
   lane:  { eye: [-0.93, 0.02, -7.20], at: [-0.02, -0.08, -1.9], fov: 58, focus: [0.05, 0.4, -1.9], wide: { eye: [-1.03, -0.24, -6.8], at: [0.68, 0.13, -1.9], fov: 44 } },
-  door:  { eye: [-0.50, 0.50, -3.55], at: [0.05, 0.30, -1.9], fov: 52, focus: [0.06, 0.3, -1.9], wide: { eye: [-0.50, 0.50, -3.45], at: [0.20, 0.34, -1.9], fov: 44 } },
+  door:  { eye: [-0.50, 0.50, -3.55], at: [0.05, 0.30, -1.9], fov: 52, focus: [0.06, 0.3, -1.9], wide: { eye: [-0.50, 0.46, -3.50], at: [0.20, 0.20, -1.9], fov: 48 } },
   knob:  { eye: [-0.12, 0.40, -3.00], at: [0.16, 0.16, -1.9], fov: 50, focus: [0.40, 0.05, -1.9], wide: { eye: [-0.16, 0.40, -3.00], at: [0.24, 0.22, -1.9], fov: 44 } },
   open:  { eye: [-0.02, 0.55, -3.62], at: [0.16, 0.06, -1.0], fov: 56, focus: [0.4, 0.3, -0.5], wide: { at: [0.22, 0.12, -1.0], fov: 48 } },
   enter: { eye: [0.08, 0.55, -1.95], at: [0.26, 0.03, -0.2], fov: 60, focus: [0.5, 0.3, -0.5], wide: { eye: [0.06, 0.55, -1.95], at: [0.24, 0.10, -0.2], fov: 54 } },
@@ -20,11 +20,12 @@ const VIEW = {
   near:  { eye: [-0.02, 0.50, -1.02], at: [0.44, 0.24, -0.24], fov: 50, focus: [0.5, 0.25, -0.2], wide: { eye: [-0.10, 0.50, -1.06], at: [0.34, 0.24, -0.20], fov: 44 } },
   seat:  { eye: [0.02, 0.53, -0.93], at: [0.02, 0.0, 0.07], fov: 56, lift: 0.14, focus: [0.02, 0.05, 0.16], wide: { eye: [-0.02, 0.46, -0.98], at: [-0.02, 0.04, 0.10], fov: 48 } },
   slip:  { eye: [0.0, 0.46, -0.50], at: [0.0, 0.0, -0.11], fov: 38, lift: 0.1, focus: [0.0, 0.0, -0.10], wide: { eye: [0.0, 0.44, -0.50], at: [0.0, 0.0, -0.10], fov: 34 } },
-  table: { eye: [0.0, 0.56, -0.86], at: [0.0, 0.0, 0.03], fov: 54, lift: 0.18, focus: [0.0, 0.02, -0.03], ap: 0.12, wide: { eye: [0.0, 0.50, -0.74], at: [0.0, 0.0, 0.03], fov: 44 } },
+  table: { eye: [0.0, 0.76, -0.68], at: [0.0, 0.0, 0.05], fov: 52, lift: 0.16, focus: [0.0, 0.02, -0.03], ap: 0.12, wide: { eye: [0.0, 0.66, -0.60], at: [0.0, 0.0, 0.05], fov: 42 } },
   cover: { eye: [0.02, 0.44, -0.46], at: [0.02, 0.05, 0.25], fov: 46, lift: 0.14, focus: [0.02, 0.08, 0.20], ap: 0.3, wide: { eye: [0.02, 0.40, -0.42], at: [0.02, 0.05, 0.25], fov: 42 } },
   under: { eye: [0.02, 0.62, -0.10], at: [0.02, 0.0, 0.225], fov: 40, lift: 0.22, focus: [0.02, 0.03, 0.25], ap: 0.2, wide: { eye: [0.02, 0.56, -0.08], at: [0.02, 0.0, 0.225], fov: 38 } },
   book:  { eye: [-0.385, 0.68, -0.60], at: [-0.415, 0.222, -0.20], fov: 43, lift: 0.1, focus: [-0.41, 0.23, -0.2], ap: 0.3, wide: { eye: [-0.375, 0.62, -0.58], at: [-0.405, 0.222, -0.19], fov: 38 } },
   pages: { eye: [-0.41, 0.66, -0.36], at: [-0.415, 0.222, -0.19], fov: 34, lift: 0, focus: [-0.41, 0.23, -0.2], ap: 0.3 },
+  blur:  { eye: [-0.41, 0.66, -0.36], at: [-0.415, 0.222, -0.19], fov: 34, lift: 0, focus: [-0.41, 0.62, -0.34], ap: 1.6 },           // 食譜本蓋上來以後，後面的桌面就糊掉
   label: { eye: [-0.39, 0.54, -0.42], at: [-0.408, 0.232, -0.158], fov: 34, lift: 0.14, focus: [-0.41, 0.235, -0.16], ap: 0.3 },
 };
 const DOOR = 104;                                                         // 門開到幾度
@@ -95,7 +96,7 @@ export function createNight(W, ui, snd, { X, cook, panels: P, reduced = false, o
     // 遞回去：紙條滑回煮湯的人那邊，名字被看到了
     await paper.paint(S); s.on = true; s.pos = near(); to(s, 'q', flat, 0.7, ease.out); await to(s, 'pos', [0.0, y, -0.095], 0.7, ease.out); await wait(0.55); snd.paper(0.8); to(s, 'q', quat.euler(0, 78, 0), 1.2); to(s, 'pos', [0.46, y, -0.02], 1.2, ease.in); await wait(0.6); shoot('near', 2.2); await wait(1.4); s.on = false; await paper.paint(null); cook.stir = 0; snd.set('stir', 0, 0.2); await wait(0.5); await say(T.named); await wait(0.3); cook.stir = 1; await she(WORRY.find((w) => w.k === S.worry.k).say);
   }
-  let who = null; const facts = () => { const { y, m, d } = S.birth, k = [y, m, d].join('-'); if (who?.k !== k) who = { k, ...read({ y, m, d }, external(y, m, d), hidden(y, m, d)) }; return who; }, table = () => facts().cards;
+  let who = null; const facts = () => { const { y, m, d } = S.birth, k = [y, m, d].join('-'); if (who?.k !== k) who = { k, ...read({ y, m, d }, external(y, m, d), hidden(y, m, d)) }; return who; }, table = () => facts().cards.flatMap((c) => Array(c.count).fill(c));                    // 桌上永遠是六碟：同一張牌出現兩次，就端兩次
   // 菜罩底下換成這個人的
   async function fill() { await ready; const h = facts().hidden, at = UNDER[h.length] || UNDER[3], next = await Promise.all(h.map((c, i) => W.load('f' + c.n))); gone(under); under = await Promise.all(h.map((c, i) => dish(c.n, [at[i][0], TOP, at[i][1]], i + 2, 0.88))); return next; }
 
@@ -119,11 +120,11 @@ export function createNight(W, ui, snd, { X, cook, panels: P, reduced = false, o
 
   /* ---------- 四、食譜本 ---------- */
   async function bookScene() {
-    ui.clear(); shoot('cook', 2.2); await wait(1.0); await she(T.book[0]); await she(T.book[1]); shoot('book', 2.4); await wait(1.6); await say(T.bookLook); await ui.press(T.bookAsk); snd.page(0.8); shoot('pages', 1.6); await to(front, 'q', quat.axis([0, 0, 1], -176), 1.1, ease.io);
+    ui.clear(); shoot('cook', 2.2); await wait(1.0); await she(T.book[0]); await she(T.book[1]); shoot('book', 2.4); await wait(1.6); await say(T.bookLook); await ui.press(T.bookAsk); snd.page(0.8); shoot('pages', 1.6); await to(front, 'q', quat.axis([0, 0, 1], -176), 1.1, ease.io); shoot('blur', 0.7);
     await P.book(facts(), S, { boil }); await closeBook();
   }
   async function boil() { snd.set('boil', 0.9, 0.4); snd.set('lid', 0.5, 0.2); st.soup.boil = 1; await wait(0.6); snd.gush(2.2, 1); snd.set('lid', 0, 0.8); wait(2).then(() => { snd.set('boil', 0.45, 2); st.soup.boil = 0.35; }); }
-  async function closeBook() { await paper.paint(null, S.name); await wait(0.3); snd.page(0.7); await to(front, 'q', quat.id(), 0.9, ease.io); snd.clink(0.1); shoot('label', 2.4); await wait(1.6); await she(T.truth[0]); await say(T.truth[1]); }
+  async function closeBook() { await paper.paint(null, S.name); shoot('pages', 0.5); await wait(0.3); snd.page(0.7); await to(front, 'q', quat.id(), 0.9, ease.io); snd.clink(0.1); shoot('label', 2.4); await wait(1.6); await she(T.truth[0]); await say(T.truth[1]); }
 
   /* ---------- 五、要補回來嗎、結帳單（示意）、離開 ---------- */
   async function billScene() {
@@ -140,7 +141,7 @@ export function createNight(W, ui, snd, { X, cook, panels: P, reduced = false, o
   /* 回到剛才那一刻：把桌上擺成那時候的樣子 */
   async function restore(from) {
     await ready; X.set(false); st.run = true; st.sec = S.sec || 0; snd.set('rain', 0.75, 1); snd.set('tone', 1, 2); snd.set('boil', 0.45, 1); snd.set('flame', 0.7, 1); await fill();
-    if (from > 2) { for (let i = 0; i < 6; i++) await serve(i, true); P.quiet(true); } if (from > 3) { cover.pos = [...BOARD]; P.clear(); } if (from > 4) await paper.paint(null, S.name); shoot(from > 2 ? 'table' : 'seat', 0);
+    if (from > 2) { await Promise.all([0, 1, 2, 3, 4, 5].map((i) => serve(i, true))); P.quiet(true); } if (from > 3) { cover.pos = [...BOARD]; P.clear(); } if (from > 4) await paper.paint(null, S.name); shoot(from > 2 ? 'table' : 'seat', 0);
   }
 
   const acts = [laneScene, orderScene, dishScene, coverScene, bookScene, billScene, endScene];

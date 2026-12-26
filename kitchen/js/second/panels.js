@@ -46,18 +46,18 @@ export function createPanels(W, ui, snd, { reduced, HAND }) {
       });
 
       // 三、什麼事讓你睡不著
-      const worry = field('worry', T.slip.worry, (box) => {
+      const worry = field('worry', T.slip.worry, (box, val) => {
         let pick = null, input = null; const list = el('div', 'ticks'); list.setAttribute('role', 'radiogroup'); list.setAttribute('aria-label', T.slip.worry);
         for (const w of WORRY.filter((w) => w.k !== 'none')) {
           const b = el('button', 'tick'), box2 = el('i'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', 'false'); box2.append(mark()); b.append(box2, w.label ? lines('span', '', w.label) : el('span', '', T.slip.other)); let own = null; if (!w.label) { own = input = Object.assign(el('input'), { type: 'text', maxLength: 28, placeholder: T.slip.otherPh, autocomplete: 'off', enterKeyHint: 'done' }); input.setAttribute('aria-label', T.slip.other); input.hidden = true; }
           b.onclick = () => { pick = pick === w.k ? null : w.k; snd.pencil(1, 0.12); wait(0.09, () => snd.pencil(0.9, 0.10)); for (const x of list.querySelectorAll('.tick')) { const on = x === b && !!pick; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); } const o = pick === 'other'; input.hidden = !o; ui.typing(o); if (o) input.focus({ preventScroll: true }); };
           list.append(b); if (own) list.append(own);
         }
-        box.append(list, el('p', 'fine', T.slip.blank)); return { read() { const t = input.value.replace(/\s+/g, ' ').trim(); ui.typing(false); O.worry = !pick || (pick === 'other' && !t) ? { k: 'none' } : pick === 'other' ? { k: 'other', text: t } : { k: pick }; return true; } };
+        val.append(el('span', 'fine', T.slip.blank)); box.append(list); return { read() { const t = input.value.replace(/\s+/g, ' ').trim(); ui.typing(false); O.worry = !pick || (pick === 'other' && !t) ? { k: 'none' } : pick === 'other' ? { k: 'other', text: t } : { k: pick }; return true; } };
       });
 
       const show = () => { F.forEach((f, i) => { f.s.classList.toggle('on', i === at); f.s.classList.toggle('done', i < at); f.b.inert = i !== at; }); go.lastChild.textContent = at === F.length - 1 ? T.slip.give : T.slip.next; err.hidden = true; };
-      const next = () => { if (++at < F.length) { snd.paper(0.35); show(); return; } snd.paper(0.8); done(O); };
+      const next = () => { if (++at < F.length) { snd.paper(0.35); show(); if (!touch()) F[at].b.querySelector('select, .tick')?.focus({ preventScroll: true }); return; } snd.paper(0.8); done(O); };
       form.onsubmit = (e) => { e.preventDefault(); if (F[at].read()) next(); }; form.append(sheet('form', head(T.slip.head), name, birth, worry), err, go); show(); return form;
     });
   }
@@ -84,12 +84,12 @@ export function createPanels(W, ui, snd, { reduced, HAND }) {
   /* ---------- 結帳單：只是示意，不收錢、不送出、不記住 ---------- */
   function bill(S) {
     return ui.ask((done) => {
-      const B = T.bill, form = el('form', 'panel order bill'), who = el('div', 'who2'), list = el('div', 'ticks'), sum = el('p', 'sum'), total = el('b'), mail = Object.assign(el('input'), { type: 'email', placeholder: B.mailPh, autocomplete: 'off', enterKeyHint: 'done' }), l = el('label', 'mail'), go = btn('', 'paper'); let plan = B.plans[0]; form.noValidate = true; go.type = 'submit'; go.lastChild.replaceChildren(B.pay, el('small', '', B.mock));
-      who.append(signature(S.name, 40)); list.setAttribute('role', 'radiogroup'); const paint = () => { for (const [i, b] of [...list.children].entries()) { const on = B.plans[i] === plan; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); } total.textContent = B.cur + money(plan.price); };
+      const B = T.bill, form = el('form', 'panel order bill'), item = el('div', 'item'), foot = el('div', 'pay'), list = el('div', 'ticks'), sum = el('p', 'sum'), total = el('b'), mail = Object.assign(el('input'), { type: 'email', placeholder: B.mailPh, autocomplete: 'off', enterKeyHint: 'done' }), l = el('label', 'mail'), go = btn('', 'paper'); let plan = B.plans[0]; form.noValidate = true; go.type = 'submit'; go.lastChild.replaceChildren(B.pay, el('small', '', B.mock));
+      item.append(el('b', '', B.what), el('small', '', B.also), signature(S.name, 46)); list.setAttribute('role', 'radiogroup'); const paint = () => { for (const [i, b] of [...list.children].entries()) { const on = B.plans[i] === plan; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); } total.textContent = B.cur + money(plan.price); };
       for (const p of B.plans) { const b = el('button', 'tick plan'), i = el('i'), t = el('span'); b.type = 'button'; b.setAttribute('role', 'radio'); i.append(mark()); t.append(el('b', '', p.name), el('small', '', p.note)); b.append(i, t, el('em', '', money(p.price))); b.onclick = () => { plan = p; snd.pencil(1, 0.12); paint(); }; list.append(b); }
-      l.append(el('span', '', B.mail), mail); mail.onfocus = () => ui.typing(true); mail.onblur = () => ui.typing(false); sum.append(el('span', '', B.sum), total); const s = sheet('form', head(B.head), who, (() => { const d = el('div', 'item'); d.append(el('b', '', B.what), el('small', '', B.also)); return d; })(), list, l, sum, el('p', 'stamp', B.stamped)); paint();
+      l.append(el('span', '', B.mail), mail); mail.onfocus = () => ui.typing(true); mail.onblur = () => ui.typing(false); sum.append(el('span', '', B.sum), total); const s = sheet('form', head(B.head), item, list, l, sum, el('p', 'stamp', B.stamped)); paint();
       form.onsubmit = (e) => { e.preventDefault(); if (go.disabled) return; go.disabled = true; mail.value = ''; s.classList.add('stamped'); snd.stamp(1); ui.haptic(22); W.cam.shake = 0.4; W.to(W.cam, 'shake', 0, 0.25); wait(1.5, () => done(plan.k)); };
-      form.append(s, lines('p', 'note mock', B.mockNote), go, link(B.back, () => done(null))); return form;
+      foot.append(go, link(B.back, () => done(null))); form.append(s, lines('p', 'note mock', B.mockNote), foot); return form;
     });
   }
   const choice = (q, yes, no) => ui.ask((done) => panel('', lines('h2', 'ask', q), btn(yes, 'paper', () => done(true)), link(no, () => done(false))));
