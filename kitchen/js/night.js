@@ -10,10 +10,10 @@ const LAY = { wide: [[-0.145, -0.055], [0.035, -0.055], [0.215, -0.055], [-0.145
 const TURN = [14, -22, 8, -10, 25, -6], HAND = '"LXGW WenKai TC","Kaiti TC","BiauKai","Noto Serif TC",serif', FIRE = quat.euler(0, 0, -95), LOW = quat.euler(0, 0, -172);     // 爐子的旋鈕：大火、小火
 
 /* 食材在鍋子旁邊的樣子。
-   CUTS：先切好、裝在小碟子上，[幾塊, 怎麼擺, 切的時候有沒有刀聲]
+   CUTS：先切好、裝在小碟子上，[幾塊, 怎麼擺, 切的時候有沒有刀聲, 點一下放幾塊]
    JARS：整罐拿起來倒。cap 是要先拿掉的蓋子、蜂蜜棒、瓶塞、木匙 [第幾組, 從哪裡, 到哪裡]，aside 是拿掉以後怎麼放 [往旁邊, 高度, 往前, 角度]，wide 是橫的畫面另外怎麼放
          level 是裡面裝到多高（罐子歪了還是平的），neck 是瓶肩 [從哪個高度開始縮, 縮完的高度, 縮之前的半徑, 縮之後的半徑]，bits 是會跟著流出來的顆粒，每幾秒一顆 */
-const CUTS = { 2: [8, 'pile', 1], 5: [5, 'pile', 1], 6: [4, 'ring'], 7: [5, 'row'], 9: [4, 'ring'], 10: [6, 'pile'], 11: [6, 'fan', 1], 12: [6, 'pile', 1], 15: [8, 'pile'], 17: [6, 'fan', 1], 19: [8, 'pile', 1], 20: [7, 'fan', 1], 21: [4, 'row'] };
+const CUTS = { 2: [8, 'pile', 1], 5: [5, 'pile', 1], 6: [6, 'pile', 1], 7: [12, 'pile', 1, 2], 9: [6, 'pile', 1], 10: [6, 'pile'], 11: [6, 'fan', 1], 12: [6, 'pile', 1], 15: [8, 'pile'], 17: [14, 'pile', 1, 2], 19: [8, 'pile', 1], 20: [7, 'fan', 1], 21: [4, 'row'] };
 const JARS = {
   1: { h: 0.0985, r: 0.037, tilt: 66, cap: [[1, 26178, 30378], [2]], aside: [0.105, -0.0695, 0.012, 0, 20, 0], level: 0.064, neck: [0.0725, 0.0895, 0.0394, 0.0300], solid: 0.9, w: 0.0042, bits: 0.055 },
   3: { h: 0.0735, r: 0.040, tilt: 50, cap: [[2]], aside: [0.115, 0.0095, 0.040, 0, 25, 78], level: 0.0536, neck: [0.0560, 0.0690, 0.0404, 0.0326], w: 0.0036, col: [0.90, 0.52, 0.08] },
@@ -171,7 +171,7 @@ export function createNight(W, ui, snd, { reduced = false, onAct = () => {} } = 
       const eggs = W.extras.filter((e) => e.egg), n = few ? 2 : 3;
       await ui.taps(T.addHow.piece(CARDS[id].one), (x, y) => { const e = eggs[used++], g = spot(x, y) || [SOUP[0] + (used - 2) * 0.05, 0, SOUP[2] + (used % 2 ? 0.03 : -0.03)], over = [g[0], 0.215, g[2]]; carry(e, v3.sub(over, v3.mul(quat.rot(e.q, e.egg), e.s)), { top: 0.215, sec: 0.62 }).then(() => { snd.crack(); ui.haptic(12); e.on = false; W.drop(13, parts, { from: over, at: g, q: quat.euler(0, used * 80, 0), peak: 0.216 }); }); }, { end: T.addEnough, done: () => used >= n }); await wait(0.9); return used / 3;
     }
-    const n = pile.length; await ui.taps(T.addHow.piece(CARDS[id].one), (x, y) => { W.launch(pile[used++], spot(x, y), { melt }); snd.pick(); }, { end: T.addEnough, done: () => used >= n }); await wait(0.6); return used / n;
+    const n = pile.length, per = CUTS[id][3] || 1, off = () => (Math.random() - 0.5) * 0.05; await ui.taps(T.addHow.piece(CARDS[id].one), (x, y) => { const g = spot(x, y); for (let i = 0; i < per && used < n; i++) { const p = pile[used++], go = () => W.launch(p, g && i ? [g[0] + off(), 0, g[2] + off()] : g, { melt }); if (i) wait(0.08 * i).then(go); else go(); } snd.pick(); }, { end: T.addEnough, done: () => used >= n }); await wait(0.6); return used / n;
   }
   // 撒：手指在鍋子上來回抹，抹到哪裡、撒到哪裡
   async function sprinkle(id, parts) {
@@ -189,7 +189,7 @@ export function createNight(W, ui, snd, { reduced = false, onAct = () => {} } = 
     const id = o.card, c = CARDS[id], b = beside(id), parts = await ui.busy(food(id)), cut = CUTS[id], same = few ? [] : dishes().filter((e) => e !== o && e.card === id); for (const e of [o, ...same]) e.home = null; same.forEach((e, i) => wait(0.25 + 0.25 * i).then(() => fetch(e, b)));
     snd.note(cardNote(id) - 12, 0.30); wait(few ? 0.05 : 0.30).then(() => shoot('potUp', 1.8)); let k;
     if (cut) {                                                             // 先拿到手邊切，切好的從畫面下面推過來
-      await ui.busy(W.later()); const [n, how, knife] = cut, pl = nodes.plate, a = [b[0], b[1], b[2] + 0.34]; fetch(o, b); if (knife) wait(0.55).then(() => snd.mince(7)); await wait(1.15); pl.on = true; pl.pos = a; pile = W.heap(id, parts, few ? 3 : n, [0, 0.0075, 0], how); const rel = pile.map((p) => p.p), stick = () => pile.forEach((p, i) => { if (p.fix) p.p = v3.add(pl.pos, rel[i]); }); stick(); W.hooks.add(stick); await to(pl, 'pos', b, 0.7, ease.out); snd.clink(0.6); stick(); W.hooks.delete(stick); k = await toss(id, parts, b, few);
+      await ui.busy(W.later()); const [n, how, knife, per = 1] = cut, pl = nodes.plate, a = [b[0], b[1], b[2] + 0.34]; fetch(o, b); if (knife) wait(0.55).then(() => snd.mince(7)); await wait(1.15); pl.on = true; pl.pos = a; pile = W.heap(id, parts, few ? 3 * per : n, [0, 0.0075, 0], how); const rel = pile.map((p) => p.p), stick = () => pile.forEach((p, i) => { if (p.fix) p.p = v3.add(pl.pos, rel[i]); }); stick(); W.hooks.add(stick); await to(pl, 'pos', b, 0.7, ease.out); snd.clink(0.6); stick(); W.hooks.delete(stick); k = await toss(id, parts, b, few);
     } else {
       await carry(o, b, { sec: 1.7, q: quat.euler(0, 0, 0), top: 0.185 }); snd.clink(0.8);
       if (JARS[id]) k = await pour(o, id, b, parts); else if (id === 13) { o.on = false; for (const e of EGGS) { const p = W.split(o.parts, [e]), n = new Node({ parts: p, pos: [...o.pos], q: [...o.q], s: o.s, egg: [[-0.027, 0.021, 0.009], [0.023, 0.020, 0.023], [0.004, 0.021, -0.031]][EGGS.indexOf(e)] }); W.extras.push(n); } k = await toss(id, parts, b, few); } else k = await sprinkle(id, parts);
@@ -332,7 +332,7 @@ export function createNight(W, ui, snd, { reduced = false, onAct = () => {} } = 
     if (past(unsaidScene) && !past(quietScene)) { const low = past(tasteScene); st.flame = low ? 0.34 : 1; nodes.dial.q = low ? LOW : FIRE; snd.set('flame', past(boilScene) ? 0 : low ? 0.35 : 1); }
     Object.assign(st.man, past(doorScene) ? { a: 0 } : past(knockScene) ? { a: 0.95, dist: 0.12 } : past(lampScene) ? { a: LIT } : {});
     if (past(cutScene)) { nodes.daikon.s = [1 - 0.13 * 5, 1, 1]; stack(4).forEach((x, k) => Object.assign(W.slices[k], { on: true, ...lean(k, { x, a: k ? LEAN : 90 }) })); }
-    if (past(addScene)) { const last = past(quietScene) ? [{ id: S.guest, k: S.last ?? 0.55 }] : []; let c = st.soup.broth; for (const { id, k } of [...S.added, ...last]) { c = v3.mix(c, lin(CARDS[id].broth), 0.28 + 0.34 * k); if (floats(id) && id !== 4) { const p = await food(id); for (let n = 0; n < (CARDS[id].add === 'grain' || JARS[id]?.bits ? 26 : 4); n++) W.drop(id, p, { rest: 1, spread: 0.09 }); } if (id === 14 || id === 19) st.soup.oil = 0.8; } st.soup.broth = c; if (!past(boilScene)) { const b = past(tasteScene) ? 0.09 : 0.16; st.soup.boil = b; st.steam.pot = 0.7; snd.set('boil', b); } }
+    if (past(addScene)) { const last = past(quietScene) ? [{ id: S.guest, k: S.last ?? 0.55 }] : []; let c = st.soup.broth; for (const { id, k } of [...S.added, ...last]) { c = v3.mix(c, lin(CARDS[id].broth), 0.28 + 0.34 * k); if (floats(id) && id !== 4) { const p = await food(id); for (let n = 0; n < (CARDS[id].add === 'grain' || JARS[id]?.bits ? 26 : 4 * (CUTS[id]?.[3] || 1)); n++) W.drop(id, p, { rest: 1, spread: 0.09 }); } if (id === 14 || id === 19) st.soup.oil = 0.8; } st.soup.broth = c; if (!past(boilScene)) { const b = past(tasteScene) ? 0.09 : 0.16; st.soup.boil = b; st.steam.pot = 0.7; snd.set('boil', b); } }
     if (past(boilScene)) { st.rain = st.slide = 0; snd.set('rain', 0, 0.1); snd.set('tone', 0.35); if (!past(doorScene)) snd.set('clock', 1); }
     if (past(quietScene)) await W.later();
   }
