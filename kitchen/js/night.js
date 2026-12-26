@@ -13,7 +13,7 @@ const TURN = [14, -22, 8, -10, 25, -6], HAND = '"LXGW WenKai TC","Kaiti TC","Bia
    CUTS：先切好、裝在小碟子上，[幾塊, 怎麼擺, 切的時候有沒有刀聲, 點一下放幾塊]
    JARS：整罐拿起來倒。cap 是要先拿掉的蓋子、蜂蜜棒、瓶塞、木匙 [第幾組, 從哪裡, 到哪裡]，aside 是拿掉以後怎麼放 [往旁邊, 高度, 往前, 角度]，wide 是橫的畫面另外怎麼放
          level 是裡面裝到多高（罐子歪了還是平的），neck 是瓶肩 [從哪個高度開始縮, 縮完的高度, 縮之前的半徑, 縮之後的半徑]，bits 是會跟著流出來的顆粒，每幾秒一顆 */
-const CUTS = { 2: [8, 'pile', 1], 5: [5, 'pile', 1], 6: [6, 'pile', 1], 7: [12, 'pile', 1, 2], 9: [6, 'pile', 1], 10: [6, 'pile'], 11: [6, 'fan', 1], 12: [6, 'pile', 1], 15: [8, 'pile'], 17: [14, 'pile', 1, 2], 19: [8, 'pile', 1], 20: [7, 'fan', 1], 21: [4, 'row'] };
+const CUTS = { 2: [8, 'pile', 1], 5: [5, 'pile', 1], 6: [6, 'pile', 1], 7: [12, 'pile', 1, 2], 9: [6, 'pile', 1], 10: [6, 'pile'], 11: [6, 'fan', 1], 12: [6, 'pile', 1], 15: [8, 'pile'], 19: [8, 'pile', 1], 20: [7, 'fan', 1], 21: [4, 'row'] };
 const JARS = {
   1: { h: 0.0985, r: 0.037, tilt: 66, cap: [[1, 26178, 30378], [2]], aside: [0.105, -0.0695, 0.012, 0, 20, 0], level: 0.064, neck: [0.0725, 0.0895, 0.0394, 0.0300], solid: 0.9, w: 0.0042, bits: 0.055 },
   3: { h: 0.0735, r: 0.040, tilt: 50, cap: [[2]], aside: [0.115, 0.0095, 0.040, 0, 25, 78], level: 0.0536, neck: [0.0560, 0.0690, 0.0404, 0.0326], w: 0.0036, col: [0.90, 0.52, 0.08] },
@@ -22,7 +22,7 @@ const JARS = {
 };
 const EGGS = [[0, 0, 6480], [0, 6480, 12960], [0, 12960, 19440]], SINK = { 1: 0.4, 4: 1, 8: 1, 22: 0.3 };
 /* 碟子外面散落的那幾顆：[第幾組, 從第幾個索引開始]。碟子拿起來的時候，它們留在桌上 */
-const LOOSE = { 4: [1, 14640], 8: [1, 43944], 15: [0, 13920], 16: [1, 41184], 22: [1, 39240] };
+const LOOSE = { 4: [1, 14640], 8: [1, 43944], 15: [0, 13920], 16: [1, 41184], 17: [0, 83655], 22: [1, 39240] };
 
 const floats = (id) => CARDS[id].add !== 'pour' || !!JARS[id].bits;               // 有沒有東西會浮在湯上：蜂蜜、麻油、味噌倒進去就化開了，酒釀還有米粒
 
@@ -114,7 +114,7 @@ export function createNight(W, ui, snd, { reduced = false, onAct = () => {} } = 
     // 句子來自隱藏牌（voice）；抽屜裡的食材（guest）先挑桌上沒有的，每一張隱藏牌都已經在桌上，才會重複
     const off = S.hid.filter((n) => !S.six.includes(n)), from = off.length > 1 ? off : S.hid, r = await ui.unsaid(T.unsaidAsk[1], from.map((n) => ({ v: n, label: CARDS[n].unsaid })));
     if (r.text) Object.assign(S, { own: true, line: r.text, voice: null, guest: off[0] ?? S.hid[0] }); else Object.assign(S, { line: CARDS[r].unsaid, voice: r, guest: off.includes(r) ? r : off[0] ?? r });
-    await ui.busy(W.paintSlip(S.line, HAND)); const s = nodes.slip, V = SHOTS.drawer, D = tall() ? 0.46 : 0.36, ny = tall() ? 0.30 : 0.24, eye = W.place(0, ny, D, V); s.on = true; s.parent = null; s.pos = W.place(0.2, -2.1, D); s.q = W.facing(-22); shoot('drawer', 1.5); snd.paper(1); W.focusOn(eye, 5); to(s, 'q', W.facing(-3, V), 1.5); await to(s, 'pos', eye, 1.5, ease.out);
+    await ui.busy(W.paintSlip(S.line, HAND)); const s = nodes.slip, V = SHOTS.drawer, D = tall() ? 0.46 : 0.36, ny = tall() ? 0.30 : 0.24, eye = W.place(0, ny, D, V); s.on = true; s.parent = null; s.pos = W.place(0.2, -2.1, tall() ? D : D * 0.6); s.q = W.facing(-22); shoot('drawer', 1.5); snd.paper(1); W.focusOn(eye, 5); to(s, 'q', W.facing(-3, V), 1.5); await to(s, 'pos', eye, 1.5, ease.out);
     say(T.drawerLock[0], { stay: true }); await wait(reduced ? 2.6 : 2.3); snd.paper(0.7); W.focusOn(V.focus, 3); to(s, 'q', quat.euler(4, 25, 2), 1.3); await to(s, 'pos', [-0.372, 0.150, -0.010], 1.3); await wait(0.15); snd.paper(0.5);
     s.parent = nodes.drawer; const c = Math.cos(DRAWER), n = Math.sin(DRAWER), dx = -0.372 - nodes.drawer.pos[0], dz = -0.010 - nodes.drawer.pos[2], top = [c * dx - n * dz, 0.150 - 0.0155, n * dx + c * dz]; s.pos = top; s.q = quat.euler(4, 8, 2); await to(s, 'pos', [SLIP.pos[0], top[1], SLIP.pos[2]], 0.35); to(s, 'q', SLIP.q, 0.45); await to(s, 'pos', SLIP.pos, 0.45, ease.in); await wait(0.6);
     snd.drawer(0.55, 1); await drawer(0, 0.6); await wait(0.55); snd.lock(1); await wait(0.25); await say(T.drawerLock[1]);
