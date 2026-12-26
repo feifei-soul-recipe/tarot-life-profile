@@ -61,9 +61,13 @@
 .six span { display: grid; place-content: center; width: 50px; height: 50px; border: 1px dashed rgba(248, 244, 239, .46); border-radius: 50%; font: 500 13px/1.25 var(--sans); text-align: center; word-break: break-all; padding: 0 9px; transition: border-color .4s, background .4s; }
 .six .in { border: 1px solid var(--him); background: rgba(230, 180, 171, .16); }
 .key { gap: 6px; }
+/* 走進光裡以後，畫面很亮：字的底下要夠暗才讀得到 */
+.lane.bright:not(.has-panel) .scrim { opacity: 1; height: 58%; background: linear-gradient(to top, rgba(11, 8, 7, .92), rgba(11, 8, 7, .74) 52%, rgba(11, 8, 7, 0)); }
+.lane.bright .turn, .lane.bright #walk, .lane.bright .spot { opacity: 0; pointer-events: none; }
+.lane.bright:not(.has-panel) .stage { padding-bottom: calc(env(safe-area-inset-bottom) + 34px); }
 .key .dates { margin-top: 6px; }
 .lane .link { min-width: 88px; }
-@media (max-width: 719px), (max-aspect-ratio: 11/10) { .lane.has-panel .scrim { height: calc(var(--panel, 220px) + 110px); background: linear-gradient(to top, rgba(11, 8, 7, .92), rgba(11, 8, 7, .70) calc(100% - 150px), rgba(11, 8, 7, 0)); } }
+@media (max-width: 719px), (max-aspect-ratio: 11/10) { .lane.has-panel .scrim { height: calc(var(--panel, 220px) + 110px); background: linear-gradient(to top, rgba(11, 8, 7, .92), rgba(11, 8, 7, .70) calc(100% - 150px), rgba(11, 8, 7, 0)); } .lane.bright.has-panel .scrim { height: calc(var(--panel, 220px) + 130px); background: linear-gradient(to top, rgba(11, 8, 7, .94), rgba(11, 8, 7, .82) calc(100% - 128px), rgba(11, 8, 7, 0)); } }
 
 /* 打開來讀的紙：布告欄、信箱 */
 .lane #over { background: rgba(11, 8, 7, .78); overflow-y: auto; align-content: safe center; }
@@ -90,7 +94,7 @@
 
 #fade { position: absolute; inset: 0; z-index: 9; background: var(--night); opacity: 0; pointer-events: none; transition: opacity .8s; }
 .leaving #fade { opacity: 1; }
-@media (max-height: 480px) { .lane .hook { margin-bottom: auto; } .lane h1 { margin-top: 4px; font-size: 34px; } #title .btn { margin-top: 8px; } .lane .hint { margin-top: 6px; } .direct { margin-top: 0; } .place .btn { margin-top: 4px; } }
+@media (max-height: 480px) { .lane .hook { margin-bottom: auto; } .lane h1 { margin-top: 4px; font-size: 34px; } #title .btn { margin-top: 8px; } .lane .hint { margin-top: 6px; } .direct { margin-top: 0; } .place .btn { margin-top: 4px; } .place .taste, .place .more, .place p { line-height: 1.5; } .place h2 { font-size: 22px; } .place.key { gap: 2px; } .key .six { display: none; } .key .dates { margin-top: 2px; } .key select { min-height: 44px; padding-block: 6px; } .key .link, .key .note { margin-top: 0; } }
 @media (min-width: 720px) and (min-aspect-ratio: 11/10) {
   .lane.on-title .stage { padding-top: max(5vh, 22px); }
   .lane.on-title .scrim { width: 100%; background: linear-gradient(to right, rgba(11, 8, 7, .66), rgba(11, 8, 7, .34) 34%, rgba(11, 8, 7, 0) 60%); }

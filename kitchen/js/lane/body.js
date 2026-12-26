@@ -13,7 +13,7 @@ export function createBody(W, S, { snd, reduced, phone, root, act }) {
   let walk = null, drag = null, legs = 0, pace = 0, amp = 0, foot = 0, spin = 0, side = 0, lift = 0, fov = 0, neck = 1, tn = 0.5, fwd = [0, 0, 1], wheel = 0, jumps = 0, turned = 0, focus = 4, ap = 0.10;
   /* on：可以操作了；shot：正在靠近看一樣東西；slow：站在門前（手機轉得多，畫面只動一點）；ride：巷子自己在動，腳先不算；
      heavy：腳有多重；still：停了幾秒；far：一共走了幾公尺；roll：世界轉了多少，是 over（按鈕轉的）加上 turn（手機倒過來、系統又自己轉了畫面，補回去的）；inv：手機倒過來拿；keep：從哪個方向算起 */
-  const B = { me, aim, on: false, shot: null, slow: false, ride: false, heavy: 0, still: 0, far: 0, stride: 0, push: 0, over: 0, turn: 0, roll: 0, inv: false, keep: null, felt: false, tap() {}, leave() {}, moved: new Set() };
+  const B = { me, aim, on: false, shot: null, slow: false, ride: false, heavy: 0, still: 0, far: 0, stride: 0, push: 0, over: 0, turn: 0, roll: 0, inv: false, focus: 0, keep: null, felt: false, tap() {}, leave() {}, moved: new Set() };
   const angle = () => (((screen.orientation?.angle ?? window.orientation ?? 0) % 360) + 360) % 360, wide = () => innerWidth >= 720 && innerWidth > innerHeight * 1.1, tall = () => W.aspect < 0.8;
 
   /* ---------- 走到某個地方、直接換到某個地方 ---------- */
@@ -38,7 +38,7 @@ export function createBody(W, S, { snd, reduced, phone, root, act }) {
   B.slideBy = (d) => { me.x += d; aim.x += d; };                                                          // 巷子自己靠過來：人沒有走，位置在動
 
   /* ---------- 每一格畫面 ---------- */
-  const hit = () => { if (B.shot) return B.shot.d; const e = cam.eye; let t = 9; if (fwd[2] > 0.05) t = Math.min(t, (ZW - e[2]) / fwd[2]); if (fwd[2] < -0.05) t = Math.min(t, (ZB - e[2]) / fwd[2]); if (fwd[1] < -0.05) t = Math.min(t, (GY - e[1]) / fwd[1]); return clamp(t, 0.6, 9); };
+  const hit = () => { if (B.shot) return B.shot.d; if (B.focus) return B.focus; const e = cam.eye; let t = 9; if (fwd[2] > 0.05) t = Math.min(t, (ZW - e[2]) / fwd[2]); if (fwd[2] < -0.05) t = Math.min(t, (ZB - e[2]) / fwd[2]); if (fwd[1] < -0.05) t = Math.min(t, (GY - e[1]) / fwd[1]); return clamp(t, 0.6, 9); };
   B.view = (dt) => {
     const br = reduced ? 0 : 1, push = B.push = B.on ? clamp(legs + wheel + (keys.has('fore') ? 1 : 0) - (keys.has('aft') ? 0.7 : 0), -0.7, 1) : 0, want = B.ride ? 0 : push, x = aim.x, z = aim.z; wheel *= Math.exp(-dt * 7); if (Math.abs(wheel) < 0.05) wheel = 0;
     if (want) { if (B.shot || B.slow) B.leave(); stop(); }

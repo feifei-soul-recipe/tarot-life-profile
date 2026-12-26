@@ -21,6 +21,8 @@ uniform vec4 uOr,uRs[3],uMk[7],uPud,uMist,uRo,uRp[4],uMan[3],uLb[6],uSha;uniform
 float gO=0.;float org(float x){return x>uOr.y?uOr.z:x<uOr.x?uOr.w:0.;}
 #define LOC(p) ((p)-vec3(gO,0.,0.))
 // 迷惘那一圈，字左右相反。一張大圖橫的分成 uFlp 格，每一格自己翻
+// 巷口的光（uLb[4]）：在 x 的那一面立著，越高越淡，靠牆也淡一點
+vec3 dawnAt(vec3 Q){float y=max(Q.y-GY,0.),z=(Q.z-uLb[4].z)/3.1;return uLbC[4]*.115*exp(-y*.46)*(1.-.55*min(z*z,1.));}
 vec2 tu(vec2 u){float a=u.x*uFlp,b=floor(a);return uFlp>0.?vec2((b+1.-a+b)/uFlp,u.y):u;}
 #else
 #define LOC(p) (p)
@@ -165,7 +167,9 @@ void main(){
   // 倒影：整條巷子倒過來真的畫過一次（tRf），這裡照著水面的起伏去看它
   {vec3 h=normalize(vec3(V.x,0.,V.z)+1e-4),re=vec3(0.);float ws=0.,sr=mix(mix(.075,.016,pud),.0008,uMir),lod=mix(mix(4.6,2.9,pud),0.,uMir),j=(ign(gl_FragCoord.xy+uFr*3.1)-.5)*(1.-.6*pud);
   for(int i=0;i<6;i++){float k=(float(i)-2.5+j)/2.5,w=exp(-k*k*1.4);vec3 Nn=normalize(N+h*k*sr*2.2),R=reflect(-V,Nn);R.y=abs(R.y)+.01;float t=clamp(R.z>0.?(ZW-P.z)/max(R.z,.08):(ZB-P.z)/min(R.z,-.08),.25,7.);vec3 Q=vW+R*t;vec4 q=uVPr*vec4(Q.x,2.*GY-Q.y,Q.z,1.);vec2 u=q.xy/max(q.w,.05)*.5+.5;float F=f0+(1.-f0)*pow(1.-max(dot(V,Nn),0.),5.);re+=textureLod(tRf,clamp(u,.003,.997),lod).rgb*mix(F*mix(1.5,2.1,pud),.80,uMir)*w;ws+=w;}
-  c=c*mix(1.,.30,uMir)+(re/ws*mix(ao,1.,uMir)+sp*.30*(1.-uMir))*uShine;}
+  c=c*mix(1.,.30,uMir)+(re/ws*mix(ao,1.,uMir)+sp*.30*(1.-uMir))*uShine;
+  // 巷口的光映在濕地上：一長條
+  if(uLbC[4].g>.0005){vec3 Nn=normalize(vec3(N.x*.35,1.,N.z*.35)),R=reflect(-V,Nn);float t=(uLb[4].x-vW.x)/(abs(R.x)<.02?.02*sign(R.x+1e-5):R.x);if(t>0.&&t<40.){vec3 Q=vW+vec3(R.x,abs(R.y),R.z)*t;float F=f0+(1.-f0)*pow(1.-max(dot(V,Nn),0.),4.);c+=dawnAt(Q)*F*mix(.75,1.15,pud)*uShine;}}}
 #else
   // 倒影：沿著視線的方向上下拉長，像濕地上看到的燈
   vec3 h=normalize(vec3(V.x,0.,V.z)),re=vec3(0.);float ws=0.,sr=mix(.115,.020,pud),j=ign(gl_FragCoord.xy+uFr*3.1)-.5;
@@ -189,9 +193,9 @@ void main(){
   vec2 dd=(P.xy-vec2(.06,-.55))*vec2(1.,.72);c+=alb*uGa*.050*exp(-dot(dd,dd)*1.6)*ao*max(0.,-N.z)+alb*uGa*.09*exp(-dot(dd,dd)*2.)*ao*max(0.,-N.y);}
 
 #ifdef HALL
- float fg=exp(-max(0.,length(vW-uEye)-5.5)*uMist.w);c=mix(uMist.rgb,c,fg);
+ float fg=exp(-max(0.,length(vW-uEye)-5.5)*uMist.w);c=mix(uMist.rgb,c,fg);if(uLbC[4].g>.0005)c+=dawnAt(vW)*.55*exp(-abs(vW.x-uLb[4].x)*.80);   // 離光越近，霧越亮
 #ifndef TEX
- if(m==11){c=vec3(0.);em=alb*2.4*mix(.20,1.,fg)*uOn;}else if(m==13){em=pow(texture(tP,tu(vU)).rgb*vC.rgb,vec3(2.2))*.42*mix(.20,1.,fg)*uOn;}
+ if(m==11){c=vec3(0.);em=alb*2.4*mix(.20,1.,fg)*uOn;}else if(m==13){em=pow(texture(tP,tu(vU)).rgb*vC.rgb,vec3(2.2))*.42*mix(.20,1.,fg)*uOn;}if((vW.x-uLb[4].x)*(uEye.x-uLb[4].x)<0.)em*=1.-min(uLbC[4].g*.16,.96);   // 光的後面，燈看不見了
 #endif
 #endif
  o=vec4(c+em,coc(vW));}`;

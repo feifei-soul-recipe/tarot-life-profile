@@ -47,15 +47,19 @@ void main(){vec3 d=normalize(uF+uX*(vU.x*2.-1.)+uY*(vU.y*2.-1.));float h=max(d.y
 const VS_SKY = 'out vec2 vU;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);vU=p*.5+.5;gl_Position=vec4(p,.999999,1.);}';
 // 透明的傘布：雨珠、一圈白邊，隔著它還看得到後面
 const fsCloth = (C) => C + `
-in vec3 vW,vN;in vec2 vU;out vec4 o;
-void main(){gO=org(vW.x);vec3 V=normalize(uEye-vW),N=normalize(vN),L;if(dot(N,V)<0.)N=-N;vec3 st=street(LOC(vW),L);if(uLbC[4].g>.0005){vec3 q=uLb[4].xyz-vW;st+=uLbC[4]*.5/max(dot(q,q),.05);}
+in vec3 vW,vN;in vec2 vU;out vec4 o;uniform float uOnly;
+void main(){if(uOnly>.5){o=vec4(0.,0.,0.,coc(vW));return;}gO=org(vW.x);vec3 V=normalize(uEye-vW),N=normalize(vN),L;if(dot(N,V)<0.)N=-N;vec3 st=street(LOC(vW),L);if(uLbC[4].g>.0005){vec3 q=uLb[4].xyz-vW;st+=uLbC[4]*.5/max(dot(q,q),.05);}
  vec2 q=vec2(vU.x*13.,vU.y*24.),c=floor(q);vec3 h=h3(c+floor(vU.x)*3.),k=vec3(0.);vec2 d=fract(q)-.5-(h.xy-.5)*.5;float R=(.10+.24*h.z)*step(h.x,.62),l=length(d),F=.05+.95*pow(1.-max(dot(N,V),0.),4.),a=.05+.30*F,rim=smoothstep(.955,.985,vU.y);
  k=uSky*(.45+2.*F)+st*(.03+.08*pow(max(dot(-V,L),0.),6.));a=mix(a,.55,rim);k+=(st*.20+uSky)*rim;if(l<R){float w=max(0.,dot(normalize(d+1e-4),normalize(vec2(-.5,-.8))));k+=(st*.55+uSky*2.)*pow(w,3.)*smoothstep(R,.2*R,abs(l-R*.7));a+=.10;}
  o=vec4(k,a);}`;
-// 巷口的那片光：照過來的時候，巷子兩邊是暗的，中間是亮的
+// 瓶子的玻璃：只有邊緣和一點亮光
+const fsJar = (C) => C + `
+in vec3 vW,vN;in vec2 vU;out vec4 o;
+void main(){gO=org(vW.x);vec3 V=normalize(uEye-vW),N=normalize(vN);if(dot(N,V)<0.)N=-N;float F=.04+.96*pow(1.-max(dot(N,V),0.),3.5);vec3 h=uLb[3].xyz-vW;float d2=dot(h,h);h*=inversesqrt(d2);vec3 k=uLbC[3]/max(d2,.05);o=vec4(k*(ggx(N,V,h,.16,.05)+F*.10)+uSky*F*3.,.05+.42*F);}`;
+// 巷口的那片光：像很濃的晨霧，從地面往上慢慢淡掉
 const FS_EXIT = `
 in vec2 vQ;out vec4 o;uniform vec3 uCol;uniform sampler2D tNo;uniform float uT;
-void main(){vec2 q=vQ*vec2(1.,.92)+vec2(0.,.10);float r=dot(q,q),n=texture(tNo,vQ*.16+vec2(uT*.006,uT*.011)).r;o=vec4(uCol*(exp(-r*2.6)*1.1+exp(-r*9.)*1.5)*(.72+.56*n)*(1.-smoothstep(.80,1.,max(abs(vQ.x),abs(vQ.y)))),0.);}`;
+void main(){float y=(vQ.y+1.)*3.6,z=vQ.x*1.16,n=texture(tNo,vec2(vQ.x*.20+uT*.004,y*.045-uT*.006)).r,m=texture(tNo,vec2(vQ.x*.55-uT*.007,y*.11)).g;o=vec4(uCol*exp(-y*.46)*(1.-.55*min(z*z,1.))*(.62+.50*n+.26*m)*smoothstep(1.,.55,vQ.y),0.);}`;
 // 轉角的圓鏡：從鏡子的位置把巷子再畫一次，照著鏡面的弧度去看
 const fsMir = (C) => C + `
 in vec3 vW,vN;in vec2 vU;out vec4 o;${FOGGED}uniform sampler2D tMv;uniform mat4 uVm;uniform vec3 uMc,uMn,uMx,uMy;uniform float uMk2;
@@ -204,7 +208,7 @@ export function createStreet(W, { HAND, reduced }) {
     for (const q of [-1, 1]) { p.set({ uM: mul(B, m4.trs([q * 0.088, -0.35, 0], ang(q * Math.sin(o.step * Math.PI) * 25 * o.amp), 1)) }); who.leg.draw(); } o.top = mul(B, m4.trs([0.070, 0.735, -0.155], ang(11.5, 0, 3.7), 1)); p.set({ uM: o.top }); who.ribs.draw(); who.shaft.draw();
     if (figure) { p = use('outTex'); const k = 0.916, H = mul(B, m4.trs([0, GY + 0.918 * k, 0.018], ang(0, 180), k)); p.set({ ...u, tG: kit.lane, uKeep: 0.355 + bob, uM: H }); for (const q of figure) { const t = tx[q.tex]; if (!t || q.g.kind === 'glass') continue; p.set({ tA: t.a, tN: t.n, uNS: 0.8, uRg: 1.1, uMetal: 0 }); q.mesh.draw(0, q.g.base); } }
   };
-  const cloth = (u, m) => { use('hCloth').set({ ...u, uM: m }); who.cloth.draw(); };
+  const cloth = (u, m) => { use('hCloth').set({ uOnly: 0, ...u, uM: m }); who.cloth.draw(); };
   // 自己頭上的傘：抬頭才看得到
   const mine = () => { const f = cam.fwd || [0, 0, 1], l = Math.hypot(f[0], f[2]) || 1, yaw = Math.atan2(-f[0], f[2]); return m4.trs([cam.eye[0] + f[0] / l * 0.10, cam.eye[1] + 0.35, cam.eye[2] + f[2] / l * 0.10], quat.mul(ang(0, 180 - yaw * DEG), ang(5, 0, 2)), 0.95); };
 
@@ -233,13 +237,14 @@ export function createStreet(W, { HAND, reduced }) {
   };
 
   /* ---------- 倒影：把巷子倒過來畫一次 ---------- */
-  const alloc = (o, w, h, mips) => { if (o && o.w === w && o.h === h) return o; if (o) { gl.deleteTexture(o.tex); gl.deleteFramebuffer(o.fb); gl.deleteRenderbuffer(o.rb); } const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, mips ? Math.min(7, Math.floor(Math.log2(Math.max(w, h))) + 1) : 1, W.info.half ? gl.RGBA16F : gl.RGBA8, w, h); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); const fb = gl.createFramebuffer(), rb = gl.createRenderbuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb); return { w, h, tex, fb, rb }; };
+  const trash = [], alloc = (o, w, h, mips) => { if (o && o.w === w && o.h === h) return o; if (o) trash.push(o); const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, mips ? Math.min(7, Math.floor(Math.log2(Math.max(w, h))) + 1) : 1, W.info.half ? gl.RGBA16F : gl.RGBA8, w, h); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); const fb = gl.createFramebuffer(), rb = gl.createRenderbuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb); return { w, h, tex, fb, rb }; };
   let RF = null, MV = null; const mv = { vp: m4.trs([0, 0, 0], [0, 0, 0, 1], 1), x: [1, 0, 0], y: [0, 1, 0], k: 0, org: 0, n: 0 }; { mv.x = v3.norm(v3.cross([0, 1, 0], MIR.n)); mv.y = v3.cross(MIR.n, mv.x); }
   const FLIP = new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 2 * GY, 0, 1]);
   const into = (t, f) => { gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.viewport(0, 0, t.w, t.h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); f(); };
   const skyRays = (y = 1) => { const f = cam.fwd || v3.mul(cam.back, -1), n = cam.tn || 0.5, a = W.aspect, s = cam.side || 0, l = cam.lift || 0, k = (v) => [v[0], v[1] * y, v[2]]; return { uF: k(v3.mad(v3.mad(f, cam.right, -s * n * a), cam.up, -l * n)), uX: k(v3.mul(cam.right, n * a)), uY: k(v3.mul(cam.up, n)) }; };
-  const cloths = (u, self) => { gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); if (S.him.on && S.him.a > 0.02 && S.him.top && (self || !S.him.under)) cloth(u, S.him.top); if (self && S.me.on && S.me.top) cloth(u, S.me.top); };
+  const cloths = (u, self) => { gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); if (S.him.on && S.him.a > 0.02 && S.him.top && (self || !S.him.under)) { cloth(u, S.him.top); if (!self) { gl.disable(gl.BLEND); gl.colorMask(false, false, false, true); cloth({ ...u, uOnly: 1 }, S.him.top); gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); } } if (self && S.me.on && S.me.top) cloth(u, S.me.top); };
   const mirror = (kit, common) => {
+    for (const o of trash.splice(0)) { gl.deleteTexture(o.tex); gl.deleteFramebuffer(o.fb); gl.deleteRenderbuffer(o.rb); }   // 換過大小的，上一格還在用，這一格才刪
     const tn = cam.tn || 0.5, up = cam.up[1], f = (cam.fwd || [0, 0, 0])[1]; mv.n++;
     if (S.shine > 0.01 && f - Math.abs(up) * tn - Math.abs(cam.right[1]) * tn * W.aspect < 0) {
       const [w0, h0] = W.size, hi = W.info.Q > 1, k = S.mir > 0 ? (hi ? 1 : 0.85) : hi ? 0.5 : 0.42, vp = mul(cam.vp, FLIP), eye = [cam.eye[0], 2 * GY - cam.eye[1], cam.eye[2]], u = { tRf: tx.noise, uShine: 0 }; RF = alloc(RF, Math.max(32, Math.round(w0 * k)), Math.max(32, Math.round(h0 * k)), true);
@@ -253,7 +258,7 @@ export function createStreet(W, { HAND, reduced }) {
   S.hall = {
     X0: M0, X1: M1, own: (k) => (own[k] ??= new Shape()), pack,
     walls: (a, b) => [[a, BACK[0], GY, TOP], [BACK[0], BACK[1], BACK[3], TOP], [BACK[1], b, GY, TOP], [SHOPW[1], -1.285, GY, TOP], [SHOPW[0], SHOPW[1], GY, SHOPW[2]], [SHOPW[0], SHOPW[1], SHOPW[3], TOP], [SHOPD[1], SHOPW[0], GY, TOP], [SHOPD[0], SHOPD[1], SHOPD[3], TOP], [M0 + 1e-4, SHOPD[0], GY, TOP]],
-    programs(prog, C, VS) { C = '#define HALL 1\n' + C; prog('hBack', VS, fsBack(C)); prog('hShop', VS, fsShop(C)); prog('hGlass', VS, fsGlass(C)); prog('hCloth', VS, fsCloth(C)); prog('hMir', VS, fsMir(C)); prog('hSky', VS_SKY, FS_SKY); prog('hExit', 'uniform mat4 uVP;uniform vec3 uC,uRight;uniform vec2 uSz;out vec2 vQ;void main(){vQ=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;gl_Position=uVP*vec4(uC+uRight*vQ.x*uSz.x+vec3(0.,vQ.y*uSz.y,0.),1.);}', FS_EXIT); },
+    programs(prog, C, VS) { C = '#define HALL 1\n' + C; prog('hBack', VS, fsBack(C)); prog('hShop', VS, fsShop(C)); prog('hGlass', VS, fsGlass(C)); prog('hCloth', VS, fsCloth(C)); prog('hJar', VS, fsJar(C)); prog('hMir', VS, fsMir(C)); prog('hSky', VS_SKY, FS_SKY); prog('hExit', 'uniform mat4 uVP;uniform vec3 uC,uRight;uniform vec2 uSz;out vec2 vQ;void main(){vQ=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;gl_Position=uVP*vec4(uC+uRight*vQ.x*uSz.x+vec3(0.,vQ.y*uSz.y,0.),1.);}', FS_EXIT); },
     build(s, o) {
       const mk = (k) => (own[k] ??= new Shape()), one = (f) => { const q = new Shape(); f(q); return q.mesh(G); }; outside(s, mk, o); buildBack(s, mk, o.R, o.blade); textures(); const jar = {}; room = shopRoom(G, o.R, (k) => (jar[k] ??= new Shape())); mesh.jarlid = jar.jarlid.mesh(G); mesh.cat = catMeshes(G);
       const X = { shutter: 2.5, pot: 0.93, scallion: -0.9, crate: 5.98, mailid: MAIL[0], leaves: PLANT[0], net: NET[0], needle: DIALC[0], lost: -1.28, meter: METER[0], flapA: PARCEL[0], flapB: PARCEL[0], flap: 1.86, lid: STOOL[0] }; for (const k in own) own[k] = { mesh: own[k].mesh(G), x: X[k] ?? 0 };
@@ -271,12 +276,12 @@ export function createStreet(W, { HAND, reduced }) {
     uniforms(X) {
       layout(); const e = cam.eye, d = v3.len(v3.sub(e, [0.06, 0.3, ZW])), c = m4.pt(cam.vp, [0.06, 0.3, ZW]), a = [[-1.3, 0], [0.6, 0], [0.06, 1.1], [0.06, -1]].map((p) => m4.pt(cam.vp, [p[0], p[1], ZW])), k = smooth(11.5, 8.5, d); S.near = Math.abs(e[0] + 0.3) < 3.2 || a.some((p) => p[3] > 0 && Math.abs(p[0]) < 1.25) ? k : 0; S.nearR = c[3] > 0 ? k * smooth(1.7, 1.15, Math.abs(c[0])) * smooth(1.9, 1.2, Math.abs(c[1])) : 0;
       const cold = v3.mul([0.30, 0.55, 0.85], 0.30 * (1 - S.lit)), warm = v3.mul([1, 0.62, 0.30], 1.9 * S.lit), sh = v3.mul([1, 0.66, 0.36], 1.75 * S.shop), lb = v3.mul([1, 0.68, 0.38], 0.85 * S.lit), mk = Object.values(MARKS).flatMap(([x, z], i) => [x, z, 0.30, (S.away === i + 1 ? 0 : 0.10) * S.mark * (0.75 + 0.25 * Math.sin(st.t * 1.4 + i))]), more = [0, 1, 2].flatMap((i) => S.spots[i] || [0, 0, 0, 0]);
-      const L = [...S.mains.map((x) => x + 3.6), ...S.blanks.filter((b) => b.c > b.lo - 0.3 && b.c < b.hi + 0.3).map((b) => b.c)].sort((p, q) => Math.abs(p - e[0]) - Math.abs(q - e[0])).slice(0, 4), lamps = new Float32Array(8); L.forEach((x, i) => lamps.set([x, S.lamps], i * 2)); S.lampX = L;
+      const L = [...S.mains.map((x) => x + 3.6), ...S.blanks.filter((b) => b.c > b.lo - 0.3 && b.c < b.hi + 0.3).map((b) => b.c)].sort((p, q) => Math.abs(p - e[0]) - Math.abs(q - e[0])).slice(0, 4), lamps = new Float32Array(8); L.forEach((x, i) => lamps.set([x, S.lamps * (1 - 0.5 * S.dawn)], i * 2)); S.lampX = L;
       const ph = S.blanks.map((b) => b.c + PHONE[0]).sort((p, q) => Math.abs(p - e[0]) - Math.abs(q - e[0]))[0] ?? 99, h = S.hand, ex = S.exit, man = (o, r, k) => [o.x, o.z, r, k], dw = S.dawn, col = (p, q) => v3.mix(p, q, dw), s0 = X.street * (1 + st.flash * 5);
       return { uRs: new Float32Array([DX - 0.235, DX + 0.355, 0.006, 1.002, ...SHOPW, SHOPD[0] + 0.09, SHOPD[1] - 0.09, -0.42, 1.05]), uGs: new Float32Array([...v3.add(cold, warm), ...sh, ...v3.mul(sh, 0.75)]), uRo: DISPLAY, uZo: VEND[2] - 0.014, uGo: v3.mul([0.86, 0.96, 1.0], 2.1 * S.vend),
         uLb: new Float32Array([LAMP[0], LAMP[1] + 0.02, LAMP[2], 1, -2.62, 1.00, ZW - 0.185, 1, ph, 0.86, ZB + 0.20, 1, ...h.p, 0, ex.x, 0.75, -4.9, 0, RICE[0], RICE[1] - 0.02, RICE[2], 1]), uLbC: new Float32Array([...lb, 0.20, 0.125, 0.062, 0.115, 0.150, 0.165, ...v3.mul([1, 0.82, 0.62], h.a), ...v3.mul([1, 0.88, 0.72], ex.a * 7), 0.62, 0.40, 0.21]),
         uMk: new Float32Array([...mk, ...more]), uPud: PUD, uCard: S.card, tC: tex.card, uLit: S.lit, uOr: [M0 - S.ring.R.len / 2, M1 + S.ring.L.len / 2, S.mains[1], S.mains[2]], uStL: lamps, uStP: [0, 3.5, -5.4], uRp: new Float32Array(rips.flatMap((r) => { const t = st.t - r.t; return [r.x, r.z, t, t < 1.8 ? r.a * (1 - t / 1.8) : 0]; })), uMan: new Float32Array([...man(S.me, 0.24, S.me.on ? 0.40 : 0), ...man(S.him, 0.24, S.him.on && !S.him.under ? 0.45 * S.him.a : 0), ...(S.food ? [S.food.p[0], S.food.p[2], 0.12, 0] : [0, 0, 1, 0])]), uSha: [S.me.x, S.me.z, S.exit.x > S.me.x ? -6 : 6, S.sha],
-        uMist: [...col([0.0125, 0.0185, 0.0265], [0.080, 0.088, 0.100]), S.fog], uSky: v3.mul(col([0.040, 0.062, 0.088], [0.120, 0.125, 0.140]), s0), uZen: col([0.020, 0.022, 0.030], [0.105, 0.110, 0.125]), uCut: [-1e4, 1e4], uFlp: 0, uMir: S.mir, uShine: S.shine, uOn: 1, uKeep: -9, uNear: 0, uX0: 0, uWipe: [-0.93, 0.60, 0.235, S.wipe], uVPr: cam.vp, tRf: RF ? RF.tex : tx.noise };
+        uMist: [...col([0.0125, 0.0185, 0.0265], [0.165, 0.185, 0.225]), S.fog], uSky: v3.mul(col([0.040, 0.062, 0.088], [0.340, 0.380, 0.470]), s0), uZen: col([0.020, 0.022, 0.030], [0.230, 0.250, 0.310]), uCut: [-1e4, 1e4], uFlp: 0, uMir: S.mir, uShine: S.shine, uOn: 1, uKeep: -9, uNear: 0, uX0: 0, uWipe: [-0.93, 0.60, 0.235, S.wipe], uVPr: cam.vp, tRf: RF ? RF.tex : tx.noise };
     },
     mirror,
     scene: (kit) => scene(kit, { vp: cam.vp, eye: cam.eye, u: { tRf: RF ? RF.tex : tx.noise, uShine: RF ? S.shine : 0 }, near: S.near, ground: true, mir: true, fine: 13, sky: skyRays() }),
@@ -287,7 +292,8 @@ export function createStreet(W, { HAND, reduced }) {
         if (rain > 0.01 && Math.abs(x - e[0]) < 14) { use('drip').set({ ...set, uX0: x }); kit.quads(44); } }
       for (const x of S.lampX || []) { const k = Math.exp(-Math.max(0, Math.abs(x - e[0]) - 6) * S.fog * 0.6) * S.lamps; haze({ uC: [x, 3.45, -5.4], uSz: [1.0, 1.0], uCol: v3.mul([0.034, 0.048, 0.056], k) }); haze({ uC: [x, 1.9, -5.4], uSz: [1.7, 2.3], uCol: v3.mul([0.0095, 0.0135, 0.016], k * smooth(1.2, 4, Math.abs(x - e[0]) + Math.abs(e[2] + 5.4))) }); }
       if (rain > 0.01) { use('rain').set({ ...set }); kit.quads(Math.round(more)); use('splash').set(set); gl.bindVertexArray(null); gl.drawArrays(gl.POINTS, 0, 1100); }
-      if (S.exit.a > 0.005) { const x = S.exit.x, d = Math.abs(x - e[0]), c = v3.mul([1, 0.84, 0.62], 0.75 * S.exit.a); haze({ uC: [x, 0.95, -4.9], uRight: [0, 0, 1], uSz: [3.0, 2.6], uCol: c }, 'hExit'); haze({ uC: [x, 0.8, -4.9], uSz: [4.6, 3.6], uCol: v3.mul(c, 0.30 * smooth(0.6, 3, d)) }, 'hExit'); }
+      if (S.exit.a > 0.005) { const x = S.exit.x, d = Math.abs(x - e[0]), c = v3.mul([1, 0.84, 0.62], 0.75 * S.exit.a); haze({ uC: [x, GY + 3.6, -4.9], uRight: [0, 0, 1], uSz: [3.6, 3.6], uCol: v3.mul([1, 0.88, 0.72], 0.805 * S.exit.a) }, 'hExit'); haze({ uC: [x, 0.5, -4.9], uSz: [5.2, 4.2], uCol: v3.mul(c, 0.16 * smooth(0.6, 3, d)) }); }
+      for (const f of S.food ? [S.food, ...S.foods] : S.foods) if (f.s > 0.01) for (const q of f.parts) if (q.g.kind === 'glass') { gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); use('hJar').set({ ...kit.U, uM: m4.trs(f.p, f.q, f.s) }); q.mesh.draw(); gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); }
       if (S.food && S.glow > 0.01) { const c = v3.add(S.food.p, [0, 0.03, 0]); haze({ uC: c, uSz: [0.26, 0.26], uCol: v3.mul([1, 0.74, 0.46], 0.052 * S.glow) }); haze({ uC: c, uSz: [0.80, 0.75], uCol: v3.mul([1, 0.66, 0.38], 0.010 * S.glow) }); }   // 食材浮上來的那一點光
       const F = cam.fwd || [0, 0, 1]; if (S.umbrella > 0.01 && F[1] + (cam.tn || 0.5) > 0.42) { S.lid = mine(); cloths({ ...kit.U }, false); cloth(kit.U, S.lid); gl.depthMask(true); use('out').set({ ...kit.U, tG: kit.lane, tP: tex.atlas, tK: tex.atlas, uM: S.lid }); gl.disable(gl.BLEND); who.ribs.draw(); gl.enable(gl.BLEND); gl.depthMask(false); } else cloths({ ...kit.U }, false);
       gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);

@@ -53,7 +53,7 @@ export function createLoop(A) {
 
   /* ---------- 迷惘：字都反了，水裡才是正的 ---------- */
   function begin2() {
-    on = true; clock = 0; flip = { hold: 0, done: false }; rain(0, 3); to(S, 'mir', 1, 4); body.keep = body.angle; A.dim(() => { S.flip = 1; ui.classList.add('mirrored'); }); Object.assign(him, { on: true, under: true, a: 1, x: me.x + body.fwd[0] * 5, z: -5, yaw: body.yaw, amp: 0 }); ['lost0', 'lost1', 'lost2', 'lost3', 'lost4', 'lostP'].forEach((k) => told.delete(k));
+    on = true; clock = 0; flip = { hold: 0, done: false }; rain(0, 3); to(S, 'mir', 1, 4); to(st, 'exposure', 1.85, 4); body.keep = body.angle; A.dim(() => { S.flip = 1; ui.classList.add('mirrored'); }); Object.assign(him, { on: true, under: true, a: 1, x: me.x + body.fwd[0] * 5, z: -5, yaw: body.yaw, amp: 0 }); ['lost0', 'lost1', 'lost2', 'lost3', 'lost4', 'lostP'].forEach((k) => told.delete(k));
   }
   const upside = () => body.inv || Math.cos(body.roll) < -0.85;
   function lost(dt) {
@@ -66,7 +66,7 @@ export function createLoop(A) {
   function right() {
     flip.done = true; A.offer(); script = null; A.dim(() => { S.flip = 0; ui.classList.remove('mirrored'); }); snd.chord([50, 57, 61, 66, 69], 0.32, 0.14); line(CARDS[21].teaser, 6, CARDS[21].name); play([[() => { if (body.over) to(body, 'over', 0, A.reduced ? 0.3 : 2.0, ease.io); else if (body.inv) line(L.upright, 5); }]]);
   }
-  function settle() { stage = 3; on = false; gap = 0; save(); body.keep = null; to(S, 'mir', 0, 3); to(him, 'a', 0, 1.2).then(() => { if (stage === 3 && !H) him.on = him.under = false; }); rain(0.7, 6); }
+  function settle() { stage = 3; on = false; gap = 0; save(); body.keep = null; to(S, 'mir', 0, 3); to(st, 'exposure', 1.35, 4); to(him, 'a', 0, 1.2).then(() => { if (stage === 3 && !H) him.on = him.under = false; }); rain(0.7, 6); }
 
   /* ---------- 轉身：前面那個人，和背後的光 ---------- */
   function begin3() { on = true; clock = 0; H = { v: 0, look: 0, stop: null, used: new Set(), n: 0, lx: null, chase: 0, back: 0 }; Object.assign(him, { on: true, under: false, a: 0, x: me.x + way * 12, z: -5.0, yaw: way > 0 ? -PI / 2 : PI / 2, step: 0, amp: 0 }); to(him, 'a', 1, 2.5); }
@@ -75,7 +75,7 @@ export function createLoop(A) {
     // 走到你停過的地方，那個人也會停下來看一看；你一靠近就走
     if (!H.look && H.lx != null && Math.abs(lx - H.lx) < 1 && !out) { const s = stops.find((q) => !H.used.has(q) && (q.x - H.lx) * (q.x - lx) <= 0); if (s && d < 13) { H.used.add(s); H.stop = s; H.look = 4.6; } } H.lx = lx;
     if (H.look) { H.look = Math.max(0, H.look - dt); if (H.look < 3.9 && !H.said) { H.said = true; tell('stop' + H.n, L.stops[Math.min(2, H.n)], 4); H.n++; } if (d < 4.2 || !H.look) { H.look = 0; H.said = false; H.stop = null; } }
-    const want = H.look ? 0 : d < 6 ? Math.max(1.7, v0 * 1.12) : d < 8.5 ? Math.max(0.8, v0) : d < 11.5 ? 0.5 : 0; H.v += (want - H.v) * (1 - Math.exp(-dt * 4)); him.x += way * H.v * dt; him.z += ((H.stop ? (H.stop.yaw ? -5.5 : -4.4) : -4.95 + 0.25 * Math.sin(him.x * 0.5)) - him.z) * (1 - Math.exp(-dt * 0.9));
+    const want = H.look ? 0 : d < 6 ? Math.max(1.7, v0 * 1.12) : d < 8.5 ? Math.max(0.8, v0) : d < 11.5 ? 0.5 : 0; H.v += (want - H.v) * (1 - Math.exp(-dt * 4)); him.x += way * H.v * dt; { const side = Math.max(0.3, Math.abs(d) * Math.min(0.30, W.aspect * 0.36)), z = H.stop ? (H.stop.yaw ? -5.6 : -4.3) : -4.95 + 0.25 * Math.sin(him.x * 0.5); him.z += (clamp(z, me.z - side, me.z + side) - him.z) * (1 - Math.exp(-dt * 1.2)); }   // 直的手機看不寬，那個人不要走到畫面外面
     const face = H.stop ? H.stop.yaw : way > 0 ? -PI / 2 : PI / 2; him.yaw += Math.atan2(Math.sin(face - him.yaw), Math.cos(face - him.yaw)) * (1 - Math.exp(-dt * 2.6)); him.step += H.v * dt / 0.70; him.amp += (clamp(H.v / 1.2) - him.amp) * (1 - Math.exp(-dt * 6));
     if (!out) { L.him.forEach((t, i) => { if (clock > [1.8, 6.5, 16][i] && (i < 2 || H.chase > 8)) tell('him' + i, t, 4); }); if ((H.n >= 2 && H.chase > 18) || H.chase > 44 || clock > 70 || H.back > 3.5) shine(H.back > 3.5); }
   }
@@ -90,7 +90,7 @@ export function createLoop(A) {
   async function finish() { const o = out, w = -way; out = null; on = false; stage = 9; save(); A.save('localStorage', 'lane.done', 1); script = null; him.on = false; H = null; body.ride = true; await ending(A, w); if (o) calm(true); }
 
   /* ---------- 恢復原狀 ---------- */
-  function calm(dawn) { ride = flip = H = out = script = null; on = false; body.ride = false; body.heavy = 0; body.keep = null; to(body, 'over', 0, 0.3); S.flip = 0; ui.classList.remove('mirrored'); to(S, 'mir', 0, 1); him.on = him.under = false; to(S.exit, 'a', 0, 1); to(S, 'sha', 0, 1); snd.set('heart', 0, 1); rain(dawn ? 0 : 1, 2); to(S, 'dawn', dawn ? 0.5 : 0, 2); A.offer(); }
+  function calm(dawn) { ride = flip = H = out = script = null; on = false; body.ride = false; body.heavy = 0; body.keep = null; to(body, 'over', 0, 0.3); S.flip = 0; ui.classList.remove('mirrored'); to(S, 'mir', 0, 1); to(st, 'exposure', 1.35, 1); him.on = him.under = false; to(S.exit, 'a', 0, 1); to(S, 'sha', 0, 1); snd.set('heart', 0, 1); rain(dawn ? 0 : 1, 2); to(S, 'dawn', dawn ? 0.7 : 0, 2); A.offer(); }
   function restart() { calm(false); stage = 0; run = gap = 0; lap = false; told.clear(); trail.length = 0; save(); }
 
   // 整條巷子換原點的時候：走過空巷才算一圈
@@ -110,6 +110,6 @@ export function createLoop(A) {
     if (stage < 3 && body.on && A.free && !gone && body.still > 2.6 && body.still < 2.7 + dt) mark(me.x, Math.cos(body.yaw) > 0 ? 0 : PI);
   }
   const mark = (x, yaw) => { if (trail.length < 8 && !trail.some((q) => Math.abs(q.x - x) < 1.2)) trail.push({ x, yaw }); };
-  { const v = A.read('sessionStorage', KEY)?.stage; stage = [1, 2, 3, 9].includes(v) ? v : 0; if (stage === 9) { S.dawn = 0.5; X.rain = 0; } }
+  { const v = A.read('sessionStorage', KEY)?.stage; stage = [1, 2, 3, 9].includes(v) ? v : 0; if (stage === 9) { S.dawn = 0.7; X.rain = 0; } }
   return { frame, restart, trail: (p, o) => { if (stage < 3 && p[0] > M0 && p[0] < M1 && S.mains.includes(o)) mark(p[0], p[2] > -4.9 ? 0 : PI); }, phone: () => L.phone[stage === 9 ? 4 : stage === 2 && !on ? 0 : stage], get stage() { return stage; }, get wet() { return stage !== 9; }, get debug() { return { stage, on, way, gap, lap, run, clock, ride, flip, H, out, trail, told: [...told] }; }, set(v) { stage = v; on = false; gap = 0; lap = false; } };
 }
