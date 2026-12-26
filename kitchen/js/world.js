@@ -265,7 +265,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
     }
     const solids = () => {
     // 靜態場景（烘焙光照）
-    const occ = new Float32Array(32); let on = 0; each((o) => { if (o.occ && on < 8) { const w = m4.pt(o.world(), o.occ); occ.set([w[0], w[1], w[2], o.occ[3] * (typeof o.s === 'number' ? o.s : 1)], on++ * 4); } });
+    const occ = new Float32Array(48), top = plug.occ || 8; let on = 0; each((o) => { if (o.occ && on < top) { const w = m4.pt(o.world(), o.occ); occ.set([w[0], w[1], w[2], o.occ[3] * (typeof o.s === 'number' ? o.s : 1)], on++ * 4); } });
     let p = use('lm'); p.set({ tLL: T.LL, tLW: T.LW, uLS: [L.lm[0] * L.k[0], L.lm[1] * L.k[1]], uOcc: occ, uOccN: on }); drawParts({ parts: stat }, p, () => true, I4);
     p = use('obj'); p.set({ uOccN: 0 }); each((o) => drawParts(o, p, (q) => q.g.kind === 'std', o.world()));
     if (groups.some((g) => g.list.length)) { p = use('inst'); p.set({ uOccN: 0 }); for (const g of groups) if (g.list.length) drawInst(g, p, true); }

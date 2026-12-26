@@ -10,9 +10,15 @@ const about = (n, pivot, q) => { n.q = q; n.pos = v3.add(AT, v3.sub(pivot, quat.
 export async function createCook(W, { reduced = false, onStir = () => {} } = {}) {
   const [body, arm, hand, head] = await Promise.all(['cook', 'cookarm', 'cookhand', 'cookhead'].map(async (n) => new Node({ parts: await W.load(n), pos: [...AT] })));
   let amp = 0, ear = 0, a = 0, t = 0, dip = 0;
+  // 鏡頭裡看不到的時候（看碟子、翻食譜）就不畫，手機比較不會熱
+  const BOXES = [[[0.26, 0, -0.74], [0.80, 0.68, -0.28]], [[0.35, 0, -0.50], [0.72, 0.46, 0.10]]], hides = ([lo, hi]) => {               // 上半身、右手；腳被檯面擋著，不用看
+    const m = W.cam.vp, out = [0, 0, 0, 0, 0]; for (let i = 0; i < 8; i++) { const x = (i & 1 ? hi : lo)[0], y = (i & 2 ? hi : lo)[1], z = (i & 4 ? hi : lo)[2], [a, b, w] = [0, 1, 3].map((r) => m[r] * x + m[r + 4] * y + m[r + 8] * z + m[r + 12]), e = w * 1.05; if (a < -e) out[0]++; if (a > e) out[1]++; if (b < -e) out[2]++; if (b > e) out[3]++; if (w <= 0) out[4]++; } return out.includes(8);
+  }, see = () => {
+    const v = !BOXES.every(hides); for (const n of [body, arm, hand, head]) n.on = v;
+  };
   const C = {
     stir: 1, listen: 0, body, arm, hand, head, get amp() { return amp; },
-    enter() { W.extras.push(body, arm, hand, head); Object.assign(W.nodes.ladle, { on: true, parent: null, s: 1.16 }); amp = C.stir; ear = C.listen; C.step(0); },
+    enter() { W.extras.push(body, arm, hand, head); W.after.add(see); Object.assign(W.nodes.ladle, { on: true, parent: null, s: 1.16 }); amp = C.stir; ear = C.listen; C.step(0); },
     nod() { dip = 1; },
     step(dt) {
       t += dt; const k = (v) => 1 - Math.exp(-dt * v), was = Math.sin(a); amp += (C.stir - amp) * k(3.2); ear += (C.listen - ear) * k(2.6); dip = Math.max(0, dip - dt * 1.5);

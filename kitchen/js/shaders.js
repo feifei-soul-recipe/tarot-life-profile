@@ -75,7 +75,7 @@ export const shadowDefs = (nb, nf) => ({ NB: nb, NF: nf, DISK_B: disk(nb), DISK_
 /* 一般材質：木、陶、鐵、食材；LM=烘焙光照，LIQ=蜂蜜與麻油，GLASS=玻璃罐 */
 export const FS_OBJ = LIT + `
 in vec3 vW,vN;in vec2 vU,vL;in vec4 vC;in float vS;out vec4 o;
-uniform sampler2D tA,tN;uniform float uMetal,uGlow,uNS,uRg,uAmb;uniform vec3 uGain;uniform vec3 uCol,uAdd;uniform vec4 uOcc[8];uniform int uOccN;
+uniform sampler2D tA,tN;uniform float uMetal,uGlow,uNS,uRg,uAmb;uniform vec3 uGain;uniform vec3 uCol,uAdd;uniform vec4 uOcc[12];uniform int uOccN;
 #ifdef LM
 uniform sampler2D tLL,tLW;uniform vec2 uLS;
 #endif

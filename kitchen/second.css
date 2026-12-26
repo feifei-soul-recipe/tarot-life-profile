@@ -132,6 +132,7 @@
 .nb { white-space: nowrap; }
 .leaf h3 { margin: 0; font: 400 19px/var(--r) var(--hand); color: var(--print); }
 .leaf .when, .leaf .lead { color: var(--dim); }
+.leaf .mine2 { margin-bottom: var(--r); }
 .leaf .cap { margin-top: var(--r); color: var(--print); }
 .leaf .say { margin-bottom: var(--r); }
 .leaf .teaser, .leaf .keys, .leaf .last { font: inherit; letter-spacing: 0; margin: 0; }
@@ -219,12 +220,16 @@
 @media (max-width: 350px) { .tag b { font-size: 15px; } .tag span { font-size: 12px; } .leaf .text { padding-left: 44px; padding-right: 14px; } }
 /* 手機橫放：紙在右邊，按鈕固定在紙的左邊，紙太長就上下滑 */
 @media (max-height: 480px) and (min-width: 640px) {
-  .has-panel #act:has(.order) { width: min(74vw, 640px); }
-  .order.panel { width: 100%; display: grid; grid-template-columns: 1fr minmax(0, 390px); grid-template-rows: 1fr auto; gap: 8px 20px; align-items: end; justify-items: end; }
+  .has-panel #act:has(.order) { width: min(100vw - 76px, 640px); }
+  .order.panel { width: 100%; display: grid; grid-template-columns: minmax(168px, 1fr) minmax(0, 390px); grid-template-rows: 1fr auto; gap: 8px 20px; align-items: end; justify-items: end; }
   .order .sheet { grid-area: 1 / 2 / span 2; align-self: start; }
   .order > .err, .order > .mock { grid-area: 1 / 1; position: sticky; bottom: 76px; max-width: 13em; padding: 6px 12px; background: rgba(11, 8, 7, .78); text-align: right; }
   .order > .mock { bottom: 124px; }
+  .order > .mock, .order > .mock * { text-wrap: balance; }
   .pay .link { padding-inline: 14px; background: rgba(11, 8, 7, .78); }
   .order > .btn, .order > .pay { grid-area: 2 / 1; position: sticky; bottom: 12px; }
   .pay { flex-direction: column; gap: 4px; }
+  .pick2.panel { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: 18px; width: 190px; }        /* 選碟子的按鈕讓到右下角，不擋第二排的牌子 */
+  .pick2 .note { padding: 5px 10px; background: rgba(11, 8, 7, .62); }
 }
+@media (max-height: 480px) and (min-width: 640px) and (max-width: 719px) { .has-panel #act:has(.order) { translate: -20px 0; } #book { --l: 64px; } }

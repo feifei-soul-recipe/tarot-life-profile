@@ -35,7 +35,7 @@ const UNDER = { 2: [[0.081, 0.270], [-0.041, 0.270]], 3: [[0.080, 0.308], [-0.04
 const BARE = new Set([2, 4, 8, 16, 18, 22]), SMALL = { 5: 0.92, 7: 0.90, 11: 0.84, 12: 0.78, 15: 0.92, 17: 0.86 };   // 自己就有碟子的，不再墊一層；太大的縮一點，才不會超出碟子
 
 export function createNight(W, ui, snd, { X, cook, panels: P, reduced = false, onAct = () => {} }) {
-  const { st, nodes, to } = W, paper = createPaper(W, P.HAND); let S = {};
+  const { st, nodes, to } = W, paper = createPaper(W, P.HAND); let S = {}; W.plug.occ = 12;            // 碟子比第一夜多，接觸的影子也要多算幾個
   const wait = (sec) => new Promise((ok) => { let t = 0; const h = (dt) => { t += dt; if (t >= sec) { W.hooks.delete(h); ok(); } }; W.hooks.add(h); });
   const shoot = (s, d = 2.4, e) => W.shoot({ lift: 0, ap: 0.25, ...(typeof s === 'string' ? VIEW[s] : s) }, reduced ? Math.min(d, 0.9) : d, e);
   const say = (text, o) => ui.say(text, o);
@@ -55,8 +55,8 @@ export function createNight(W, ui, snd, { X, cook, panels: P, reduced = false, o
   let era = 0, six = [], under = [], cover = null, book = null, front = null, ready = null;
   // 一碟：小碟子和食材一起動
   async function dish(n, pos, i = 0, s = 1) {
-    const e = era, [parts, plate] = await Promise.all([W.load('f' + n), W.load('plate')]), root = new Node({ pos: [...pos], s }), bare = BARE.has(n), a = 180 + (i * 37) % 50 - 25; root.n = n; root.center = [0, 0.03, 0]; root.radius = 0.075; if (e !== era) return root; W.extras.push(root);    // 等載入的時候已經從頭開始了，就不要再放上桌
-    if (!bare) W.extras.push(new Node({ parts: plate, parent: root, q: quat.euler(0, i * 53, 0), occ: [0, 0.010, 0, 0.050] })); W.extras.push(new Node({ parts, parent: root, pos: [0, bare ? 0 : 0.0052, 0], s: SMALL[n] || 1, q: quat.euler(0, a, 0), occ: [0, 0.025, 0, 0.046] })); return root;
+    const e = era, [parts, plate] = await Promise.all([W.load('f' + n), W.load('plate')]), bare = BARE.has(n), root = new Node({ pos: [...pos], s, occ: bare ? [0, 0.022, 0, 0.044] : [0, 0.012, 0, 0.056] }), a = 180 + (i * 37) % 50 - 25; root.n = n; root.center = [0, 0.03, 0]; root.radius = 0.075; if (e !== era) return root; W.extras.push(root);    // 等載入的時候已經從頭開始了，就不要再放上桌
+    if (!bare) W.extras.push(new Node({ parts: plate, parent: root, q: quat.euler(0, i * 53, 0) })); W.extras.push(new Node({ parts, parent: root, pos: [0, bare ? 0 : 0.0052, 0], s: SMALL[n] || 1, q: quat.euler(0, a, 0) })); return root;
   }
   const gone = (list) => { for (const d of list) for (let i = W.extras.length - 1; i >= 0; i--) if (W.extras[i] === d || W.extras[i].parent === d) W.extras.splice(i, 1); };
   async function props() {
