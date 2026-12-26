@@ -1,11 +1,11 @@
 /* 食譜本：一本舊帳本。前五頁是官方的免費內容，全部看得到；
-   後面幾頁被湯氣暈開。暈開的字只是一團墨，沒有藏答案（見 ink.js 的 blot）。
+   後面幾頁被湯打濕，一灘湯漬跨過好幾行。暈開的字是亂數畫的筆畫，沒有藏答案（見 ink.js 的 scrawl 和 soak）。
    頁面用官方原文，不改字；暈開的句子在 story.js 的 WET。 */
 import { T, WET, WORRY } from './story.js';
 import { CARDS } from '../cards.js';
 import { balance } from './official.js';
 import { el, lines, btn, ICON } from '../ui.js';
-import { blot, mist, drawInk } from './ink.js';
+import { scrawl, sketch, soak, mist, drawInk } from './ink.js';
 
 export function createBook(W, ui, snd, { reduced, story, signature }) {
   const host = document.getElementById('book'), root = document.getElementById('ui'), B = T.pages, wait = (sec) => new Promise((ok) => { let t = 0; const h = (dt) => { t += dt; if (t >= sec) { W.hooks.delete(h); ok(); } }; W.hooks.add(h); });
@@ -19,10 +19,11 @@ export function createBook(W, ui, snd, { reduced, story, signature }) {
   }
   function build(F, S) {
     const uniq = F.cards.filter((c, i, a) => a.findIndex((d) => d.n === c.n) === i), hero = uniq.reduce((a, b) => (b.count > a.count ? b : a)), other = uniq.find((c) => c !== hero) || hero, odd = F.hidden.find((c) => !uniq.some((d) => d.n === c.n)) || F.hidden[0], next = F.journey[F.journey.findIndex((j) => j.now) + 1], D = { A: hero.name, B: other.name, H: odd.name, N: next?.name || '', balance: balance(hero.n) };
-    // 句子裡的 [4] 換成一團暈開的墨，{A} 換成牌名；墨跡和後面的標點不分開，句號才不會自己掉到下一行
+    // 句子裡的 [4] 換成四個空位，像真的字一樣會換行；墨和湯漬等排好版再整頁一起畫（steep）。{A} 換成牌名。最後一個空位和後面的標點不分開，句號才不會自己掉到下一行
     const wet = (k, no) => {
-      const w = WET[k]; let i = 0; const ps = w.lines.map((l) => { const p = el('p', 'say'); for (const part of l.split(/(\[\d+\][，。、]?|\{\w+\})/)) { const m = part.match(/^\[(\d+)\]([，。、]?)$/), v = part.match(/^\{(\w+)\}$/); if (m) { const b = el('span', 'blot'), k2 = blot(+m[1], no * 100 + ++i, 56); b.style.setProperty('--w', k2.w + 'em'); b.style.setProperty('--d', (0.1 + i * 0.13 % 0.6).toFixed(2) + 's'); k2.fresh.className = 'fresh'; k2.wet.className = 'wet'; b.setAttribute('role', 'img'); b.setAttribute('aria-label', T.ui.blot); b.append(k2.fresh, k2.wet); const keep = el('span', 'nb'); keep.append(b, m[2]); p.append(keep); } else if (v) p.append(v[1] === 'balance' ? D.balance : el('b', 'card', D[v[1]])); else if (part) p.append(part); } return p; });
-      const mine = no === 2 && (S.worry?.k === 'other' ? B.wrote(S.worry.text) : WORRY.find((x) => x.k === S.worry?.k && x.label) && B.ticked(WORRY.find((x) => x.k === S.worry.k).label)), g = page(w.title, mine ? el('p', 'lead mine2', mine) : null, ...ps, el('p', 'of', B.of(w.of))); g.wet = true; return g;
+      const w = WET[k]; let i = 0; const cell = (first) => { const b = el('span', 'blot'); b.style.setProperty('--w', (0.90 + (++i * 37 + no * 11) % 17 / 80).toFixed(2) + 'em'); if (first) { b.setAttribute('role', 'img'); b.setAttribute('aria-label', T.ui.blot); } else b.setAttribute('aria-hidden', 'true'); return b; };
+      const ps = w.lines.map((l) => { const p = el('p', 'say'); for (const part of l.split(/(\[\d+\][，。、]?|\{\w+\})/)) { const m = part.match(/^\[(\d+)\]([，。、]?)$/), v = part.match(/^\{(\w+)\}$/); if (m) { for (let n = +m[1], j = 1; j <= n; j++) { const b = cell(j === 1); if (j < n || !m[2]) p.append(b); else { const keep = el('span', 'nb'); keep.append(b, m[2]); p.append(keep); } } } else if (v) p.append(v[1] === 'balance' ? D.balance : el('b', 'card', D[v[1]])); else if (part) p.append(part); } return p; });
+      const mine = no === 2 && (S.worry?.k === 'other' ? B.wrote(S.worry.text) : WORRY.find((x) => x.k === S.worry?.k && x.label) && B.ticked(WORRY.find((x) => x.k === S.worry.k).label)), g = page(w.title, mine ? el('p', 'lead mine2', mine) : null, ...ps, el('p', 'of', B.of(w.of))); g.wet = no; return g;
     };
     const list = (cards, at) => { const u = el('ul', 'menu2'); for (const c of cards) { const li = el('li'), b = el('button'); b.type = 'button'; b.append(el('b', '', CARDS[c.n].food), el('i'), el('span', '', c.count > 1 ? `${c.name} ×${c.count}` : c.name)); b.onclick = () => jump(at, c.n); li.append(b); u.append(li); } return u; };
     const year = (y, label) => { const s = el('section', 'yr'); s.append(el('p', 'cap', label), el('p', 'when', y.when), fold(y), el('p', 'say', y.text)); return s; }, five = () => { const o = el('ol', 'five'); for (const j of F.journey) { const li = el('li', j.now ? 'now' : ''); li.append(el('b', '', j.year), el('span', '', j.name), el('p', '', j.line)); if (j.now) li.append(el('em', '', B.year.now)); o.append(li); } return o; };
@@ -37,6 +38,26 @@ export function createBook(W, ui, snd, { reduced, story, signature }) {
       wet('decide', 1), wet(worry, 2), wet('year', 3), wet('tune', 4), sign,
     ];
   }
+
+  /* ---------- 被湯打濕的頁 ----------
+     書翻開以後，趁客人看前幾頁的時候在背景一點一點畫好；畫面寬度變了，字會重新排，就重畫 */
+  const words = (l) => [...l.querySelectorAll('.say')].flatMap((p) => { const w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT), a = []; while (w.nextNode()) a.push(w.currentNode); return a; }), dry = (l) => { l.querySelectorAll('.soak').forEach((c) => c.remove()); l.querySelectorAll('.damp').forEach((s) => s.replaceWith(s.textContent)); l.querySelectorAll('.say').forEach((p) => p.normalize()); };
+  // 每個空位、每個字在哪裡。量的是一份看不見的副本：本尊可能還沒翻到，或正翻到一半
+  function measure(l) {
+    const c = l.cloneNode(true); c.className = 'leaf'; c.style.cssText = 'visibility:hidden;transition:none'; host.prepend(c); const t = c.querySelector('.text'), o = t.getBoundingClientRect(), fs = parseFloat(getComputedStyle(t).fontSize), g = document.createRange();
+    const cells = [...c.querySelectorAll('.blot')].map((b) => { const r = b.getBoundingClientRect(); return { x: r.left - o.left, y: r.top - o.top - fs * 0.86, w: r.width, fs }; }), chars = words(c).map((n) => { let i = 0; return [...n.data].map((ch) => { g.setStart(n, i); g.setEnd(n, i += ch.length); const r = g.getBoundingClientRect(); return [ch, (r.left + r.right) / 2 - o.left, (r.top + r.bottom) / 2 - o.top]; }); }); c.remove(); return { cells, chars, w: o.width, h: o.height };
+  }
+  const lay = (l, c, name, { x, y, w, h }) => { c.className = `soak ${name}`; c.setAttribute('aria-hidden', 'true'); c.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`; l.querySelector('.text').append(c); };
+  let turnNo = 0; async function steep() {
+    const me = ++turnNo, late = (ms) => new Promise((ok) => setTimeout(ok, ms)); await Promise.race([document.fonts?.ready, late(1500)]);
+    for (const [k, l] of leaves.filter((l) => l.wet).entries()) {
+      if (me !== turnNo || host.hidden) return; const wide = host.clientWidth; if (l.wide === wide) continue; dry(l); const m = measure(l), S = scrawl(m.cells, l.wet);
+      if (!k && !l.classList.contains('ran')) { const c = document.createElement('canvas'), d = 1.3, h = Math.min(m.h, m.cells[m.cells.length - 1].y + 60), x = c.getContext('2d'); c.width = m.w * d; c.height = h * d; x.scale(d, d); sketch(x, S); lay(l, c, 'fresh', { x: 0, y: 0, w: m.w, h }); }          // 還沒打濕的樣子：看得出有字，看不出是什麼字（故意畫得粗一點，邊緣才會糊）。只有第一張會被看到
+      const job = soak(m.cells, S, l.wet, m); let r, t = performance.now(); while (!(r = job.next()).done) if (performance.now() - t > 7) { await late(3); if (me !== turnNo) return; t = performance.now(); }
+      lay(l, r.value.canvas, 'wet', r.value); words(l).forEach((n, j) => { const f = document.createDocumentFragment(); let run = null, was = -1; for (const [ch, x, y] of m.chars[j]) { const v = r.value.at(x, y); if (v !== was) { run = v ? el('span', v > 1 ? 'damp deep' : 'damp') : document.createTextNode(''); f.append(run); was = v; } if (v) run.textContent += ch; else run.data += ch; } n.replaceWith(f); }); l.wide = wide;
+    }
+  }
+  let sized = 0; addEventListener('resize', () => { clearTimeout(sized); sized = setTimeout(() => { if (!host.hidden) steep(); }, 260); });
 
   /* ---------- 翻頁 ---------- */
   let leaves = [], at = 0, busy = false, more = 0, limit = Infinity, nav = null, onTurn = () => {};       // more：還在翻就又按了，翻完接著翻；limit：湯滾出來以前，最多翻到這一頁
@@ -60,7 +81,7 @@ export function createBook(W, ui, snd, { reduced, story, signature }) {
 
   // 湯滾出來：先是霧，霧裡的字化開；擦掉霧，看到的已經是暈開的樣子
   async function spill(boil) {
-    const she = (t) => ui.say(t, { who: 'c' }); ui.hide(); await wait(0.5); boil(); const m = mist(host, { reduced }); m.el.classList.add('rise'); wait(0.9).then(() => { for (const l of leaves) if (l.wet) l.classList.add('ran'); }); await wait(0.6); await she(T.spill[0]);
+    const she = (t) => ui.say(t, { who: 'c' }); ui.hide(); await wait(0.5); boil(); const m = mist(host, { reduced }); m.el.classList.add('rise'); wait(0.9).then(() => { for (const l of leaves) if (l.wet) l.classList.add('ran'); setTimeout(() => host.querySelectorAll('.fresh').forEach((c) => c.remove()), 3000); }); await wait(0.6); await she(T.spill[0]); for (let i = 0; i < 30 && !leaves[at].wide; i++) await wait(0.1);          // 手機慢的話，等這一頁畫好再讓人擦
     const phone = matchMedia('(pointer:coarse)').matches, go = btn(phone ? T.wipe.phone : T.wipe.desk, 'call soft', () => { gone = true; }); let gone = false; ui.put(go); let idle = 0; await new Promise((ok) => { const h = (dt) => { idle += dt; if (gone || m.wiped > 0.42 || idle > (m.touched ? 9 : 14)) { W.hooks.delete(h); ok(); } }; W.hooks.add(h); }); ui.hide(); m.clear(1.3); await wait(0.9);
     await she(T.spill[1]); await ui.say(T.wiped);
   }
@@ -75,7 +96,7 @@ export function createBook(W, ui, snd, { reduced, story, signature }) {
   /* 翻這本食譜。story 模式：湯會滾出來，最後看到自己的名字；review：看過的人回來翻，沒有霧，隨時可以合上 */
   return async function open(F, S, { boil = () => {}, review = false } = {}) {
     if (!leaves.length || leaves.k !== F.k + JSON.stringify([S.name, S.worry])) { leaves = build(F, S); leaves.k = F.k + JSON.stringify([S.name, S.worry]); } at = more = 0; busy = false; for (const l of leaves) l.top = 0; const first = leaves.findIndex((l) => l.wet), close = btn(T.signAfter, 'paper'); if (review) for (const l of leaves) l.classList.add('ran');
-    limit = review ? Infinity : first; show(); await wait(0.7); bar(); if (review) { redraw(S); await new Promise((ok) => { close.classList.add('shut'); close.onclick = ok; nav.d.append(close); }); await shut(); return; }
+    limit = review ? Infinity : first; show(); steep(); await wait(0.7); bar(); if (review) { redraw(S); await new Promise((ok) => { close.classList.add('shut'); close.onclick = ok; nav.d.append(close); }); await shut(); return; }
     await arrive(first); more = 0; await spill(boil); limit = Infinity; bar(); const talk = ui.say(T.yours[0], { who: 'c', flow: true }).then(() => ui.say(T.yours[1], { who: 'c', flow: true })); await arrive(leaves.length - 1); await talk; ui.hide(); await signing(S);
     await new Promise((ok) => { bar(); close.classList.add('shut'); close.onclick = ok; nav.next.replaceWith(close); }); await shut();
   };

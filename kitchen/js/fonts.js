@@ -3,7 +3,7 @@
 import { T } from './story.js';
 import { CARDS } from './cards.js';
 
-const FAMILY = { serif: 'Noto+Serif+TC:wght@500', sans: 'Noto+Sans+TC', hand: 'LXGW+WenKai+TC' };
+const FAMILY = { serif: 'Noto+Serif+TC:wght@500', bold: 'Noto+Serif+TC:wght@600', sans: 'Noto+Sans+TC', hand: 'LXGW+WenKai+TC' };
 const glyphs = (src) => {
   const seen = new Set('0123456789%：「」年月日靈魂配方　'), walk = (v) => { if (typeof v === 'string') for (const c of v) seen.add(c); else if (typeof v === 'function') walk(v('', '', '', '')); else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
   src.forEach(walk); return [...seen].filter((c) => c > ' ').sort().join('');

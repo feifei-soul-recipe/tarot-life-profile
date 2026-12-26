@@ -25,8 +25,8 @@ const fail = (text, label) => cover(lines('p', 'ask', text), label && btn(label,
 
 async function boot() {
   const hot = window.claude?.hot, carried = new Promise((ok) => (hot?.ready ? hot.ready(ok) : ok(hot?.data))), load = (k) => { if (!up) progress(k, T.ui.loading); }; let up = false;                    // up：標題的按鈕能按了，之後在背景載入的東西就不再改按鈕上的字
-  const foods = Object.values(CARDS).map((c) => c.food), readings = Object.keys(CARDS).map((n) => official.card(n)); load(0);
-  loadFonts({ serif: [story, foods, readings.map((c) => [c.name, c.teaser])], sans: [story, foods], hand: [story, foods, readings, official.GLYPHS] });
+  const foods = Object.values(CARDS).map((c) => c.food), readings = Object.keys(CARDS).map((n) => official.card(n)), names = readings.map((c) => c.name); load(0);
+  loadFonts({ serif: [story, foods, readings.map((c) => [c.name, c.teaser])], sans: [story, foods, names], hand: [story, foods, readings, official.GLYPHS], bold: [T.slip.head, T.slip.no, T.bill.head, T.bill.stamped, names] });          // bold：印刷的粗體標題、牌名、收據章
   const probe = document.createElement('canvas').getContext('webgl2'); if (!probe) return fail(T.ui.noGL); probe.getExtension('WEBGL_lose_context')?.loseContext();
   const snd = createSound(); let W = null, X, cook;
   try {

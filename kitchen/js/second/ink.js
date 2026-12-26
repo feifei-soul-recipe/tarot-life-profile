@@ -33,30 +33,49 @@ export function pad(canvas, { onStroke = () => {}, onMove = () => {}, color = IN
 // 存起來之前先瘦身：座標留三位小數，點太密的地方拿掉一些
 export const pack = (S) => S.map((s) => s.filter((p, i) => i === 0 || i === s.length - 1 || s.length < 60 || i % 2 === 0).map(([x, y, t]) => [+x.toFixed(3), +y.toFixed(3), t - s[0][2]]));
 
-/* ---------- 被湯氣暈開的字 ----------
-   先亂畫幾個像字又不是字的筆畫，再讓墨水往外化開，邊緣留一圈水痕 */
-export function blot(chars, seed, size = 40) {
-  const R = rng(seed * 7919 + 13), W = Math.round(size * (chars + 0.9)), H = Math.round(size * 2), make = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; }, fresh = make(), wet = make(), f = fresh.getContext('2d'), w = wet.getContext('2d');
-  f.strokeStyle = INK; f.lineCap = 'round'; const line = (a, b, c, d, t) => { f.lineWidth = t; f.beginPath(); f.moveTo(a, b); f.quadraticCurveTo((a + c) / 2 + (R() - 0.5) * size * 0.10, (b + d) / 2 + (R() - 0.5) * size * 0.10, c, d); f.stroke(); };
-  for (let i = 0; i < chars; i++) {
-    const x = size * (0.45 + i + (R() - 0.5) * 0.12), y = size * (0.52 + (R() - 0.5) * 0.10), s = size * (0.82 + R() * 0.12), L = () => x + s * (0.08 + R() * 0.18), Rr = () => x + s * (0.72 + R() * 0.2), T = size * 0.075, n = 3 + Math.floor(R() * 3);
-    for (let k = 0; k < n; k++) { const yy = y + s * (0.12 + (k + R() * 0.5) / n * 0.8); line(L(), yy, Rr(), yy - s * 0.04, T); }
-    for (let k = 0, m = 1 + Math.floor(R() * 2); k < m; k++) { const xx = x + s * (0.25 + R() * 0.5); line(xx, y + s * R() * 0.25, xx + s * (R() - 0.5) * 0.12, y + s * (0.7 + R() * 0.28), T); }
-    if (R() < 0.7) line(x + s * 0.5, y + s * (0.35 + R() * 0.2), x + s * 0.08, y + s * 0.95, T); if (R() < 0.6) line(x + s * 0.5, y + s * (0.4 + R() * 0.2), x + s * 0.94, y + s * 0.93, T);
+/* ---------- 被湯打濕的一頁 ----------
+   「字」是亂數畫出來的筆畫，不是把真的字糊掉，所以後面沒有藏任何文字。
+   cells：每個字的位置 [{ x, y, w, fs }]，左上角、寬、字級，單位是畫面的點 */
+// 筆畫的零件（一筆四個數：從哪裡到哪裡，字寬字高各 100）。左右或上下隨便配，看起來像字，但唸不出來
+const PART = {
+  left: [[30, 4, 6, 40, 19, 28, 19, 98], [10, 12, 22, 24, 4, 38, 16, 48, 4, 94, 26, 62], [2, 32, 38, 28, 20, 4, 20, 98, 18, 36, 2, 70], [6, 30, 7, 74, 6, 30, 34, 28, 34, 28, 32, 72, 7, 72, 32, 70]],
+  right: [[44, 24, 98, 20, 42, 50, 100, 46, 71, 4, 71, 98, 54, 66, 62, 78], [46, 16, 95, 13, 72, 15, 48, 56, 58, 44, 92, 42, 92, 42, 56, 97, 62, 62, 96, 96], [48, 12, 49, 50, 48, 12, 94, 10, 94, 10, 92, 48, 49, 48, 92, 46, 68, 48, 46, 96, 78, 48, 80, 88, 80, 88, 99, 84], [42, 30, 99, 25, 70, 4, 44, 62, 56, 52, 92, 49, 57, 72, 90, 70, 56, 52, 57, 96, 92, 49, 90, 95]],
+  top: [[50, 2, 50, 14, 10, 18, 8, 34, 10, 18, 92, 16, 92, 16, 86, 32], [6, 16, 94, 13, 32, 4, 34, 26, 68, 2, 64, 25], [22, 6, 30, 18, 76, 3, 64, 17, 10, 26, 90, 23]],
+  under: [[14, 66, 8, 86, 34, 58, 38, 90, 38, 90, 76, 86, 54, 56, 60, 68, 84, 62, 92, 76, 28, 44, 74, 41], [22, 44, 24, 96, 22, 44, 80, 41, 80, 41, 78, 95, 24, 68, 78, 66, 24, 94, 78, 92], [6, 48, 94, 44, 46, 34, 10, 96, 52, 48, 92, 95, 34, 72, 64, 70], [18, 44, 84, 41, 12, 66, 90, 62, 4, 94, 97, 91, 38, 36, 40, 92, 62, 34, 60, 91]],
+};
+export function scrawl(cells, seed) {
+  const R = rng(seed * 7919 + 13), S = [], any = (a) => a[Math.floor(R() * a.length)];
+  for (const { x: left, y: top, w: wide, fs } of cells) {
+    const w = wide * (0.80 + R() * 0.08), h = fs * (0.80 + R() * 0.10), x = left + (wide - w) / 2, y = top + fs * (0.06 + (R() - 0.5) * 0.06), T = fs * (0.050 + R() * 0.016), j = () => (R() - 0.5) * 6, put = (P) => { for (let i = 0; i < P.length; i += 4) { const a = x + w * (P[i] + j()) / 100, b = y + h * (P[i + 1] + j()) / 100, c = x + w * (P[i + 2] + j()) / 100, d = y + h * (P[i + 3] + j()) / 100; S.push([a, b, (a + c) / 2 + (R() - 0.5) * fs * 0.09, (b + d) / 2 + (R() - 0.5) * fs * 0.09, c, d, T]); } };
+    if (R() < 0.6) { put(any(PART.left)); put(any(PART.right)); } else { put(any(PART.top)); put(any(PART.under)); }
   }
-  // 墨的濃度：模糊兩次（細的留住筆畫的影子，粗的往外化開）
-  const src = f.getImageData(0, 0, W, H).data, D = new Float32Array(W * H); for (let i = 0; i < D.length; i++) D[i] = src[i * 4 + 3] / 255;
-  const blur = (a, r) => { const t = new Float32Array(a.length), o = new Float32Array(a.length), n = 2 * r + 1; for (let y = 0; y < H; y++) { let s = 0; for (let x = -r; x < W + r; x++) { s += x + r < W && x + r >= 0 ? a[y * W + x + r] : 0; if (x - r - 1 >= 0) s -= a[y * W + x - r - 1]; if (x >= 0 && x < W) t[y * W + x] = s / n; } } for (let x = 0; x < W; x++) { let s = 0; for (let y = -r; y < H + r; y++) { s += y + r < H && y + r >= 0 ? t[(y + r) * W + x] : 0; if (y - r - 1 >= 0) s -= t[(y - r - 1) * W + x]; if (y >= 0 && y < H) o[y * W + x] = s / n; } } return o; };
-  const k = size / 40, near = blur(blur(D, Math.round(3 * k)), Math.round(3 * k)), far = blur(blur(blur(D, Math.round(6 * k)), Math.round(5 * k)), Math.round(4 * k));
-  // 紙的纖維讓水走得不平均
-  const cell = 9 * k, gx = Math.ceil(W / cell) + 2, gy = Math.ceil(H / cell) + 2, G = Float32Array.from({ length: gx * gy }, R), noise = (x, y) => { const a = x / cell, b = y / cell, i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j, s = u * u * (3 - 2 * u), t = v * v * (3 - 2 * v), g = (p, q) => G[(j + q) * gx + i + p]; return (g(0, 0) * (1 - s) + g(1, 0) * s) * (1 - t) + (g(0, 1) * (1 - s) + g(1, 1) * s) * t; };
-  // 水漬：幾灘水連成一片，比字大一圈；墨在裡面有的地方濃、有的地方被沖淡
-  const wells = Math.ceil(chars * 0.9) + 1, pool = Array.from({ length: wells }, (_, i) => [size * (0.55 + (i + R() * 0.6) / wells * (chars - 0.1)), size * (0.98 + (R() - 0.5) * 0.30), size * (0.60 + R() * 0.34), size * (0.46 + R() * 0.24)]), slow = (x, y) => noise(x * 0.36 + 3 * cell * 0.36, y * 0.36 + cell * 0.2);
-  const out = w.createImageData(W, H), o = out.data; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const i = y * W + x, n = noise(x, y), m = slow(x, y); let q = 0; for (const [a, b, rx, ry] of pool) { const d = ((x - a) / rx) ** 2 + ((y - b) / ry) ** 2; q += Math.exp(-d * 1.5); } q = Math.min(1.4, q) * (0.62 + 0.76 * n);
-    const wash = clamp((q - 0.30) / 0.10), tide = Math.exp(-(((q - 0.335) / 0.040) ** 2)), v = far[i] * (0.45 + 1.15 * n), rim = Math.exp(-(((v - 0.062) / 0.018) ** 2)), inside = clamp((v - 0.050) / 0.10), thin = 0.45 + 0.85 * m, edge = Math.min(1, x / (4 * k), y / (4 * k), (W - 1 - x) / (4 * k), (H - 1 - y) / (4 * k));
-    const ink = inside * (0.14 + 1.0 * far[i] * (0.6 + 0.8 * n) + 0.42 * near[i] * near[i]) * thin + 0.13 * rim, a = clamp(ink + (1 - ink) * (0.115 * wash + 0.15 * tide) + (R() - 0.5) * 0.012) * edge, c = clamp(ink * 2.2); o[i * 4] = 60 + 62 * (1 - c); o[i * 4 + 1] = 47 + 48 * (1 - c); o[i * 4 + 2] = 45 + 32 * (1 - c); o[i * 4 + 3] = a * 255;
-  } w.putImageData(out, 0, 0); return { fresh, wet, w: chars + 0.9 };
+  return S;
+}
+export function sketch(x, S, color = INK) { x.strokeStyle = color; x.lineCap = 'round'; for (const [a, b, c, d, e, f, t] of S) { x.lineWidth = t; x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo(c, d, e, f); x.stroke(); } }
+/* 一大灘湯：從每一段墨的位置往外積，行和行之間連成一片，邊緣留一圈一圈的水痕；墨在水裡化開，順著往下流。
+   要算很多點，所以寫成一段一段的（每個 yield 都可以停下來讓畫面先動）。最後給的 at(x, y) 是那一點有多濕：0 乾、1 濕、2 連墨都化開了 */
+export function* soak(cells, S, seed, page) {
+  const R = rng(seed * 104729 + 7), Z = 1.5, em = cells[0].fs, runs = []; for (const c of cells) { const l = runs[runs.length - 1]; if (l && Math.abs(l.y - c.y) < em * 0.5 && c.x > l.x && c.x - l.x - l.w < em * 0.6) l.w = c.x + c.w - l.x; else runs.push({ ...c }); }
+  const X = Math.max(0, Math.min(...runs.map((r) => r.x)) - em * 3.2), Y = Math.max(0, runs[0].y - em * 2.8), X1 = Math.min(page.w, Math.max(...runs.map((r) => r.x + r.w)) + em * 3.2), Y1 = Math.min(page.h, runs[runs.length - 1].y + em * 5.2), W = Math.round((X1 - X) * Z), H = Math.round((Y1 - Y) * Z), F = em * Z, u = F / 36, make = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+  const blur = (a, r) => { r = Math.max(1, Math.round(r * u)); const t = new Float32Array(a.length), o = new Float32Array(a.length), n = 2 * r + 1; for (let y = 0; y < H; y++) { let s = 0; for (let x = -r; x < W + r; x++) { if (x + r < W && x + r >= 0) s += a[y * W + x + r]; if (x - r - 1 >= 0) s -= a[y * W + x - r - 1]; if (x >= 0 && x < W) t[y * W + x] = s / n; } } for (let x = 0; x < W; x++) { let s = 0; for (let y = -r; y < H + r; y++) { if (y + r < H && y + r >= 0) s += t[(y + r) * W + x]; if (y - r - 1 >= 0) s -= t[(y - r - 1) * W + x]; if (y >= 0 && y < H) o[y * W + x] = s / n; } } return o; };
+  const grain = (cell) => { cell *= u; const gx = Math.ceil(W / cell) + 2, gy = Math.ceil(H / cell) + 2, G = Float32Array.from({ length: gx * gy }, R); return (x, y) => { const a = x / cell, b = y / cell, i = Math.min(gx - 2, Math.floor(a)), j = Math.min(gy - 2, Math.floor(b)), p = Math.min(1, a - i), q = Math.min(1, b - j), s = p * p * (3 - 2 * p), t = q * q * (3 - 2 * q), k = j * gx + i; return (G[k] * (1 - s) + G[k + 1] * s) * (1 - t) + (G[k + gx] * (1 - s) + G[k + gx + 1] * s) * t; }; }, n1 = grain(17), n2 = grain(58), n3 = grain(140), vein = grain(9);
+  // 墨：同一份筆畫，留一點影子、化開一圈、再往外滲得很淡
+  const c0 = make(), f = c0.getContext('2d', { willReadFrequently: true }); f.setTransform(Z, 0, 0, Z, -X * Z, -Y * Z); sketch(f, S, '#000'); const src = f.getImageData(0, 0, W, H).data, D = new Float32Array(W * H); for (let i = 0; i < D.length; i++) D[i] = src[i * 4 + 3] / 255; yield;
+  let near = blur(D, 2); yield; near = blur(near, 2); yield; let mid = blur(D, 11); yield; mid = blur(mid, 9); yield; let far = blur(D, 18); yield; far = blur(far, 15); yield; far = blur(far, 12); yield;
+  const run = new Float32Array(W * H); for (let x = 0; x < W; x++) { const k = Math.exp(-1 / ((10 + 46 * Math.max(0, vein(x, 40 * u) * 0.55 + n2(x, 90 * u) * 0.6 - 0.28)) * u)); let s = 0; for (let y = 0; y < H; y++) { const i = y * W + x; s = Math.max(s * k, mid[i]); run[i] = s; } } yield;
+  // 水：每一段墨一排小水窪，段和段之間再補幾窪，最後一窪往下掛
+  const B = runs.map((r) => ({ x: (r.x - X) * Z, y: (r.y - Y) * Z, w: r.w * Z })), pool = []; for (const b of B) for (let i = 0, n = Math.max(2, Math.round(b.w / F / 1.1)); i < n; i++) pool.push([b.x + b.w * (i + 0.5) / n + (R() - 0.5) * F * 0.5, b.y + F * (0.62 + R() * 0.75), F * (1.25 + R() * 0.55), F * (0.95 + R() * 0.75)]);
+  for (let i = 1; i < B.length; i++) { const p = B[i - 1], q = B[i], a = p.x + p.w * 0.4, b = q.x + q.w * 0.4; for (let k = 1, n = Math.max(3, Math.ceil(Math.hypot(b - a, q.y - p.y) / F / 1.15)); k < n; k++) pool.push([a + (b - a) * k / n + (R() - 0.5) * F * 1.2, p.y + (q.y - p.y) * k / n + F * (0.45 + R() * 0.4), F * (1.5 + R() * 0.9), F * (1.1 + R() * 0.6)]); } { const z = B[B.length - 1]; pool.push([z.x + z.w * 0.7, z.y + F * 2.1, F * 1.5, F * 1.1]); }
+  let Q = new Float32Array(W * H); for (let y = 0; y < H; y += 3) { for (let x = 0; x < W; x += 3) { let q = 0; for (const [a, b, rx, ry] of pool) q += Math.exp(-(((x - a) / rx) ** 2 + ((y - b) / ry) ** 2) * 1.2); q = Math.min(1.5, q) * (0.66 + 0.40 * n2(x, y) + 0.18 * n1(x, y) + 0.26 * n3(x, y)); for (let j = y; j < y + 3 && j < H; j++) for (let i = x; i < x + 3 && i < W; i++) Q[j * W + i] = q; } if (y % 48 === 0) yield; } Q = blur(Q, 3); yield;
+  // 上色：湯是黃褐色，墨的外圍偏藍灰，中間最深。先算紙會被染暗多少，再換成一層半透明的顏色，不必靠混色模式
+  const out = make(), o = out.getContext('2d'), I = o.createImageData(W, H), d = I.data, bell = (v, m, s) => Math.exp(-(((v - m) / s) ** 2));
+  for (let y = 0; y < H; y++) { for (let x = 0; x < W; x++) {
+    const i = y * W + x, q = Q[i]; if (q < 0.36 && mid[i] < 0.004) continue; const n = n1(x, y), m = n2(x, y), wash = clamp((q - 0.40) / 0.05), tide = bell(q, 0.425, 0.018) * 0.9 + bell(q, 0.60, 0.022) * 0.42 * m + bell(q, 0.82, 0.03) * 0.2, soup = wash * (0.10 + 0.10 * m) + tide * (0.24 + 0.2 * n), fade = clamp(0.18 + 1.25 * m * (0.55 + 0.7 * n));
+    const ink = clamp((near[i] * 0.52 * clamp(1.5 - 1.5 * m) + mid[i] * 1.15) * fade + run[i] * 0.62 * (0.25 + 0.9 * m) * (0.5 + 0.7 * n) * wash), halo = clamp(far[i] * 2.1) * wash * 0.40, r = (1 - soup * 0.34) * (1 - ink * 0.80) * (1 - halo * 0.62), g = (1 - soup * 0.62) * (1 - ink * 0.84) * (1 - halo * 0.52), b = (1 - soup * 1.05) * (1 - ink * 0.82) * (1 - halo * 0.36), lo = Math.min(r, g, b), a = 1 - lo; if (a < 0.004) continue;
+    d[i * 4] = 241 * (r - lo) / a; d[i * 4 + 1] = 231 * (g - lo) / a; d[i * 4 + 2] = 211 * (b - lo) / a; d[i * 4 + 3] = a * 255 + ((x * 73 + y * 151) % 17) / 17;
+  } if (y % 24 === 0) yield; }
+  o.putImageData(I, 0, 0);
+  return { canvas: out, x: X, y: Y, w: W / Z, h: H / Z, at: (x, y) => { const a = Math.round((x - X) * Z), b = Math.round((y - Y) * Z); if (a < 0 || b < 0 || a >= W || b >= H) return 0; const i = b * W + a; return Q[i] < 0.425 ? 0 : far[i] > 0.055 || Q[i] > 0.95 ? 2 : 1; } };
 }
 
 /* ---------- 眼前的霧：手指擦得掉 ---------- */
