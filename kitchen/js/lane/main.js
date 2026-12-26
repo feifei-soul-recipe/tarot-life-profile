@@ -126,7 +126,7 @@ async function boot() {
       if (on !== t.on) { t.on = on; t.b.classList.toggle('on', on); t.b.tabIndex = on ? 0 : -1; t.b.ariaHidden = on ? null : 'true'; } if (on) t.b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
     }
   }
-  W.after.add((dt) => { loop.frame(dt); body.view(dt); S.step(dt); S.away = DOORS.indexOf(place) + 1; things.frame(dt); names(); root.classList.toggle('upside', body.inv && !body.turn); });
+  W.after.add((dt) => { loop.frame(dt); body.view(dt); S.step(dt); S.away = DOORS.indexOf(place) + 1; things.frame(dt); names(); const aside = body.inv && Math.abs(Math.sin(body.turn)) > 0.7; root.classList.toggle('upside', body.inv && !body.turn); root.classList.toggle('aside', aside); if (aside) root.style.setProperty('--aside', Math.round(180 - body.turn / Math.PI * 180) + 'deg'); });   // 倒著拿的時候，字幕也要讀得到
   // 滑鼠移到碰得到的東西上面，游標會變
   if (!phone) { let at = 0; addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || !body.on || performance.now() - at < 70) return; at = performance.now(); root.classList.toggle('over', !modal && !things.cur && e.target === root && !!things.pick(body.ray(e.clientX, e.clientY))); }); }
 

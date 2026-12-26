@@ -110,7 +110,7 @@ export function createBody(W, S, { snd, reduced, phone, root, act }) {
     if (e.beta == null || e.gamma == null || !phone) return; B.felt = true; const [a, b, c] = [e.alpha || 0, e.beta, e.gamma].map((v) => v * D2R), ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cg = Math.cos(c), sg = Math.sin(c);
     const q = angle(), base = B.keep ?? q, look = [-(ca * sg + sa * sb * cg), -(sa * sg - ca * sb * cg), -cb * cg], X = [ca * cg - sa * sb * sg, sa * cg + ca * sb * sg, -cb * sg], Y = [-sa * cb, ca * cb, sb], up = axis(base, X, Y), was = B.inv;
     if (!B.inv && up[2] < -0.55) B.inv = true; else if (B.inv && up[2] > -0.15) B.inv = false; B.turn = B.keep != null && B.inv ? wrapPi((q - base) * D2R) : 0;
-    const s = B.inv ? -1 : 1, h = Math.atan2(look[0] + up[0] * s, look[1] + up[1] * s), p = Math.asin(clamp(look[2], -1, 1));   // 躺平拿的時候，用手機的上緣當方向，才不會亂轉
+    const s = (B.inv ? -1 : 1) * -Math.sign(look[2]) * clamp((Math.abs(look[2]) - 0.80) / 0.17, 0, 1), h = Math.atan2(look[0] + up[0] * s, look[1] + up[1] * s), p = Math.asin(clamp(look[2], -1, 1));   // 幾乎躺平（或舉過頭頂）的時候，才改用手機的上緣當方向
     if (gyro.h != null && gyro.q === q && was === B.inv) { const dy = wrapPi(h - gyro.h), dp = p - gyro.p; if (Math.abs(dy) < 0.8 && Math.abs(dp) < 0.8) { gyro.yaw += dy; gyro.pitch += dp; } } gyro.h = h; gyro.p = p; gyro.q = q;
   });
   return B;

@@ -39,6 +39,9 @@
 .bag { width: auto; min-width: 46px; padding: 0 14px; border-radius: 999px; font: 500 15px/1 var(--sans); font-variant-numeric: tabular-nums; }
 /* 手機倒過來拿的時候，字也倒過來，才讀得到 */
 .upside #say { transform: rotate(180deg); }
+.aside #say { position: absolute; inset: 0; align-items: center; transform: rotate(var(--aside)); }
+.aside #act .place { transform: rotate(var(--aside)); }
+.upside #walk, .upside .turn, .aside #walk, .aside .turn { opacity: 0; pointer-events: none; }
 .upside #act .place { transform: rotate(180deg); }
 
 /* 站在門前 */
