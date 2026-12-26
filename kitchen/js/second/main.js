@@ -37,7 +37,7 @@ async function boot() {
   addEventListener('unhandledrejection', (e) => { console.error(e.reason); if (/載入失敗/.test(e.reason?.message)) fail(T.ui.noLoad, T.ui.retry); });
 
   const ui = createUI(W, { T, reduced, onStart: () => snd.unlock() }), panels = createPanels(W, ui, snd, { reduced, HAND });
-  const night = createNight(W, ui, snd, { X, cook, panels, reduced, onAct: (S) => { tonight.set({ ...S, at: Date.now() }); if (S.act === 6) seen.set(1); } });
+  const night = createNight(W, ui, snd, { X, cook, panels, reduced, known: !!keep('localStorage', 'kitchen.seen').get(), onAct: (S) => { tonight.set({ ...S, at: Date.now() }); if (S.act === 6) seen.set(1); } });
   snd.mute(!!silent.get()); ui.auto = !manual.get(); W.onSplash((r) => snd.plop(r));
   for (const k of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, () => { if (snd.on) snd.unlock(); }, true);   // 接電話回來，手機會把聲音停掉；再碰一下畫面就接回來
   hot?.snapshot?.(() => { const S = tonight.get(); return S ? { night: S } : {}; });

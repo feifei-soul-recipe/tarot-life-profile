@@ -96,9 +96,12 @@ python3 -m http.server 8000
 | `js/second/panels.js` | 點菜單、解讀卡、結帳單、結尾 |
 | `js/second/book.js`、`ink.js` | 食譜本；手寫的字、水漬、擦得掉的霧氣 |
 | `js/second/outside.js`、`cook.js`、`paper.js` | 雨夜的巷子和門、煮湯的人的背影、桌上那張點菜單 |
+| `assets/m/cook*.json` | 煮湯的人：身體、頭、左手，右手分成上臂（`cookarm`）和前臂加手（`cookfore`），攪湯時手肘才會跟著彎 |
 | `assets/lane_*.webp`、`assets/og_lane.jpg` | 載入時的底圖；連結貼到 LINE 時的預覽圖 |
 
 本機看：`http://localhost:8000/kitchen/second.html`。
+
+坐下前會看一眼爐子後面。玩過第一夜的人看到「你上次站的位置空著」，還沒玩過的人看到「爐子後面的位置空著」（`story.js` 的 `gap`）。
 
 ## 哪些是免費的，哪些是暈開的
 
@@ -121,7 +124,7 @@ python3 -m http.server 8000
 ## 隱私
 
 名字的筆跡、生日、煩惱只留在那支裝置上，沒有任何東西會傳出去。
-進度記在 `sessionStorage`（`kitchen.second`），關掉分頁就清掉，三小時後也不再接續；`localStorage` 只記一件事：走完過一次沒有。
+進度記在 `sessionStorage`（`kitchen.second`），關掉分頁就清掉，三小時後也不再接續；`localStorage` 只記一件事：走完過一次沒有。另外會看一下第一夜走完了沒有（`kitchen.seen`），只用來決定上面那句旁白。
 
 ## 動到共用檔案時
 
