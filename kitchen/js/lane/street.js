@@ -300,6 +300,6 @@ export function createStreet(W, { HAND, reduced }) {
     },
   };
   // 貓：頭跟著你，偶爾慢慢眨眼；被摸的時候看向牠想帶你去的那扇門
-  S.step = (dt) => { const g = S.gaze || [cam.eye[0] - S.org(cam.eye[0]), cam.eye[1], cam.eye[2]], d = v3.sub(g, hub), y = clamp(Math.atan2(-d[0], -d[2]) * DEG, -78, 78), x = clamp(Math.atan2(d[1], Math.hypot(d[0], d[2])) * DEG, -25, 28); head = quat.slerp(head, ang(x, y), reduced ? 1 : 1 - Math.exp(-dt * 2.4)); blink -= dt; if (blink < 0) blink = 3 + Math.random() * 4; };
+  S.step = (dt) => { layout(); const g = S.gaze || [cam.eye[0] - S.org(cam.eye[0]), cam.eye[1], cam.eye[2]], d = v3.sub(g, hub), y = clamp(Math.atan2(-d[0], -d[2]) * DEG, -78, 78), x = clamp(Math.atan2(d[1], Math.hypot(d[0], d[2])) * DEG, -25, 28); head = quat.slerp(head, ang(x, y), reduced ? 1 : 1 - Math.exp(-dt * 2.4)); blink -= dt; if (blink < 0) blink = 3 + Math.random() * 4; };
   S.debug = () => ({ RF, MV, mv }); S.cat = hub; return S;
 }

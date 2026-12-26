@@ -151,7 +151,7 @@ export function createThings(A) {
   /* ---------- 材料清單 ---------- */
   const count = () => found.size, badge = document.getElementById('bag'), chip = () => { badge.hidden = !found.size; badge.textContent = `${found.size}／22`; badge.setAttribute('aria-label', Q.count(found.size)); badge.title = T.ui.bag; };
   function list() {
-    const ul = el('ul', 'stock'); for (const k of HIDDEN) { const n = L[k].n, has = found.has(n), li = el('li', has ? 'has' : ''), b = has ? el('button') : el('div'); if (has) { b.type = 'button'; b.onclick = () => { A.shut(); open(k); }; } b.append(el('b', '', has ? CARDS[n].food : '　'), el('span', '', has ? CARDS[n].name : T.things[k].hint)); li.append(b); ul.append(li); } A.sheet(Q.head, lines('p', '', Q.count(found.size)), ul);
+    const ul = el('ul', 'stock'); for (const k of HIDDEN) { const n = L[k].n, has = found.has(n), li = el('li', has ? 'has' : ''), b = has ? el('button') : el('div'); if (has) { b.type = 'button'; b.onclick = () => { A.shut(); open(k); }; } b.append(el('b', '', has ? CARDS[n].food : '　'), lines('span', '', has ? CARDS[n].name : T.things[k].hint)); li.append(b); ul.append(li); } A.sheet(Q.head, lines('p', '', Q.count(found.size)), ul);
   }
   badge.onclick = list; chip();
   const poke = () => (cur?.next ? cur.next() : again());

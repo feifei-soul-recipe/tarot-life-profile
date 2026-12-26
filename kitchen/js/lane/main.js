@@ -84,7 +84,7 @@ async function boot() {
     if (k === 'board') return door(k, btn(P.ask, 'call', about));
   }
   function about() {
-    const Q = T.about, ul = el('ul'); for (const [n, t, k] of Q.doors) { const li = el('li'), b = el('button'); b.type = 'button'; b.append(el('b', '', n), el('span', '', t)); b.onclick = () => { shut(); visit(k); }; li.append(b); ul.append(li); }
+    const Q = T.about, ul = el('ul'); for (const [n, t, k] of Q.doors) { const li = el('li'), b = el('button'); b.type = 'button'; b.append(el('b', '', n), lines('span', '', t)); b.onclick = () => { shut(); visit(k); }; li.append(b); ul.append(li); }
     const f = el('p', 'find'); for (const [t, h] of [[Q.line, LINKS.line], [Q.ig, LINKS.ig]]) { const a = el('a', '', t); a.href = h; a.target = '_blank'; a.rel = 'noopener noreferrer'; f.append(a); } sheet(Q.head, ...Q.text.map((t) => lines('p', '', t)), ul, f);
   }
   // 走到某扇門前面；太遠的話，眨一下眼就到

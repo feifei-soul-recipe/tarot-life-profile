@@ -94,7 +94,7 @@ export function createBody(W, S, { snd, reduced, phone, root, act }) {
   root.addEventListener('wheel', (e) => { if (!B.on || e.ctrlKey || e.target.closest('#over,.panel')) return; wheel = clamp(wheel - Math.sign(e.deltaY) * 0.45, -0.7, 1); }, { passive: true });
   // 畫面下面的「往前走」：給不方便按住畫面的人；鍵盤和輔助工具也能用
   B.button = (b) => {
-    const off = () => { setLegs(0); b.classList.remove('held'); }; b.addEventListener('pointerdown', (e) => { if (e.button > 0) return; b.setPointerCapture?.(e.pointerId); b.classList.add('held'); setLegs(1); }); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) b.addEventListener(k, off);
+    const off = () => { setLegs(0); b.classList.remove('held'); }; b.addEventListener('pointerdown', (e) => { if (e.button > 0) return; b.classList.add('held'); setLegs(1); try { b.setPointerCapture(e.pointerId); } catch { /* 手指已經離開了 */ } }); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) b.addEventListener(k, off);
     b.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); b.classList.add('held'); setLegs(1); } }); b.addEventListener('keyup', off);
     b.addEventListener('click', (e) => { if (e.detail === 0 && B.on) { const y = me.yaw; B.go({ x: aim.x - Math.sin(y) * 3, z: clamp(aim.z + Math.cos(y) * 3, ...NEAR), y: EYE }); } });
   };

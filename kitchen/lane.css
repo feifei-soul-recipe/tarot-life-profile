@@ -78,14 +78,17 @@
 .leaf ul { margin: 16px 0 0; padding: 0; list-style: none; border-top: 1px solid rgba(150, 64, 46, .36); }
 .leaf li { border-bottom: 1px solid rgba(150, 64, 46, .36); }
 .leaf li button { display: grid; grid-template-columns: 5em 1fr; gap: 10px; align-items: center; width: 100%; min-height: 54px; padding: 8px 0; border: 0; background: none; color: var(--ink); text-align: left; font: 400 16px/1.5 var(--sans); cursor: pointer; }
+.leaf li span { text-wrap: balance; }
 .leaf li b { font: 600 18px/1.4 var(--serif); color: #8a3527; }
 /* 二十二樣材料：找到的寫名字，還沒找到的留一句提示 */
 .leaf .stock { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
-.leaf .stock li > * { display: grid; grid-template-columns: auto; align-content: center; gap: 0; width: 100%; min-height: 58px; padding: 7px 0; font: 400 14px/1.5 var(--sans); }
+.leaf .stock li > * { display: grid; grid-template-columns: auto; align-content: center; gap: 0; width: 100%; min-height: 50px; padding: 4px 0; font: 400 14px/1.45 var(--sans); }
 .leaf .stock b { font-size: 17px; }
 .leaf .stock b:only-child, .leaf .stock li:not(.has) b { display: none; }
 .leaf .stock li:not(.has) span { color: rgba(56, 42, 36, .72); }
 .leaf .stock .has span { color: rgba(56, 42, 36, .80); }
+@media (min-width: 720px) { .leaf:has(.stock) { max-width: 780px; } .leaf .stock { grid-template-columns: repeat(4, 1fr); column-gap: 24px; } }
+@media (max-height: 480px) { .leaf:has(.stock) { padding-block: 16px 12px; } .leaf:has(.stock) h2 { font-size: 22px; } .leaf:has(.stock) > p { margin-top: 2px; font-size: 16px; } .leaf ul { margin-top: 8px; } .leaf .stock li > * { min-height: 44px; } }
 .leaf .find { display: flex; gap: 20px; font: 500 15px/1.5 var(--sans); }
 .leaf a { display: inline-flex; align-items: center; min-height: 44px; color: #8a3527; text-underline-offset: 4px; }
 .leaf .fine { font: 400 14px/1.6 var(--sans); color: rgba(56, 42, 36, .76); }
