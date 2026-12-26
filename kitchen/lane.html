@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>配方巷</title>
+<meta name="claude:search" content="靈魂配方的 3D 互動入口大廳「配方巷」。雨夜的巷子裡有三扇門：第一夜的廚房後門、第二夜的 22 號、靈魂配方使用手冊的書店。手機傾斜或滑動看四周，點地上走過去，還有水窪、門牌、信箱和貓可以玩。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0807">
+<meta name="description" content="凌晨兩點十七分，雨還沒停。巷子裡有三扇門，選一扇走進去。">
+<meta property="og:title" content="配方巷">
+<meta property="og:description" content="雨還沒停。巷子裡有三扇門，都替你留著燈。">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://feifei-soul-recipe.github.io/tarot-life-profile/kitchen/assets/og_hall.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="zh_TW">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23191210'/%3E%3Cpath d='M32.500 14.200a13.500 13.500 0 1 0 4.700 8' fill='none' stroke='%23e6b4ab' stroke-width='2.600' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600&amp;text=%E9%85%8D%E6%96%B9%E5%B7%B7%E9%9D%88%E9%AD%82&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="lane.css">
+</head>
+<body>
+<picture id="poster"><source media="(min-aspect-ratio: 1/1)" srcset="assets/hall_wide.webp"><img src="assets/hall_tall.webp" alt=""></picture>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div id="ui" class="on-title lane">
+  <div class="scrim" aria-hidden="true"></div>
+  <nav id="spots" aria-label="巷子裡的東西"></nav>
+  <div class="tools" hidden>
+    <button id="sound" class="ic" type="button"></button>
+    <button id="menu" class="ic" type="button" aria-expanded="false" aria-controls="menuBox"></button>
+    <div id="menuBox" class="menu" hidden></div>
+  </div>
+  <button id="left" class="ic turn" type="button" hidden></button>
+  <button id="right" class="ic turn" type="button" hidden></button>
+  <main class="stage">
+    <section id="title">
+      <p class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="ring" pathLength="100" d="M36.6 9.3C32.6 6 27.6 4.6 22.4 5.2 12.2 6.4 4.6 14.9 4.9 25.2 5.2 35.8 13.8 43.4 24.3 43.3 34.9 43.2 43 35 43.2 24.6c0-1.3-.1-2.5-.4-3.7"/></svg>靈魂配方</p>
+      <h1>配方巷</h1>
+      <p class="hook">凌晨兩點十七分，雨還沒停。</p>
+      <button id="go" class="btn paper" type="button" disabled><i></i><span>正在走過去</span></button>
+      <p class="hint"></p>
+      <p class="direct"><span>直接進去</span><a href="./index.html">第一夜</a><a href="./second.html">第二夜</a><a href="https://feifei-soul-recipe.github.io/tarot-life-profile/">使用手冊</a></p>
+    </section>
+    <div id="say"></div>
+    <div id="act"></div>
+  </main>
+  <div id="over" hidden></div>
+  <div id="fade" aria-hidden="true"></div>
+  <p id="live" class="sr" aria-live="polite"></p>
+</div>
+<script type="module" src="js/lane/main.js"></script>
+</body>
+</html>

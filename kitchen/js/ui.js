@@ -13,6 +13,8 @@ export const ICON = {
   off: svg('<path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4z"/><path d="m16 9.500 5 5m0-5-5 5"/>'),
   menu: svg('<path d="M5 8h14M5 12h14M5 16h14"/>'), prev: svg('<path d="m14.500 6-6 6 6 6"/>'), next: svg('<path d="m9.500 6 6 6-6 6"/>'),
 };
+// iPhone 要在手指按下去的那一刻問過，才拿得到傾斜；別的手機不用問。不給也沒關係，改用手指
+export const askTilt = () => { const D = globalThis.DeviceOrientationEvent; return D?.requestPermission ? D.requestPermission().then((v) => v === 'granted', () => false) : Promise.resolve(!!D); };
 export const btn = (label, cls = '', on) => { const b = el('button', 'btn ' + cls); b.type = 'button'; b.append(el('i'), el('span', '', label)); if (on) b.onclick = on; return b; };
 export const link = (label, on) => { const b = el('button', 'link', label); b.type = 'button'; b.onclick = on; return b; };
 
@@ -157,7 +159,7 @@ export function createUI(W, { T = FIRST, reduced = false, onStart = () => {}, on
       return new Promise((ok) => {
         const e = epoch, go = $('go'), fresh = $('fresh'); cls('on-title', true); title.classList.remove('out'); title.hidden = false; root.querySelector('.tools').hidden = true;
         title.querySelector('.hook').textContent = friend ? T.friendHook : again ? T.hookAgain : T.hook; const hint = title.querySelector('.hint'); hint.replaceChildren(...lines('p', '', again && !friend ? T.egg : matchMedia('(pointer:coarse)').matches ? T.soundHint.phone : T.soundHint.desk).childNodes); hint.hidden = !!resume; go.disabled = false; go.lastChild.textContent = resume ? T.ui.resume : friend ? T.friendGo : T.start; fresh.hidden = !resume; fresh.textContent = T.ui.fresh;
-        const leave = (v) => { if (e !== epoch || go.disabled) return; if (resume) hinted = true; onStart(); go.disabled = true; root.onclick = null; title.classList.add('out'); setTimeout(() => { title.hidden = true; cls('on-title', false); root.querySelector('.tools').hidden = false; }, 700); ok(v); };
+        const leave = (v) => { if (e !== epoch || go.disabled) return; if (resume) hinted = true; onStart(); askTilt(); go.disabled = true; root.onclick = null; title.classList.add('out'); setTimeout(() => { title.hidden = true; cls('on-title', false); root.querySelector('.tools').hidden = false; }, 700); ok(v); };
         // 只有一件事可以做的時候，點哪裡都算
         go.onclick = () => leave('go'); fresh.onclick = () => leave('fresh'); root.onclick = resume ? null : () => leave('go');
       });
