@@ -31,7 +31,7 @@ export const T = {
 
   gadgets: {
     puddle: { label: '看看水窪', say: (c) => `水裡映出一張${c.name}。`, again: '再踩一下' },
-    plate: { label: '翻門牌', back: ['0', '愚人'], say: '門牌背後寫著 0。二十二，也是還沒出發的那個人。' },
+    plate: { label: '翻門牌', back: ['22', '愚者'], say: '二十二號，愚者。不必看清整條路，也可以先相信下一步。' },
     mail: { label: '看信箱', head: '今天的紙條', again: '明天會換一張。' },
     cat: { label: '摸摸貓', say: { back: '貓看了一眼後門，那裡還沒開燈。', second: '貓看了一眼 22 號的門。', shop: '貓往巷底的書店看過去。', none: '貓瞇起眼睛，哪裡也不想去。' } },
   },

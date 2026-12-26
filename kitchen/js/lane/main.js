@@ -38,7 +38,7 @@ async function boot() {
   const probe = document.createElement('canvas').getContext('webgl2'); if (!probe) return plain(T.noGL); probe.getExtension('WEBGL_lose_context')?.loseContext();
   const snd = createSound(); let W, X, S;
   try {
-    if (document.fonts?.load) await Promise.race([Promise.allSettled([document.fonts.load('600 90px "Noto Serif TC"', '靈魂配方使用手冊這條巷子'), document.fonts.load(`46px ${HAND}`, '如果人生像做菜第一夜二號菲'), document.fonts.load('700 90px "Noto Sans TC"', '配方巷22號0愚人')]), new Promise((r) => setTimeout(r, 3500))]);
+    if (document.fonts?.load) await Promise.race([Promise.allSettled([document.fonts.load('600 90px "Noto Serif TC"', '靈魂配方使用手冊這條巷子'), document.fonts.load(`46px ${HAND}`, '如果人生像做菜第一夜二號菲'), document.fonts.load('700 90px "Noto Sans TC"', '配方巷22號愚者')]), new Promise((r) => setTimeout(r, 3500))]);
     W = await createWorld($('scene'), { onProgress: (k) => load(k * 0.9), reduced }); if (!W) return plain(T.noGL);
     S = createStreet(W, { HAND, reduced }); X = await createOutside(W, { note: seen.back ? T.note.again : T.note.first, font: HAND, hall: S.hall }); load(1); up = true;
   } catch (e) { console.error(e); return plain(T.noLoad, true); }
