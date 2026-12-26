@@ -194,6 +194,7 @@
 .booking #say { position: relative; z-index: 0; }                 /* 自己一層，墊底的暗色才不會掉到書頁後面 */
 .booking #say::before { content: ""; position: absolute; z-index: -1; inset: -36px calc(50% - min(50vw, 372px)) -30px; background: linear-gradient(to bottom, rgba(18, 12, 9, 0), rgba(18, 12, 9, .52) 20px, rgba(18, 12, 9, .84) 40px, rgba(18, 12, 9, .84) calc(100% - 38px), rgba(18, 12, 9, 0)); opacity: 0; transition: opacity .35s; }
 .booking.has-line #say::before { opacity: 1; }
+.booking #say:not(:has(.line:not(.out)))::before { opacity: 0; transition-duration: .25s; }                /* 字開始淡掉，墊底就跟著淡，不會空空留一條 */
 .turns { display: flex; align-items: center; justify-content: center; gap: 14px; animation: rise .4s var(--ease); }
 .turns .ic { width: 48px; height: 48px; border: 1px solid var(--line); background: rgba(38, 29, 24, .86); }
 .turns > span { min-width: 58px; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; color: var(--ivory); }
