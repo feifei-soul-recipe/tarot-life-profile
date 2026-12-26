@@ -1,7 +1,7 @@
 /* 介面：字幕、按鈕、紙條。
    night.js 只說「現在要問什麼」，畫面長什麼樣、怎麼點都在這裡。
    字幕的時間跟著 3D 畫面走，所以切到別的分頁時，故事會停下來等。 */
-import { T } from './story.js';
+import { T as FIRST } from './story.js';
 import { phrases, words } from './text.js';
 
 export const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -16,15 +16,15 @@ export const ICON = {
 export const btn = (label, cls = '', on) => { const b = el('button', 'btn ' + cls); b.type = 'button'; b.append(el('i'), el('span', '', label)); if (on) b.onclick = on; return b; };
 export const link = (label, on) => { const b = el('button', 'link', label); b.type = 'button'; b.onclick = on; return b; };
 
-export const progress = (k) => { const v = Math.round(k * 100); $('ui').style.setProperty('--p', v); $('go').lastChild.textContent = `${T.ui.loading} ${v}%`; };
+export const progress = (k, label = FIRST.ui.loading) => { const v = Math.round(k * 100); $('ui').style.setProperty('--p', v); $('go').lastChild.textContent = `${label} ${v}%`; };
 
-export function createUI(W, { reduced = false, onStart = () => {}, onWrite = () => {} } = {}) {
+export function createUI(W, { T = FIRST, reduced = false, onStart = () => {}, onWrite = () => {} } = {}) {    // T：台詞表，第二夜用自己的一份
   const root = $('ui'), sayBox = $('say'), act = $('act'), marks = $('marks'), live = $('live'), title = $('title'), page = document.documentElement;
   let epoch = 0, line = null, tap = null, hold = null, auto = true, keys = false, hinted = false, sim = 0, finger = matchMedia('(pointer:coarse)').matches;
   for (const n of ['paper', 'slip']) new Image().src = `assets/${n}.webp`;                          // 紙的質感先拿好，紙條出現時才不會閃一下
   const wide = () => root.clientWidth >= 720 && root.clientWidth > root.clientHeight * 1.1, cls = (k, v) => root.classList.toggle(k, v);
   new ResizeObserver(() => root.style.setProperty('--panel', act.offsetHeight + 'px')).observe(act);
-  const text = () => cls('has-text', !!sayBox.querySelector('.line:not(.out):not(.dim)') || !!act.firstChild);
+  const text = () => { const l = !!sayBox.querySelector('.line:not(.out):not(.dim)'); cls('has-line', l); cls('has-text', l || !!act.firstChild); };
 
   /* ---------- 字幕 ---------- */
   const drop = (b) => { if (b.classList.contains('out')) return; b.classList.add('out'); setTimeout(() => { b.remove(); text(); }, 340); };
@@ -86,7 +86,7 @@ export function createUI(W, { reduced = false, onStart = () => {}, onWrite = () 
 
   const ui = {
     holding: false, hand: null,                                            // hand：手指現在按在畫面的哪裡（按的是按鈕、或用鍵盤時是 null）
-    say, clear() { quietLines(); hide(); },
+    say, ask, typing, clear() { quietLines(); hide(); },
     dark(v) { cls('on-dark', v); },
     haptic(p) { if (!reduced) try { navigator.vibrate?.(p); } catch { /* 不支援震動就算了 */ } },
     // 等東西載入；等超過半秒，才說一聲在找
@@ -165,7 +165,7 @@ export function createUI(W, { reduced = false, onStart = () => {}, onWrite = () 
     set auto(v) { auto = v; if (v) line?.step(0); }, get auto() { return auto; },
     // 從頭開始：舊的流程停在原地，不再往下走
     abort() { epoch++; line = null; sayBox.replaceChildren(); hide(); cls('on-dark', false); W.hooks.add(frame); },
-    panel: (node) => { quietLines(); show(node, true); }, hide,
+    panel: (node) => { quietLines(); show(node, true); }, put: (node) => show(node), hide,    // put：放在下面就好，不當成面板
   };
 
   // 按住的手勢：手指、滑鼠、空白鍵都可以；輔助工具只送出「點一下」時，用固定的時間代替

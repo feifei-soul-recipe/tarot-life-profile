@@ -36,7 +36,7 @@ export const FS_NONE = 'void main(){}';
 export const VS_FULL = 'out vec2 vU;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);vU=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
 
 /* 光：一盞燈（可搖晃、柔影）、門窗外的冷光、爐火，加上烘焙的環境反射 */
-const LIT = `
+export const LIT = `
 uniform vec3 uEye,uLP,uLO,uLC,uLX,uTW,uSh[9],uFP,uFC;uniform float uEL,uEW,uFocus,uAp,uT,uLods,uFr;uniform mat4 uSM;uniform vec3 uSR;
 uniform sampler2D tEL,tEW,tSD;uniform sampler2DShadow tSC;
 const vec3 BMIN=vec3(-2.05,-.9,-1.75),BMAX=vec3(2.05,1.77,1.45),PROBE=vec3(0.,.19,.05);
@@ -75,7 +75,7 @@ export const shadowDefs = (nb, nf) => ({ NB: nb, NF: nf, DISK_B: disk(nb), DISK_
 /* 一般材質：木、陶、鐵、食材；LM=烘焙光照，LIQ=蜂蜜與麻油，GLASS=玻璃罐 */
 export const FS_OBJ = LIT + `
 in vec3 vW,vN;in vec2 vU,vL;in vec4 vC;in float vS;out vec4 o;
-uniform sampler2D tA,tN;uniform float uMetal,uGlow,uNS,uRg,uAmb;uniform vec3 uGain;uniform vec3 uCol,uAdd;uniform vec4 uOcc[8];uniform int uOccN;
+uniform sampler2D tA,tN;uniform float uMetal,uGlow,uNS,uRg,uAmb;uniform vec3 uGain;uniform vec3 uCol,uAdd;uniform vec4 uOcc[12];uniform int uOccN;
 #ifdef LM
 uniform sampler2D tLL,tLW;uniform vec2 uLS;
 #endif
