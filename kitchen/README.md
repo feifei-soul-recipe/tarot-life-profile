@@ -97,6 +97,7 @@ python3 -m http.server 8000
 | `js/second/book.js`、`ink.js` | 食譜本；手寫的字、水漬、擦得掉的霧氣 |
 | `js/second/outside.js`、`cook.js`、`paper.js` | 雨夜的巷子和門、煮湯的人的背影、桌上那張點菜單 |
 | `assets/m/cook*.json` | 煮湯的人：身體、頭、左手，右手分成上臂（`cookarm`）和前臂加手（`cookfore`），攪湯時手肘才會跟著彎 |
+| `make/` | 雕煮湯的人的程式（Python，要裝 numpy）。網站用不到，要改手勢或姿勢時才跑，跑完會覆蓋上面那幾個模型檔 |
 | `assets/lane_*.webp`、`assets/og_lane.jpg` | 載入時的底圖；連結貼到 LINE 時的預覽圖 |
 
 本機看：`http://localhost:8000/kitchen/second.html`。
