@@ -55,3 +55,8 @@
 #fade { position: absolute; inset: 0; z-index: 9; background: var(--night); opacity: 0; pointer-events: none; transition: opacity .8s; }
 .leaving #fade { opacity: 1; }
 @media (max-height: 480px) { .lane .hook { margin-bottom: auto; } .lane h1 { margin-top: 4px; font-size: 34px; } #title .btn { margin-top: 8px; } .lane .hint { margin-top: 6px; } .direct { margin-top: 0; } .place .btn { margin-top: 4px; } }
+@media (min-width: 720px) and (min-aspect-ratio: 11/10) {
+  .lane.on-title .stage { padding-top: max(5vh, 22px); }
+  .lane.on-title .scrim { width: 100%; background: linear-gradient(to right, rgba(11, 8, 7, .66), rgba(11, 8, 7, .34) 34%, rgba(11, 8, 7, 0) 60%); }
+  .lane h1 { margin-left: 0; }
+}
