@@ -137,6 +137,7 @@ async function boot() {
   snd.mute(!!read('localStorage', 'kitchen.silent')); paint(); burger.innerHTML = ICON.menu; name(burger, T.ui.menu); sound.onclick = () => { snd.mute(!snd.muted); save('localStorage', 'kitchen.silent', snd.muted || null); paint(); };
   const menu = (v) => { box.hidden = !v; burger.setAttribute('aria-expanded', v); if (!v) return; const item = (k) => { const a = el('a', '', T.places[k].tag); a.href = HREF[k]; return a; }, row = (t, f) => { const b = el('button', '', t); b.type = 'button'; b.onclick = () => { menu(false); f(); }; return b; }; box.replaceChildren(item('back'), item('second'), item('shop'), row(T.about.head, about), row(T.ui.bag, things.list), ...(loop.stage ? [row(T.ui.again, again)] : [])); };
   const again = () => { if (modal) return; leave(); loop.restart(); body.jump(stop('start')); };
+  root.addEventListener('contextmenu', (e) => { if (!e.target.closest('a,select')) e.preventDefault(); });   // 按住是往前走，不要跳出系統的選單
   burger.onclick = () => menu(box.hidden); addEventListener('pointerdown', (e) => { if (!box.hidden && !e.target.closest('.tools')) menu(false); }, true);
   for (const k of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, () => { if (snd.on) snd.unlock(); }, true);
 
