@@ -38,7 +38,7 @@ const L = {
   tomato: { n: 6, p: [4.47, 0.20, TOMATO[2]], r: 0.38, d: [0.02, 0.22, 1], h: [[TOMATO[0], 0.18, TOMATO[2], 0.21], [TOMATO[0] + 0.34, 0.18, TOMATO[2], 0.21]], f: [4.47, 0.16, TOMATO[2] + 0.02], t: 0.6, s: (a) => { a.paper(0.6); } },
   phone: { n: 10, gap: true, o: 'phone', p: [PHONE[0], 0.20, ZB + 0.12], r: 0.42, d: [-0.22, 0.12, 1], h: [[PHONE[0], 0.24, ZB + 0.14, 0.44]], f: [PHONE[0] + 0.095, -0.10, ZB + 0.20], s: (a) => { a.unlatch(0.3); } },
 
-  door21: { p: [0, 0.16, ZB], r: 0.98, d: [0.04, 0.02, 1], q: [-0.74, 0.74, GY, 1.60, ZB], s: (a) => { a.knock([0, 0.42, 0.84], 0.8); }, t: 1.9 },
+  door21: { p: [0, 0.18, ZB], r: 1.10, d: [0.04, 0.02, 1], q: [-0.74, 0.74, GY, 1.60, ZB], s: (a) => { a.knock([0, 0.42, 0.84], 0.8); }, t: 1.9 },
   mirror: { p: MIR.c, r: 0.36, d: MIR.n, h: [[...MIR.c, 0.34]] },
   rice: { p: [-5.07, 0.62, ZB], r: 1.10, d: [0, -0.02, 1], q: [-6.36, -3.78, GY, 2.10, ZB] },
   warm: { p: [4.50, 0.55, ZB], r: 0.62, d: [0, 0, 1], q: [3.92, 5.08, 0, 1.06, ZB] },
@@ -78,7 +78,7 @@ export function createThings(A) {
   /* ---------- 靠近、打開、離開 ---------- */
   async function open(k, o = next(L[k])) {
     if (cur?.k === k) return again(); const t = L[k], keep = cur ? was : { ...body.aim }, e = A.leave(true); was = keep && Math.abs(keep.x - (t.p[0] + o)) < 9 ? keep : null; cur = { k, t, o, done: false }; A.loop?.trail(t.p, o); root.classList.add('close');
-    const q = body.closeup(put(t.p, o), t.d, t.r); body.shot = q; if (t.n) food(t.n); if (!(await (Math.abs(q.x - body.me.x) > 13 ? body.jump(q) : body.go(q))) || e !== A.epoch) return;
+    const q = body.closeup(put(t.p, o), t.d, t.r); q.self = k === 'mirror'; body.shot = q; torch(put(t.p, o), q, 0.08); if (t.n) food(t.n); if (!(await (Math.abs(q.x - body.me.x) > 13 ? body.jump(q) : body.go(q))) || e !== A.epoch) return;
     t.a?.(snd); if (t.n && found.has(t.n) && k !== 'vend') return act(true); show();
   }
   const root = document.getElementById('ui'), N = (k = cur.k) => T.things[k], back = () => link(T.ui.back, A.away), head = (tag, name) => [tag && el('p', 'tag', tag), el('h2', '', name)];
@@ -96,11 +96,13 @@ export function createThings(A) {
   }
 
   /* ---------- 食材浮上來 ---------- */
+  // 手上的一點光：在你和東西中間，偏右上
+  const torch = (p, e, a) => { const c = Array.isArray(e) ? e : [e.x, e.y, e.z], m = v3.mix(p, c, 0.55); S.hand.p = v3.add(m, [(p[2] > c[2] ? -1 : 1) * 0.14, 0.18, 0]); to(S.hand, 'a', a, 0.9); };
   const bag = {}, food = (n) => (bag[n] ??= W.load('f' + n).catch(() => { bag[n] = null; return null; }));
   async function reveal(more = '') {
     cur.next = null; cur.done = true; const { t, o } = cur, n = t.n, C = CARDS[n], e = A.epoch, fresh = !found.has(n), parts = await food(n); if (e !== A.epoch) return;
-    const v = v3.sub(put(t.p, o), cam.eye), d = v3.len(v), wide = body.wide(), tn = Math.tan(body.shot.fov * Math.PI / 360), k = clamp(SIZE[n][1] / (0.44 * tn * Math.min(wide ? 0.80 : 0.62, W.aspect * (wide ? 0.58 : 0.90))), 0.34, d * 0.80);
-    if (parts) { const a = put(t.f, o), b = v3.mad(cam.eye, v3.norm(v), k); spin = { a, m: v3.add(v3.mix(a, b, 0.25), [0, 0.12, 0]), b, u: 0, ang: -30, n, lean: cam.eye[2] > b[2] ? 14 : -14 }; S.food = { parts, p: a, q: quat.id(), s: 0.001 }; const f = S.food; to(f, 's', 1, reduced ? 0.2 : 0.9, ease.back); to(spin, 'u', 1, reduced ? 0.2 : 1.25, ease.io); body.shot.d = k; S.hand.p = v3.add(v3.mix(b, cam.eye, 0.55), [0.10, 0.16, 0]); to(S.hand, 'a', 0.11, 0.9); }
+    const v = v3.sub(put(cur.at || t.p, o), cam.eye), d = v3.len(v), wide = body.wide(), tn = Math.tan(body.shot.fov * Math.PI / 360), k = clamp(SIZE[n][1] / (0.62 * tn * Math.min(wide ? 0.80 : 0.62, W.aspect * (wide ? 0.58 : 0.90))), 0.34, d * 0.80);
+    if (parts) { const a = put(t.f, o), b = v3.mad(cam.eye, v3.norm(v), k); spin = { a, m: v3.add(v3.mix(a, b, 0.25), [0, 0.12, 0]), b, u: 0, ang: -30, n, lean: cam.eye[2] > b[2] ? 14 : -14 }; S.food = { parts, p: a, q: quat.id(), s: 0.001 }; const f = S.food; to(f, 's', 1, reduced ? 0.2 : 0.9, ease.back); to(spin, 'u', 1, reduced ? 0.2 : 1.25, ease.io); body.shot.d = k; torch(b, cam.eye, 0.17); S.glow = 0; to(S, 'glow', 1.5, reduced ? 0.2 : 1.1, ease.out).then(() => { if (S.food === f) to(S, 'glow', 0.7, 1.6); }); }
     if (fresh) { found.add(n); A.save('localStorage', 'lane.found', [...found]); snd.note(cardNote(n) - 12, 0.42); snd.note(cardNote(n), 0.34, 0.16); snd.note(cardNote(n) + 7, 0.22, 0.36); buzz([12, 60, 18]); chip(); } else snd.note(cardNote(n) - 12, 0.26);
     const all = fresh && found.size === 22, i = [...found].indexOf(n) + 1; document.getElementById('live').textContent = `${Q.found(i)}，${C.food}`;
     panel(...head(fresh ? Q.found(i) : Q.again, C.food), el('p', 'card', C.name), more && lines('p', 'more', more), lines('p', 'taste', C.taste), fresh && i === 1 && lines('p', 'first', Q.first), btn(Q.keep, 'paper', () => { A.away(); if (all) setTimeout(full, 900); }));
@@ -115,17 +117,17 @@ export function createThings(A) {
   function talk() { const w = N(), hang = async () => { if (busy) return; busy = true; const e = A.epoch; snd.clink(0.9); await to(S.o, 'phone', 0, 0.5); if (e !== A.epoch) return; cur.hung = true; if (found.has(10)) { busy = false; return A.away(); } S.jig.phone = st.t; for (let i = 0; i < 3; i++) setTimeout(() => snd.clink(0.5 - i * 0.12), 200 + i * 130); await A.wait(0.75); busy = false; if (e === A.epoch) reveal(w.after); }; cur.next = hang; cur.done = false; panel(el('p', 'tag', w.name), lines('p', 'hand', A.loop?.phone() ?? T.loop.phone[0]), btn(w.hang, 'call', hang)); }
   // 心情販賣機：選一個像今晚的，瓶身上有一句話
   function choose() {
-    const w = N(), row = el('div', 'row'); T.signs.feel.forEach((f, i) => { const b = el('button', 'chip', f); b.type = 'button'; b.onclick = () => drop(i); row.append(b); }); cur.done = false; cur.next = null; to(S.o, 'vend', 0, 0.4); hide(); aimAt(cur.t.p, cur.t.r, cur.t.d); panel(el('h2', '', w.name), lines('p', '', w.line), row, back());
+    const w = N(), row = el('div', 'row'); T.signs.feel.forEach((f, i) => { const b = el('button', 'chip', f); b.type = 'button'; b.onclick = () => drop(i); row.append(b); }); cur.done = false; cur.next = null; to(S.o, 'vend', 0, 0.4); hide(); to(S.hand, 'a', 0.08, 0.4); aimAt(cur.t.p, cur.t.r, cur.t.d); panel(el('h2', '', w.name), lines('p', '', w.line), row, back());
   }
   async function drop(i) {
     if (busy) return; busy = true; const w = N(), e = A.epoch, t = cur.t; snd.ratchet(0.7); buzz(12); panel(); aimAt([1.86, -0.60, VEND[2]], 0.36, [-0.10, 0.18, 1]); await A.wait(0.55); if (e !== A.epoch) return; snd.unlatch(0.8); buzz([20, 40, 30]); await A.wait(0.35); if (e !== A.epoch) return; await to(S.o, 'vend', 1, 0.5, ease.out); if (e !== A.epoch) return; busy = false; cans++;
     const say2 = [el('p', 'tag', T.signs.feel[i]), lines('p', 'hand', w.cans[i])]; if (found.has(t.n) || cans === 1) { cur.next = () => (found.has(t.n) ? choose() : reveal()); return panel(...say2, btn(found.has(t.n) ? w.other : T.things.mail.more, 'call', () => cur.next()), back()); } reveal(w.cans[i]);
   }
-  const aimAt = (p, r, d) => { const q = body.closeup(put(p, cur.o), d, r); body.shot = q; body.go(q, 1.0); };
+  const aimAt = (p, r, d) => { Object.assign(cur, { at: p, ar: r, ad: d }); const q = body.closeup(put(p, cur.o), d, r); body.shot = q; body.go(q, 1.0); };
 
   /* ---------- 收起來 ---------- */
-  const hide = () => { const f = S.food; if (!f) return; const g = spin; to(f, 's', 0, 0.3).then(() => { if (S.food === f) { S.food = null; if (spin === g) spin = null; } }); to(S.hand, 'a', 0, 0.4); };
-  function close() { if (!cur) return null; const { t, k } = cur; cur = null; busy = false; hide(); root.classList.remove('close'); if (t.o) to(S.o, t.o, 0, 0.8); if (k === 'vend') to(S.o, 'vend', 0, 0.5); if (k === 'window') to(S, 'wipe', 0, 6); if (k === 'plate') to(S, 'plate', 0, 0.9, ease.io); const w = was; was = null; body.shot = null; return w; }
+  const hide = () => { const f = S.food; if (!f) return; const g = spin; to(f, 's', 0, 0.3).then(() => { if (S.food === f) { S.food = null; if (spin === g) spin = null; } }); to(S, 'glow', 0, 0.3); };
+  function close() { if (!cur) return null; const { t, k } = cur; cur = null; busy = false; hide(); to(S.hand, 'a', 0, 0.5); root.classList.remove('close'); if (t.o) to(S.o, t.o, 0, 0.8); if (k === 'vend') to(S.o, 'vend', 0, 0.5); if (k === 'window') to(S, 'wipe', 0, 6); if (k === 'plate') to(S, 'plate', 0, 0.9, ease.io); const w = was; was = null; body.shot = null; return w; }
   body.moved.add((d) => { if (cur) cur.o += d; if (was) was.x += d; if (spin) for (const q of ['a', 'm', 'b']) spin[q] = put(spin[q], d); });
 
   /* ---------- 碰一下 ---------- */
@@ -153,5 +155,5 @@ export function createThings(A) {
   }
   badge.onclick = list; chip();
   const poke = () => (cur?.next ? cur.next() : again());
-  return { get cur() { return cur; }, get busy() { return busy; }, found, pick, open, touch, again: poke, close, frame, list, count, L, resize() { if (cur) { const q = body.closeup(put(cur.t.p, cur.o), cur.t.d, cur.t.r); body.shot = q; body.go(q, 0.5); } } };
+  return { get cur() { return cur; }, get busy() { return busy; }, found, pick, open, touch, again: poke, close, frame, list, count, L, resize() { if (cur) { const q = body.closeup(put(cur.at || cur.t.p, cur.o), cur.ad || cur.t.d, cur.ar || cur.t.r); if (S.food) q.d = body.shot.d; body.shot = q; body.go(q, 0.5); } } };
 }

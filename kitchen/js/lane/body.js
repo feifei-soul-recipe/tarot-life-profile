@@ -10,7 +10,7 @@ const wrapPi = (a) => a - Math.round(a / TAU) * TAU;
 
 export function createBody(W, S, { snd, reduced, phone, root, act }) {
   const { cam, st } = W, me = { x: 0, y: EYE, z: -6.7, yaw: 0, pitch: 0 }, aim = { ...me }, keys = new Set(), mouse = { x: 0, y: 0 }, nod = { yaw: 0, pitch: 0 }, gyro = { yaw: 0, pitch: 0, h: null, p: 0, q: 0 };
-  let walk = null, drag = null, legs = 0, pace = 0, amp = 0, foot = 0, spin = 0, side = 0, lift = 0, fov = 0, neck = 1, tn = 0.5, fwd = [0, 0, 1], wheel = 0, jumps = 0, turned = 0;
+  let walk = null, drag = null, legs = 0, pace = 0, amp = 0, foot = 0, spin = 0, side = 0, lift = 0, fov = 0, neck = 1, tn = 0.5, fwd = [0, 0, 1], wheel = 0, jumps = 0, turned = 0, focus = 4, ap = 0.10;
   /* on：可以操作了；shot：正在靠近看一樣東西；slow：站在門前（手機轉得多，畫面只動一點）；ride：巷子自己在動，腳先不算；
      heavy：腳有多重；still：停了幾秒；far：一共走了幾公尺；roll：世界轉了多少，是 over（按鈕轉的）加上 turn（手機倒過來、系統又自己轉了畫面，補回去的）；inv：手機倒過來拿；keep：從哪個方向算起 */
   const B = { me, aim, on: false, shot: null, slow: false, ride: false, heavy: 0, still: 0, far: 0, stride: 0, push: 0, over: 0, turn: 0, roll: 0, inv: false, keep: null, felt: false, tap() {}, leave() {}, moved: new Set() };
@@ -65,8 +65,8 @@ export function createBody(W, S, { snd, reduced, phone, root, act }) {
     const F = B.shot ? B.shot.fov : W.aspect < 0.8 ? 62 : W.aspect < 1.3 ? 55 : 49, has = root.classList.contains('has-panel'); fov = fov ? fov + (F - fov) * ez : F; tn = Math.tan(fov * D2R / 2);
     side += ((has && wide() ? -0.36 : 0) - side) * ez; lift += ((B.shot && !wide() && has ? clamp(act.offsetHeight / innerHeight, 0, 0.44) : 0) - lift) * ez;
     const vw = m4.look(cam.eye, v3.add(cam.eye, fwd), v3.add(v3.mul(up0, Math.cos(B.roll)), v3.mul(rt, Math.sin(B.roll)))), pr = m4.persp(fov, W.aspect, 0.05, 40); pr[8] -= side; pr[9] -= lift; cam.vp = m4.mul(pr, vw);
-    cam.right = [vw[0], vw[4], vw[8]]; cam.up = [vw[1], vw[5], vw[9]]; cam.back = [vw[2], vw[6], vw[10]]; Object.assign(cam, { fwd, tn, side, lift }); cam.ap += ((B.shot ? 0.042 : 0.10) - cam.ap) * ez; cam.fd += (hit() - cam.fd) * (1 - Math.exp(-dt * (B.shot ? 6 : 3.5)));
-    Object.assign(S.me, { on: !B.shot, x: me.x, z: me.z, yaw, step: B.stride, amp: amp * (B.ride ? 0 : 1) });
+    cam.right = [vw[0], vw[4], vw[8]]; cam.up = [vw[1], vw[5], vw[9]]; cam.back = [vw[2], vw[6], vw[10]]; Object.assign(cam, { fwd, tn, side, lift }); ap += ((B.shot ? 0.075 : 0.10) - ap) * ez; focus += (hit() - focus) * (1 - Math.exp(-dt * (B.shot ? 6 : 3.5))); cam.ap = ap; cam.fd = focus;   // 引擎每一格會把焦距改回廚房的，這裡再蓋過去
+    Object.assign(S.me, { on: !B.shot || !!B.shot.self, x: me.x, z: me.z, yaw, step: B.stride, amp: amp * (B.ride ? 0 : 1) });
   };
   B.ray = (x, y) => { const nx = (x / innerWidth * 2 - 1 - side) * tn * W.aspect, ny = (1 - y / innerHeight * 2 - lift) * tn; return v3.norm(v3.add(v3.add(v3.mul(cam.right, nx), v3.mul(cam.up, ny)), fwd)); };
 
