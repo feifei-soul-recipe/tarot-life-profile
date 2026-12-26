@@ -17,6 +17,11 @@
 .spot span { padding: 6px 13px 7px; border-radius: 3px; background: rgba(11, 8, 7, .62); color: var(--ivory); font: 500 16px/1.4 var(--serif); letter-spacing: .10em; text-indent: .10em; white-space: nowrap; }
 .spot i { width: 9px; height: 9px; border-radius: 50%; background: #ffe2b8; box-shadow: 0 0 0 5px rgba(255, 214, 160, .20), 0 0 16px 4px rgba(255, 196, 130, .42); }
 @media (hover: hover) { .spot:hover span { background: rgba(66, 51, 43, .94); } .spot:hover i { box-shadow: 0 0 0 8px rgba(255, 214, 160, .30), 0 0 18px 6px rgba(255, 196, 130, .55); } }
+/* 小東西的光點：比較小、比較淡，走近才亮 */
+.spot.glint i { width: 7px; height: 7px; background: #ffeacb; box-shadow: 0 0 0 4px rgba(255, 220, 172, .14), 0 0 12px 3px rgba(255, 200, 138, .30); }
+/* 招牌的字反過來的那一圈，浮著的名字也跟著反 */
+.mirrored .spot span { transform: scaleX(-1); }
+#ui.over { cursor: pointer; }
 @media (prefers-reduced-motion: no-preference) { .spot i { animation: breathe 2.8s ease-in-out infinite; } @keyframes breathe { 50% { transform: scale(.72); opacity: .7; } } }
 
 .turn { position: absolute; top: 50%; margin-top: -23px; z-index: 2; background: rgba(11, 8, 7, .42); transition: opacity .3s; }
@@ -24,6 +29,17 @@
 #right { right: max(8px, env(safe-area-inset-right)); }
 .turn:disabled { opacity: 0; pointer-events: none; }
 .has-panel .turn { opacity: 0; pointer-events: none; }
+
+/* 往前走：按住畫面也可以，這顆是給不方便按住畫面的人。#offer 是過關要用的按鈕，出現時先讓位 */
+#walk, #offer { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 18px); transform: translateX(-50%); z-index: 2; }
+#walk { min-height: 50px; min-width: 132px; padding: 10px 24px; font-size: 16px; background: rgba(11, 8, 7, .46); transition: opacity .3s, background .2s; }
+#walk.held { transform: translateX(-50%) scale(.97); }
+.on-title #walk, .has-panel #walk, .has-offer #walk { opacity: 0; pointer-events: none; }
+.lane:not(.on-title):not(.has-panel) .stage { padding-bottom: calc(env(safe-area-inset-bottom) + 88px); }
+.bag { width: auto; min-width: 46px; padding: 0 14px; border-radius: 999px; font: 500 15px/1 var(--sans); font-variant-numeric: tabular-nums; }
+/* 手機倒過來拿的時候，字也倒過來，才讀得到 */
+.upside #say { transform: rotate(180deg); }
+.upside #act .place { transform: rotate(180deg); }
 
 /* 站在門前 */
 .lane .stage { pointer-events: none; }
@@ -33,6 +49,19 @@
 .place p { font: 500 17px/1.7 var(--serif); }
 .place .tag { font: 500 14px/1.5 var(--sans); color: var(--him); }
 .place .btn { margin-top: 14px; }
+.place .hand { font: 400 22px/1.7 var(--hand); }
+.place .card { font: 500 16px/1.4 var(--serif); color: var(--him); }
+.place .taste, .place .more { font-size: 17px; }
+.place .more { color: var(--soft); }
+.place .first { margin-top: 4px; font: 400 15px/1.6 var(--sans); color: var(--soft); }
+.place h2.big { line-height: 1.6; }
+.place .row { margin-top: 12px; }
+/* 巷口的鎖：六個圈，等六樣材料 */
+.six { display: flex; justify-content: center; gap: 8px; margin: 14px 0 6px; }
+.six span { display: grid; place-content: center; width: 50px; height: 50px; border: 1px dashed rgba(248, 244, 239, .46); border-radius: 50%; font: 500 13px/1.25 var(--sans); text-align: center; word-break: break-all; padding: 0 9px; transition: border-color .4s, background .4s; }
+.six .in { border: 1px solid var(--him); background: rgba(230, 180, 171, .16); }
+.key { gap: 6px; }
+.key .dates { margin-top: 6px; }
 .lane .link { min-width: 88px; }
 @media (max-width: 719px), (max-aspect-ratio: 11/10) { .lane.has-panel .scrim { height: calc(var(--panel, 220px) + 110px); background: linear-gradient(to top, rgba(11, 8, 7, .92), rgba(11, 8, 7, .70) calc(100% - 150px), rgba(11, 8, 7, 0)); } }
 
@@ -46,6 +75,13 @@
 .leaf li { border-bottom: 1px solid rgba(150, 64, 46, .36); }
 .leaf li button { display: grid; grid-template-columns: 5em 1fr; gap: 10px; align-items: center; width: 100%; min-height: 54px; padding: 8px 0; border: 0; background: none; color: var(--ink); text-align: left; font: 400 16px/1.5 var(--sans); cursor: pointer; }
 .leaf li b { font: 600 18px/1.4 var(--serif); color: #8a3527; }
+/* 二十二樣材料：找到的寫名字，還沒找到的留一句提示 */
+.leaf .stock { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+.leaf .stock li > * { display: grid; grid-template-columns: auto; align-content: center; gap: 0; width: 100%; min-height: 58px; padding: 7px 0; font: 400 14px/1.5 var(--sans); }
+.leaf .stock b { font-size: 17px; }
+.leaf .stock b:only-child, .leaf .stock li:not(.has) b { display: none; }
+.leaf .stock li:not(.has) span { color: rgba(56, 42, 36, .72); }
+.leaf .stock .has span { color: rgba(56, 42, 36, .80); }
 .leaf .find { display: flex; gap: 20px; font: 500 15px/1.5 var(--sans); }
 .leaf a { display: inline-flex; align-items: center; min-height: 44px; color: #8a3527; text-underline-offset: 4px; }
 .leaf .fine { font: 400 14px/1.6 var(--sans); color: rgba(56, 42, 36, .76); }

@@ -4,30 +4,49 @@
 import { LIT, VS } from '../shaders.js';
 import { v3, quat, m4, clamp, mix, smooth } from '../world.js';
 
-const ZW = -1.905, GY = -1.02, TOP = 4.3;                                   // 牆面、巷子的地面、牆頂
+export const ZW = -1.905, GY = -1.02, TOP = 4.3, ZB = -7.9;                 // 牆面、巷子的地面、牆頂；ZB：對面那排房子的牆（只有配方巷大廳看得到）
 const HOLE = [-0.41, 0.53, GY, 1.18], WIN = [-1.285, -0.585, 0.185, 1.135], SHUT = [1.42, 3.7, GY, 1.32];   // 門洞、窗洞、鐵捲門
 const GLASS = [-0.235, 0.355, 0.006, 1.002], LEAF = [-0.343, 0.463], PANE = [-1.235, -0.635, 0.24, 1.08];
 const EAVE = { x0: -1.62, x1: 1.24, y0: 1.66, y1: 1.47, z: -2.66, pitch: 0.076 };                            // 鐵皮雨遮
 
 /* ---------- 著色器 ----------
-   HALL：配方巷大廳（js/lane/）才會打開的段落：多幾扇亮著的窗、兩盞壁燈、水窪、遠處的霧。第二夜不會用到 */
+   HALL：配方巷大廳（js/lane/）才會打開的段落：對面的房子、會重複出現的巷子、真的倒影。第二夜不會用到 */
 const COMMON = LIT + `
 const float ZW=${ZW.toFixed(3)},GY=${GY.toFixed(2)};
 uniform sampler2D tTI,tNo;uniform vec4 uRa,uRb,uGap;uniform vec3 uGa,uGb,uStP,uStC,uSky;uniform float uRain,uOpen,uWet;uniform mat4 uVPx;
+#ifdef HALL
+const float ZB=${ZB.toFixed(3)};
+uniform vec4 uOr,uRs[3],uMk[7],uPud,uMist,uRo,uRp[4],uMan[3],uLb[6],uSha;uniform vec3 uGs[3],uLbC[6],uGo;uniform vec2 uCut,uStL[4];uniform float uZo,uCard,uMir,uShine,uFlp;uniform sampler2D tC,tRf;uniform mat4 uVPr;
+// 巷子會繞回來，同一段會重複出現。gO：這一點屬於哪一段；LOC：換成那一段自己的座標
+float gO=0.;float org(float x){return x>uOr.y?uOr.z:x<uOr.x?uOr.w:0.;}
+#define LOC(p) ((p)-vec3(gO,0.,0.))
+// 迷惘那一圈，字左右相反。一張大圖橫的分成 uFlp 格，每一格自己翻
+vec2 tu(vec2 u){float a=u.x*uFlp,b=floor(a);return uFlp>0.?vec2((b+1.-a+b)/uFlp,u.y):u;}
+#else
+#define LOC(p) (p)
+#define tu(u) (u)
+#endif
 vec3 h3(vec2 p){vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));a+=dot(a,a.yzx+33.33);return fract((a.xxy+a.yzz)*a.zyx);}
 vec3 edge(vec3 a,vec3 b){float c=clamp(dot(a,b),-.9999,.9999);return cross(a,b)*(acos(c)*inversesqrt(1.-c*c));}
 // 一塊長方形的光（門上的玻璃、窗），照在 P 上有幾成
 float rect(vec3 P,vec3 N,vec4 r){float d=ZW-P.z;if(d<.003)return 0.;vec3 a=normalize(vec3(r.x-P.x,r.z-P.y,d)),b=normalize(vec3(r.y-P.x,r.z-P.y,d)),c=normalize(vec3(r.y-P.x,r.w-P.y,d)),e=normalize(vec3(r.x-P.x,r.w-P.y,d));return max(0.,dot(edge(a,b)+edge(b,c)+edge(c,e)+edge(e,a),N))*.15915;}
 float inbox(vec2 p,vec4 r,float s){vec2 a=smoothstep(vec2(-s),vec2(s),p-r.xz)*smoothstep(vec2(-s),vec2(s),r.yw-p);return a.x*a.y;}
 // 路燈：被雨遮擋住的地方是暗的
-vec3 street(vec3 P,out vec3 L){vec3 d=uStP-P;float d2=dot(d,d);L=d*inversesqrt(d2);float t=(1.56-P.y)/max(d.y,.05);float s=1.;if(t>0.&&t<1.){vec2 q=P.xz+d.xz*t;s=1.-inbox(q,vec4(${EAVE.x0.toFixed(2)},${EAVE.x1.toFixed(2)},${EAVE.z.toFixed(2)},ZW+.1),.10+.10*t);}return uStC*s/d2;}
+vec3 street(vec3 P,out vec3 L){
+#ifdef HALL
+ vec3 c=vec3(0.),A=vec3(0.,1e-5,0.);for(int i=0;i<4;i++){float k=uStL[i].y;if(k<.002)continue;vec3 d=vec3(uStL[i].x-gO,uStP.yz)-P;float d2=dot(d,d);if(d2>190.)continue;float t=(1.56-P.y)/max(d.y,.05),s=1.;if(t>0.&&t<1.){vec2 q=P.xz+d.xz*t;s=1.-inbox(q,vec4(${EAVE.x0.toFixed(2)},${EAVE.x1.toFixed(2)},${EAVE.z.toFixed(2)},ZW+.1),.10+.10*t);}vec3 q=uStC*(k*s/d2);c+=q;A+=d*(inversesqrt(d2)*q.g);}L=normalize(A);return c;
+#else
+ vec3 d=uStP-P;float d2=dot(d,d);L=d*inversesqrt(d2);float t=(1.56-P.y)/max(d.y,.05);float s=1.;if(t>0.&&t<1.){vec2 q=P.xz+d.xz*t;s=1.-inbox(q,vec4(${EAVE.x0.toFixed(2)},${EAVE.x1.toFixed(2)},${EAVE.z.toFixed(2)},ZW+.1),.10+.10*t);}return uStC*s/d2;
+#endif
+}
 // 門打開以後，燈光從門縫照出來
 vec3 beam(vec3 P,out vec3 L){vec3 c=lamp(P,L);if(P.z>ZW||uOpen<.001)return vec3(0.);float t=(-1.87-P.z)/(uLP.z-P.z);vec2 q=mix(P.xy,uLP.xy,t);return c*inbox(q,uGap,.012+.03*t);}
 float ggx(vec3 N,vec3 V,vec3 L,float r,float f0){float a=max(r*r,.002);vec3 H=normalize(L+V);float nl=max(dot(N,L),0.),nv=max(dot(N,V),.03),nh=max(dot(N,H),0.),vh=max(dot(V,H),0.),k=(r+1.)*(r+1.)*.125;float F=f0+(1.-f0)*pow(1.-vh,5.);return F*D(nh,a*a)/((nv*(1.-k)+k)*(nl*(1.-k)+k)*4.)*nl;}
 vec2 scr(vec3 Q){vec4 c=uVPx*vec4(Q,1.);return c.xy/max(c.w,.05)*.5+.5;}
 vec3 inside(vec2 u,float l){return textureLod(tTI,clamp(u,.004,.996),l).rgb;}
 #ifdef HALL
-uniform vec4 uRs[3],uMk[5],uPud;uniform vec3 uGs[3],uLb[2],uLbC[2];uniform float uCard;uniform sampler2D tC;
+// 對面販賣機亮著的那一塊
+float rectB(vec3 P,vec3 N,vec4 r){float d=P.z-uZo;if(d<.003)return 0.;vec3 a=normalize(vec3(r.x-P.x,r.z-P.y,-d)),b=normalize(vec3(r.y-P.x,r.z-P.y,-d)),c=normalize(vec3(r.y-P.x,r.w-P.y,-d)),e=normalize(vec3(r.x-P.x,r.w-P.y,-d));return max(0.,-dot(edge(a,b)+edge(b,c)+edge(c,e)+edge(e,a),N))*.15915;}
 #endif
 // 屋裡的光照在 P 上：門、窗、門縫
 vec3 warm(vec3 P,vec3 N,vec3 V,float r,float f0,float ao,out vec3 sp){vec3 e=uGa*rect(P,N,uRa)+uGb*rect(P,N,uRb),L;vec3 b=beam(P,L);sp=b*ggx(N,V,L,r,f0);
@@ -35,21 +54,43 @@ vec3 warm(vec3 P,vec3 N,vec3 V,float r,float f0,float ao,out vec3 sp){vec3 e=uGa
 
 #ifdef HALL
  for(int i=0;i<3;i++){vec4 R=uRs[i];if(abs(P.x-(R.x+R.y)*.5)>5.5)continue;float d=ZW-P.z,cl=smoothstep(.10,.55,d);e+=uGs[i]*rect(P,N,R)*cl;vec3 rf=reflect(-V,N);vec2 q=rf.z>.02?P.xy+rf.xy*d/rf.z:P.xy+rf.xy*9.;vec3 T=vec3(clamp(q,R.xz,R.yw),ZW)-P;float t2=dot(T,T);T*=inversesqrt(t2);float w=(R.y-R.x)*(R.w-R.z)*max(T.z,0.)/(t2+.05);sp+=uGs[i]*w*ggx(N,V,T,clamp(r+.30/sqrt(t2+.2),.05,1.),f0)*cl;}
- for(int i=0;i<2;i++){vec3 l=uLb[i]-P;float d2=dot(l,l);l*=inversesqrt(d2);vec3 k=uLbC[i]*smoothstep(.10,.70,l.y)/max(d2,.05);e+=k*max(dot(N,l),0.);sp+=k*ggx(N,V,l,max(r,.12),f0);}
+ if(abs(P.x-(uRo.x+uRo.y)*.5)<6.){float d=P.z-uZo;e+=uGo*rectB(P,N,uRo);vec3 rf=reflect(-V,N);vec2 q=rf.z<-.02?P.xy-rf.xy*d/rf.z:P.xy+rf.xy*9.;vec3 T=vec3(clamp(q,uRo.xz,uRo.yw),uZo)-P;float t2=dot(T,T);T*=inversesqrt(t2);float w=(uRo.y-uRo.x)*(uRo.w-uRo.z)*max(-T.z,0.)/(t2+.05);sp+=uGo*w*ggx(N,V,T,clamp(r+.30/sqrt(t2+.2),.05,1.),f0)*step(.003,d);}
+ // 小燈：0、1、5 釘在牆上（後門、布告欄、米行），中間三盞會動（電話亭、手邊的光、巷口）。w=1 是有燈罩的，只照下面
+ for(int i=0;i<6;i++){vec3 l=uLb[i].xyz-P;if(i>1&&i<5)l.x-=gO;float d2=dot(l,l);if(d2>(i!=4?34.:520.)||uLbC[i].g<.0005)continue;l*=inversesqrt(d2);vec3 k=uLbC[i]*mix(1.,smoothstep(.10,.70,l.y),uLb[i].w)/max(d2,.05);e+=k*max(dot(N,l),0.);sp+=k*ggx(N,V,l,max(r,.12),f0);}
 #endif
  sp*=ao;return e*ao+b*max(dot(N,L),0.);}
 `;
 
 export const FS_OUT = COMMON + `
 in vec3 vW,vN;in vec2 vU;in vec4 vC;in float vS;out vec4 o;uniform sampler2D tG,tP,tK;
+#ifdef HALL
+uniform float uOn;
+#endif
 #ifdef TEX
 uniform sampler2D tA,tN;uniform float uNS,uRg,uMetal;
+#ifdef HALL
+uniform float uKeep;
+#endif
 #endif
 // 雨打在積水上：一圈一圈
 vec2 rings(vec2 p,float s,float sd){vec2 q=p*s,c=floor(q),a=vec2(0.);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=c+vec2(x,y);vec3 h=h3(g+sd);float T=uT*(.85+.5*h.z)+h.x*9.,n=floor(T),t=T-n;vec3 k=h3(g+n*7.13+sd);if(k.z>uRain)continue;vec2 d=(q-g-.2-.6*k.xy);float l=length(d)+1e-4,w=(l-t*1.05);a+=d/l*sin(w*34.)*exp(-w*w*70.)*(1.-t)*(1.-t);}return a;}
 void main(){
- vec3 V=normalize(uEye-vW),N=normalize(vN),P=vW;if(!gl_FrontFacing)N=-N;float ao=vC.a,r=.6,f0=.04,tr=0.;vec3 alb=pow(vC.rgb,vec3(2.2)),em=vec3(0.);int m=int(vS*255.+.5);float px=length(fwidth(P));
+
+#ifdef HALL
+ if(vW.x<uCut.x||vW.x>uCut.y)discard;gO=org(vW.x);
+#endif
+ vec3 V=normalize(uEye-vW),N=normalize(vN),P=LOC(vW);
+#ifdef HALL
+ // 正面看面的方向，不看點的順序：倒影是翻過來畫的，順序會相反
+ vec3 Ng=cross(dFdx(vW),dFdy(vW));if(dot(Ng,V)<0.)Ng=-Ng;if(dot(N,Ng)<0.)N=-N;vec3 N0=N;
+#else
+ if(!gl_FrontFacing)N=-N;
+#endif
+ float ao=vC.a,r=.6,f0=.04,tr=0.;vec3 alb=pow(vC.rgb,vec3(2.2)),em=vec3(0.);int m=int(vS*255.+.5);float px=length(fwidth(P));
 #ifdef TEX
+#ifdef HALL
+ if(vW.y<uKeep)discard;                                                             // 人影只借用頭：脖子以下是大衣
+#endif
  alb=texture(tA,vU).rgb*pow(vC.rgb*2.,vec3(2.2))*.62;vec3 nr=texture(tN,vU).rgb;vec3 p1=dFdx(P),p2=dFdy(P);vec2 t1=dFdx(vU),t2=dFdy(vU);vec3 c2=cross(p2,N),c1=cross(N,p1),T=c2*t1.x+c1*t2.x,B=c2*t1.y+c1*t2.y;float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));vec2 mm=(nr.xy*2.-1.)*uNS;N=normalize(T*im*mm.x+B*im*mm.y+N*sqrt(max(.05,1.-dot(mm,mm))));r=clamp(nr.b*uRg*.80,.10,1.);f0=mix(.04,.5,uMetal);
 #else
  if(m==0){ // 二丁掛：小口磚，一塊一塊顏色、角度都差一點
@@ -57,7 +98,11 @@ void main(){
   vec3 a=mix(vec3(.150,.098,.066),vec3(.215,.165,.118),k.x);a=mix(a,vec3(.120,.115,.088),step(.80,k.y)*.8);a*=.80+.34*k.z;vec3 no=texture(tNo,vU*1.7).rgb,n2=texture(tNo,vU*7.1).rgb;a*=.70+.62*no.r;a=mix(a,a*vec3(.50,.56,.50),smoothstep(.50,.74,no.g+.20*(1.-smoothstep(GY,GY+.9,P.y))));
   float bev=smoothstep(.0035,.0,d)*g;vec2 bn=e.x<e.y?vec2(sign(f.x),0.):vec2(0.,sign(f.y));vec2 tl=(k.xy-.5)*.085+(n2.xy-.5)*.22+bn*bev*.75;N=normalize(vec3(-tl.x,-tl.y,-1.)*vec3(-1.,-1.,1.));alb=mix(vec3(.052,.050,.046)*(.7+.6*n2.b),a,g);r=mix(.85,.20+.26*k.z+.20*n2.r,g);ao*=mix(.62,1.,g);
   // 雨水順著牆往下流的痕跡（雨遮下面比較乾）
-  float dry=inbox(P.xy,vec4(${EAVE.x0.toFixed(2)},${EAVE.x1.toFixed(2)},-9.,1.62),.10);r=mix(r*mix(1.,.62,uWet),r,dry);alb*=mix(.72,1.,dry);ao*=mix(1.,.55+.45*smoothstep(0.,.5,1.62-P.y),dry)*(.55+.45*smoothstep(0.,.30,P.y-GY));}
+  float dry=inbox(P.xy,vec4(${EAVE.x0.toFixed(2)},${EAVE.x1.toFixed(2)},-9.,1.62),.10);
+#ifdef HALL
+  if(N0.z>0.){N.z=-N.z;dry=0.;}
+#endif
+  r=mix(r*mix(1.,.62,uWet),r,dry);alb*=mix(.72,1.,dry);ao*=mix(1.,.55+.45*smoothstep(0.,.5,1.62-P.y),dry)*(.55+.45*smoothstep(0.,.30,P.y-GY));}
  else if(m==2){ // 水泥、抿石子：台階、窗台、牆上的橫梁
   vec3 no=texture(tNo,vU*.9).rgb,n2=texture(tNo,vU*5.3).rgb;alb*=.62+.55*no.r+.35*(n2.g-.5);N=normalize(N+(n2.rgb-.5)*.20);r=.50+.25*n2.b-.24*uWet*step(.5,N.y);f0=.035;}
  else if(m==3){ // 木頭：順著長邊的紋路
@@ -67,34 +112,73 @@ void main(){
  else if(m==6){vec3 no=texture(tNo,vU*2.3).rgb;alb*=.70+.55*no.r;N=normalize(N+(texture(tNo,vU*11.).rgb-.5)*.10);r=.62;}
  else if(m==7){float v=abs(vU.x-.5)*2.;alb*=.70+.45*texture(tNo,vU*vec2(3.,.6)).r;r=.30;f0=.045;tr=.55;ao*=mix(.75,1.,v);}
  else if(m==8){r=.35;f0=.05;alb*=.75+.5*texture(tNo,vU*1.7).g;}
- else if(m==9){vec4 t=texture(tP,vU);alb=pow(t.rgb,vec3(2.2))*.80;r=.26;f0=.05;}
- else if(m==10){vec4 t=texture(tK,vU);alb=t.rgb;if(t.a<.5)discard;r=.90;f0=.02;tr=.10;}
+ else if(m==9){vec4 t=texture(tP,tu(vU));alb=pow(t.rgb,vec3(2.2))*.80;r=.26;f0=.05;}
+ else if(m==10){vec4 t=texture(tK,tu(vU));alb=t.rgb;if(t.a<.5)discard;r=.90;f0=.02;tr=.10;}
+#ifdef HALL
+ else if(m==14){ // 馬賽克磚：五公分見方，一塊一塊深淺不同，縫裡卡著灰
+  vec2 q=vU/.052,id=floor(q),f=(fract(q)-.5)*.052;vec3 k=h3(id+1.3),no=texture(tNo,vU*.33).rgb,n2=texture(tNo,vU*4.7).rgb;vec2 e=.026-.0021-abs(f);float d=min(e.x,e.y),g=mix(smoothstep(-.0008-px*.5,.0010+px*.5,d),.86,smoothstep(.010,.028,px));
+  alb*=(.74+.40*k.x)*(.72+.46*no.r);alb=mix(alb,alb*vec3(.60,.63,.56),smoothstep(.52,.84,no.g+.24*(1.-smoothstep(GY,GY+1.1,P.y))));alb*=mix(1.,.66+.5*texture(tNo,vec2(vU.x*1.9,vU.y*.10)).b,.8);alb=mix(alb*vec3(.62,.60,.56),alb,g);N=normalize(N+vec3((k.xy-.5)*.07,0.));r=mix(.80,.20+.22*k.z+.22*n2.r,g);ao*=mix(.84,1.,g)*(.62+.38*smoothstep(0.,.35,P.y-GY));}
+ else if(m==15){ // 水溝蓋：一條一條的鐵
+  float s=abs(fract(vU.y/.036)-.5),b=abs(vU.x),rim=smoothstep(.128,.134,b),hole=(1.-smoothstep(.15,.19,s))*(1.-rim)*step(.006,abs(b-.064));alb*=mix(.7+.5*texture(tNo,vU*3.).r,.03,hole);r=mix(.34,.9,hole);f0=mix(.22,.0,hole);ao*=1.-.8*hole;}
+ else if(m==13)alb=pow(texture(tP,tu(vU)).rgb*vC.rgb,vec3(2.2))*.7;
+ if(m==5&&N0.z>0.)N.z=-N.z;
+#endif
 #endif
  vec3 c;
 #ifndef TEX
  if(m==1){ // 濕的水泥地
-  vec3 a=texture(tG,P.xz/1.55).rgb,b=texture(tG,P.zx/.47+.31).rgb,no=texture(tNo,P.xz*.10+.2).rgb;float lo=a.b*.62+b.b*.10+no.r*.34;float cov=inbox(P.xz,vec4(${EAVE.x0.toFixed(2)},${EAVE.x1.toFixed(2)},${EAVE.z.toFixed(2)},ZW+.1),.05),pud=smoothstep(.565,.49,lo)*(1.-.75*cov);
-  
 #ifdef HALL
-  float pk=length((P.xz-uPud.xy)/uPud.zw+(no.xy-.5)*.9);lo-=.46*smoothstep(1.15,.80,pk);pud=max(pud,smoothstep(.565,.49,lo));
+  vec2 gp=vU;
+#else
+  vec2 gp=P.xz;
 #endif
-  float dist=length(uEye-P),far=smoothstep(2.,7.,dist);vec2 n=((a.xy*2.-1.)*.42+(b.xy*2.-1.)*.30)*(1.-pud)*(1.-.45*far);vec2 rg=(rings(P.xz,5.2,0.)*.55+rings(P.xz,8.7,31.)*.32)*(1.-cov)*(1.-.55*far);n+=rg*mix(.05,.20,pud);N=normalize(vec3(n.x,1.,n.y));
-  alb=mix(vec3(.078,.072,.064),vec3(.030,.029,.027),pud)*(.65+.70*no.g);r=mix(.30+.22*b.b,.045,pud);f0=mix(.030,.034,pud);vec3 sp;ao=.55+.45*smoothstep(0.,.45,ZW-P.z);vec3 e=warm(P,N,V,max(r,.16),.02,ao,sp);vec3 L;vec3 st=street(P,L);
+  vec3 a=texture(tG,gp/1.55).rgb,b=texture(tG,gp.yx/.47+.31).rgb,no=texture(tNo,gp*.10+.2).rgb;float lo=a.b*.62+b.b*.10+no.r*.34;float cov=inbox(P.xz,vec4(${EAVE.x0.toFixed(2)},${EAVE.x1.toFixed(2)},${EAVE.z.toFixed(2)},ZW+.1),.05),pud=smoothstep(.565,.49,lo)*(1.-.75*cov);
+#ifdef HALL
+  float pk=length((P.xz-uPud.xy)/uPud.zw+(no.xy-.5)*.9);lo-=.46*smoothstep(1.15,.80,pk);pud=max(max(pud,smoothstep(.565,.49,lo)),uMir);cov*=1.-uMir;
+#endif
+  float dist=length(uEye-vW),far=smoothstep(2.,7.,dist);vec2 n=((a.xy*2.-1.)*.42+(b.xy*2.-1.)*.30)*(1.-pud)*(1.-.45*far);vec2 rg=(rings(gp,5.2,0.)*.55+rings(gp,8.7,31.)*.32)*(1.-cov)*(1.-.55*far);n+=rg*mix(.05,.20,pud);
+#ifdef HALL
+  n*=1.-.92*uMir;for(int i=0;i<4;i++)if(uRp[i].w>.001){vec2 q=vW.xz-uRp[i].xy;float l=length(q)+1e-4,w=l-uRp[i].z*.62;n+=q/l*sin(w*30.)*exp(-w*w*42.)*uRp[i].w*mix(.35,1.,pud)*.16;}   // 腳踩下去的漣漪
+#endif
+  N=normalize(vec3(n.x,1.,n.y));
+#ifdef HALL
+  float pd=mix(pud,.45,.55*far);alb=mix(vec3(.066,.062,.056),vec3(.032,.031,.029),pd)*(.65+.70*no.g);r=mix(.30+.22*b.b,.07,pud);
+#else
+  alb=mix(vec3(.078,.072,.064),vec3(.030,.029,.027),pud)*(.65+.70*no.g);r=mix(.30+.22*b.b,.045,pud);
+#endif
+  f0=mix(.030,.034,pud);vec3 sp;ao=.55+.45*smoothstep(0.,.45,ZW-P.z);
+#ifdef HALL
+  ao*=.60+.40*smoothstep(0.,.45,P.z-ZB);for(int i=0;i<3;i++)ao*=1.-uMan[i].w*exp(-dot(vW.xz-uMan[i].xy,vW.xz-uMan[i].xy)/(uMan[i].z*uMan[i].z));     // 腳邊的影子
+#endif
+  vec3 e=warm(P,N,V,max(r,.16),.02,ao,sp);vec3 L;vec3 st=street(P,L);
+#ifdef HALL
+  // 光在背後的時候，自己的影子長長地鋪在前面：人的身體，和一把傘
+  if(uSha.w>.001){float s=(vW.x-uSha.x)*sign(uSha.z),l=abs(uSha.z),k=clamp(s/l,0.,1.),z=abs(vW.z-uSha.y),w=mix(.13,.30,k),b=smoothstep(w+.04+.14*k,w-.05,z)*smoothstep(-.05,.10,s)*smoothstep(l*.88,l*.80,s),h=length(vec2((s-l*.90)/(l*.12),z/.74));b=max(b,smoothstep(1.20,.80,h));e*=1.-b*uSha.w;sp*=1.-b*uSha.w;}
+#endif
+
+#ifdef HALL
+  c=alb*(uSky*2.*ao+st*max(L.y,0.)+e*1.0)+st*ggx(normalize(vec3(N.x*.5,1.,N.z*.5)),V,L,max(r,.26),f0)*(1.-uMir);
+#else
   c=alb*(uSky*2.*ao+st*max(L.y,0.)+e*1.0)+st*ggx(N,V,L,max(r,.10),f0)*1.6;
+#endif
+#ifdef HALL
+  // 倒影：整條巷子倒過來真的畫過一次（tRf），這裡照著水面的起伏去看它
+  {vec3 h=normalize(vec3(V.x,0.,V.z)+1e-4),re=vec3(0.);float ws=0.,sr=mix(mix(.075,.016,pud),.0008,uMir),lod=mix(mix(4.6,2.9,pud),0.,uMir),j=(ign(gl_FragCoord.xy+uFr*3.1)-.5)*(1.-.6*pud);
+  for(int i=0;i<6;i++){float k=(float(i)-2.5+j)/2.5,w=exp(-k*k*1.4);vec3 Nn=normalize(N+h*k*sr*2.2),R=reflect(-V,Nn);R.y=abs(R.y)+.01;float t=clamp(R.z>0.?(ZW-P.z)/max(R.z,.08):(ZB-P.z)/min(R.z,-.08),.25,7.);vec3 Q=vW+R*t;vec4 q=uVPr*vec4(Q.x,2.*GY-Q.y,Q.z,1.);vec2 u=q.xy/max(q.w,.05)*.5+.5;float F=f0+(1.-f0)*pow(1.-max(dot(V,Nn),0.),5.);re+=textureLod(tRf,clamp(u,.003,.997),lod).rgb*mix(F*mix(1.5,2.1,pud),.80,uMir)*w;ws+=w;}
+  c=c*mix(1.,.30,uMir)+(re/ws*mix(ao,1.,uMir)+sp*.30*(1.-uMir))*uShine;}
+#else
   // 倒影：沿著視線的方向上下拉長，像濕地上看到的燈
   vec3 h=normalize(vec3(V.x,0.,V.z)),re=vec3(0.);float ws=0.,sr=mix(.115,.020,pud),j=ign(gl_FragCoord.xy+uFr*3.1)-.5;
   for(int i=0;i<7;i++){float k=(float(i)-3.+j)/3.,w=exp(-k*k*1.4);vec3 Nn=normalize(N+h*k*sr*2.2),R=reflect(-V,Nn);R.z=max(R.z,.04);R.y=abs(R.y);vec3 Q=P+R*((ZW-P.z)/R.z);float up=1.-smoothstep(1.38,1.62,Q.y)*step(${EAVE.x0.toFixed(2)},Q.x)*step(Q.x,${EAVE.x1.toFixed(2)});vec2 u=scr(Q);float lod=mix(3.4,1.3,pud);vec3 q=inside(u,lod);
-#ifdef HALL
-   float sf=mix(.16,.03,pud);for(int g=0;g<3;g++)q+=uGs[g]*.42*inbox(Q.xy,uRs[g],sf)*(.72+.28*step(.12,abs(fract((Q.x-uRs[g].x)/(uRs[g].y-uRs[g].x)*2.)-.5)));
-#endif
    float dr=inbox(Q.xy,vec4(${LEAF[0]},${LEAF[1]},-.905,1.105),.012),gl=inbox(Q.xy,vec4(${GLASS.join(',')}),.012),gp=inbox(Q.xy,uGap,.015)*step(.001,uOpen);vec3 shut=mix(vec3(.010,.007,.004),q*vec3(.80,.78,.72)+uGa*.10,gl);q=mix(q,mix(shut,q,gp),dr);q=mix(q,q*.4,(1.-dr)*step(Q.y,1.15)*0.);
    float F=f0+(1.-f0)*pow(1.-max(dot(V,Nn),0.),5.);re+=q*up*F*w;ws+=w;}
   c+=re/ws*mix(1.5,2.1,pud)*ao+sp*.35;
+#endif
 #ifdef HALL
   // 水窪裡映出來的牌：跟著漣漪晃
-  if(uCard>.001){vec2 q=(P.xz-uPud.xy+n*.030+vec2(sin(uT*1.3+P.z*17.),cos(uT*1.1+P.x*15.))*.0045)/vec2(.50,.86);q=vec2(-q.x,q.y)+.5;if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){vec3 k=pow(texture(tC,vec2(q.x,1.-q.y)).rgb,vec3(2.2));vec2 e2=smoothstep(vec2(0.),vec2(.05,.03),q)*smoothstep(vec2(0.),vec2(.05,.03),1.-q);c=mix(c,k*.62,e2.x*e2.y*uCard*pud*.92);}}
+  if(uCard>.001){vec2 q=(P.xz-uPud.xy+n*.030+vec2(sin(uT*1.3+P.z*17.),cos(uT*1.1+P.x*15.))*.0045)/vec2(.50,.86);q=vec2(-q.x,q.y)+.5;if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){vec3 k=pow(texture(tC,vec2(q.x,1.-q.y)).rgb,vec3(2.2));vec2 e2=smoothstep(vec2(0.),vec2(.05,.03),q)*smoothstep(vec2(0.),vec2(.05,.03),1.-q);c=mix(c,k*.62,e2.x*e2.y*uCard*pud*.92*uShine);}}
   // 可以走過去的地方：地上一圈很淡的光
-  for(int i=0;i<5;i++)if(uMk[i].w>.001){float l=length(P.xz-uMk[i].xy+n*.05),w=uMk[i].z;c+=vec3(1.,.70,.42)*uMk[i].w*(exp(-pow((l-w)*26.,2.))+.10*smoothstep(w,0.,l));}
+  for(int i=0;i<7;i++)if(uMk[i].w>.001){float l=length(P.xz-uMk[i].xy+n*.05),w=uMk[i].z;c+=vec3(1.,.70,.42)*uMk[i].w*(exp(-pow((l-w)*26.,2.))+.10*smoothstep(w,0.,l));}
 #endif
  }
  else
@@ -105,41 +189,72 @@ void main(){
   vec2 dd=(P.xy-vec2(.06,-.55))*vec2(1.,.72);c+=alb*uGa*.050*exp(-dot(dd,dd)*1.6)*ao*max(0.,-N.z)+alb*uGa*.09*exp(-dot(dd,dd)*2.)*ao*max(0.,-N.y);}
 
 #ifdef HALL
- c=mix(c,uSky*vec3(.30,.34,.40),1.-exp(-max(0.,length(P-uEye)-5.5)*.085));
+ float fg=exp(-max(0.,length(vW-uEye)-5.5)*uMist.w);c=mix(uMist.rgb,c,fg);
 #ifndef TEX
- if(m==11){c=vec3(0.);em=alb*2.4;}else if(m==13){em=pow(texture(tP,vU).rgb,vec3(2.2))*.42;}
+ if(m==11){c=vec3(0.);em=alb*2.4*mix(.20,1.,fg)*uOn;}else if(m==13){em=pow(texture(tP,tu(vU)).rgb*vC.rgb,vec3(2.2))*.42*mix(.20,1.,fg)*uOn;}
 #endif
 #endif
- o=vec4(c+em,coc(P));}`;
+ o=vec4(c+em,coc(vW));}`;
 
 /* 從外面看壓花玻璃：屋裡的人和燈，被一朵一朵的花打散 */
 const FS_PANE = COMMON + `
 in vec3 vW,vN;in vec2 vU;out vec4 o;uniform sampler2D tH;uniform mat4 uM;uniform float uKnock;
-void main(){vec3 D0=normalize(vW-uEye),V=-D0;vec2 p=vU;vec3 h=texture(tH,p/.150).rgb;vec2 n=h.xy*2.-1.;float near=1.-smoothstep(.5,3.4,length(vW-uEye));
- vec3 X=uM[0].xyz,Y=uM[1].xyz;float t=1.28/max(abs(D0.z),.25);vec3 Q=vW+D0*t;float a=ign(gl_FragCoord.xy+uFr*2.7)*6.2832;vec3 c=vec3(0.);
+#ifdef HALL
+uniform float uNear;
+#endif
+void main(){vec3 D0=normalize(vW-uEye),V=-D0;
+#ifdef HALL
+ gO=org(vW.x);
+#endif
+ vec2 p=vU;vec3 h=texture(tH,p/.150).rgb;vec2 n=h.xy*2.-1.;float near=1.-smoothstep(.5,3.4,length(vW-uEye));
+ vec3 X=uM[0].xyz,Y=uM[1].xyz;float t=1.28/max(abs(D0.z),.25);vec3 W0=LOC(vW),Q=W0+D0*t;float a=ign(gl_FragCoord.xy+uFr*2.7)*6.2832;vec3 c=vec3(0.);
  for(int i=0;i<5;i++){float k=float(i),an=a+k*2.4;vec2 j=vec2(cos(an),sin(an))*sqrt((k+.5)/5.)*.030;vec2 f=n*.085+j;c+=inside(scr(Q+X*f.x+Y*f.y),1.7)*.165;f=n*.62+j*1.6;c+=inside(scr(Q+X*f.x+Y*f.y),2.9)*.035;}
- c=c*mix(.80,1.12,h.b)*vec3(1.05,.98,.88)*1.45+inside(scr(vW+D0*t*.7),5.5)*.12;{vec3 q=vW+D0*((uLP.z-vW.z)/max(D0.z,.25));vec2 g=(q.xy-uLP.xy)*vec2(1.,.8);c+=uLC*(.055*exp(-dot(g,g)*2.6)+.020)*mix(.7,1.2,h.b);}
+ c=c*mix(.80,1.12,h.b)*vec3(1.05,.98,.88)*1.45+inside(scr(W0+D0*t*.7),5.5)*.12;
+#ifdef HALL
+ c=mix(uGa*(.10+.13*smoothstep(-.1,.75,vU.y))*mix(.80,1.12,h.b),c,uNear);
+#endif
+ {vec3 q=W0+D0*((uLP.z-W0.z)/max(D0.z,.25));vec2 g=(q.xy-uLP.xy)*vec2(1.,.8);c+=uLC*(.055*exp(-dot(g,g)*2.6)+.020)*mix(.7,1.2,h.b);}
  // 玻璃的外側：路燈在花紋上的小亮點、一點霧
- vec3 N=normalize(mat3(uM)*vec3(n*.80,-1.)),L;vec3 st=street(vW,L);if(dot(N,V)<0.)N=-N;float F=.04+.96*pow(1.-max(dot(N,V),0.),5.);c=c*(1.-F)+uSky*F*2.+st*(ggx(N,V,L,.16,.05)*1.2+.012);
+ vec3 N=normalize(mat3(uM)*vec3(n*.80,-1.)),L;vec3 st=street(W0,L);if(dot(N,V)<0.)N=-N;float F=.04+.96*pow(1.-max(dot(N,V),0.),5.);c=c*(1.-F)+uSky*F*2.+st*(ggx(N,V,L,.16,.05)*1.2+.012);
  o=vec4(c,coc(vW));}`;
 
 /* 窗：清玻璃，裡面起了一層霧，外面掛著雨珠 */
 const FS_WIN = COMMON + `
 in vec3 vW,vN;in vec2 vU;out vec4 o;uniform float uFall;
+#ifdef HALL
+uniform vec4 uWipe;uniform float uNear;
+#endif
 vec3 drops(vec2 u){vec2 acc=vec2(0.);float m=0.;
  for(int k=0;k<2;k++){float s=k==0?34.:58.;vec2 q=u*s+float(k)*5.7;vec2 c=floor(q);vec3 h=h3(c);float life=fract(h.z+uT*.035*(.5+h.x)),R=(.10+.26*h.x)*smoothstep(0.,.12,life)*(1.-smoothstep(.82,1.,life))*step(h.y,.62);vec2 d=fract(q)-.5-(h.xy-.5)*.45;d.y*=.86;float l=length(d);if(l<R){acc+=d/R*.9;m=1.;}}
  for(int k=0;k<2;k++){float s=k==0?11.:17.;vec2 q=u*vec2(s,s*.24);q.x+=float(k)*3.1;float cx=floor(q.x);float hh=h3(vec2(cx,float(k)+7.)).x;q.y+=uFall*(.10+.16*hh)+hh*9.;vec2 c=vec2(cx,floor(q.y));vec3 h=h3(c);vec2 f=fract(q);float t=f.y,wob=sin(q.y*9.+h.x*6.)*.08,x=f.x-.5-(h.y-.5)*.5-wob;vec2 d=vec2(x,(t-.24)*3.4);float R=.15*(.6+.5*h.z)*step(h.x,.55),l=length(d*vec2(1.,.72));if(l<R){acc+=d/R;m=1.;}float tr=smoothstep(.055,.02,abs(x))*smoothstep(.24,.30,t)*smoothstep(1.,.45,t)*step(.01,R);acc.x+=x/.055*tr*.55;m=max(m,tr*.55);}
  return vec3(acc,m);}
-void main(){vec3 D0=normalize(vW-uEye),V=-D0;vec3 d=drops(vU);float t=1.1/max(D0.z,.25);vec3 Q=vW+D0*t;vec2 u=scr(Q),k=scr(Q+vec3(-d.x,-d.y,0.)*.55);float fog=.35+.65*smoothstep(1.05,.35,vU.y);
+void main(){vec3 D0=normalize(vW-uEye),V=-D0;
+#ifdef HALL
+ gO=org(vW.x);
+#endif
+ vec3 W0=LOC(vW);vec3 d=drops(vU);float t=1.1/max(D0.z,.25);vec3 Q=W0+D0*t;vec2 u=scr(Q),k=scr(Q+vec3(-d.x,-d.y,0.)*.55);float fog=.35+.65*smoothstep(1.05,.35,vU.y);
+#ifdef HALL
+ // 用手擦開的地方
+ float wp=uWipe.w*(1.-smoothstep(uWipe.z*.70,uWipe.z,length((vU-uWipe.xy)*vec2(1.,.8)+(texture(tNo,vU*3.).rg-.5)*.07)));fog*=1.-wp;d*=1.-wp;
+#endif
  vec3 bg=vec3(0.);float a=ign(gl_FragCoord.xy+uFr*2.7)*6.2832;for(int i=0;i<4;i++){float an=a+float(i)*2.4;bg+=inside(scr(Q+vec3(cos(an),sin(an),0.)*.030*sqrt((float(i)+.5)/4.)),mix(1.2,2.6,fog))*.25;}bg=mix(bg,inside(u,5.)*.95+uGb*.05,fog*.42);
- vec3 c=mix(bg*.86,inside(k,1.6)*1.15,d.z);vec3 N=normalize(vec3(-d.xy*.6*d.z,-1.)),L;vec3 st=street(vW,L);float F=.04+.96*pow(1.-max(dot(N,V),0.),5.);c=c*(1.-F)+uSky*F*2.+st*ggx(N,V,L,.12,.05)*1.4;o=vec4(c,coc(vW));}`;
+#ifdef HALL
+ bg=mix(uGb*(.20+.10*smoothstep(.3,1.,vU.y)),bg,uNear);
+#endif
+ vec3 c=mix(bg*.86,
+#ifdef HALL
+ mix(bg,inside(k,1.6),uNear)
+#else
+ inside(k,1.6)
+#endif
+ *1.15,d.z);vec3 N=normalize(vec3(-d.xy*.6*d.z,-1.)),L;vec3 st=street(W0,L);float F=.04+.96*pow(1.-max(dot(N,V),0.),5.);c=c*(1.-F)+uSky*F*2.+st*ggx(N,V,L,.12,.05)*1.4;o=vec4(c,coc(vW));}`;
 
 /* 雨絲、屋簷的水滴、地上濺起來的水花 */
 const VS_RAIN = `
-#ifndef WIDE
-#define WIDE 1.
-#endif
 uniform mat4 uVP;uniform vec3 uEye,uLP;uniform float uT,uRain;uniform vec2 uRes;uniform vec4 uRa;uniform vec3 uGa,uStC;out vec2 vQ;out vec3 vL;
+#ifdef AROUND
+uniform vec4 uOr;uniform vec2 uStL[4];uniform vec3 uStP;uniform float uX0;float org(float x){return x>uOr.y?uOr.z:x<uOr.x?uOr.w:0.;}
+#endif
 vec3 h3(float n){vec3 p=fract(vec3(n)*vec3(.1031,.1030,.0973)+vec3(.13,.71,.37));p+=dot(p,p.yzx+33.33);return fract((p.xxy+p.yzz)*p.zyx);}
 const vec2 K[6]=vec2[6](vec2(-1.,0.),vec2(1.,0.),vec2(1.,1.),vec2(-1.,0.),vec2(1.,1.),vec2(-1.,1.));
 void main(){int id=gl_VertexID/6;vec2 k=K[gl_VertexID%6];vec3 h=h3(float(id)+1.);vec3 a,b;float w,al;vQ=k;
@@ -147,12 +262,27 @@ void main(){int id=gl_VertexID/6;vec2 k=K[gl_VertexID%6];vec3 h=h3(float(id)+1.)
  float n=float(id),P=.95+1.6*h.x,t=fract(uT/P+h.y)*P-(P-.80);float x=${EAVE.x0.toFixed(3)}+(floor(h.z*37.)+.75)*${EAVE.pitch.toFixed(3)};float y0=${(EAVE.y1 - 0.006).toFixed(3)};
  if(t<0.){float s=smoothstep(-.7,0.,t);a=vec3(x,y0,${EAVE.z.toFixed(3)});b=a-vec3(0.,.004+.010*s,0.);w=.0022+.0026*s;al=.55+.45*s;}
  else{float y=y0-.012-4.9*t*t,v=9.8*t;a=vec3(x,y,${EAVE.z.toFixed(3)});b=a-vec3(0.,.012+v*.011,0.);w=.0026;al=y<${GY.toFixed(2)}?0.:1.;}
+#elif defined(AROUND)
+ // 大廳的雨四面八方都在下：位置跟著巷子，人走過去，雨就從旁邊過去。頭上有傘，近的地方不下
+ const float S=17.;float x=mod(h.z*S-uEye.x,S)-S*.5+uEye.x,z=mix(${(ZB + 0.12).toFixed(3)},${(ZW - 0.12).toFixed(3)},h.x),sp=6.2+1.9*h.y,H=4.6,y=fract(h3(float(id)+77.).x-uT*sp/H)*H+${GY.toFixed(2)},xl=x-org(x);a=vec3(x+y*.035,y,z);b=a+vec3(.035,1.,0.)*(.085+.05*h.y);w=.0011;
+ float cov=step(${EAVE.x0.toFixed(2)},xl)*step(xl,${EAVE.x1.toFixed(2)})*step(${EAVE.z.toFixed(2)},z);al=(1.-cov)*step(h3(float(id)+177.).y,uRain)*.55*smoothstep(.55,.80,length(vec2(x,z)-uEye.xz));
 #else
- float zn=min(uEye.z+.25,-2.1),z=mix(${(ZW - 0.12).toFixed(3)},zn,pow(h.x,.8)),sp=6.2+1.9*h.y,H=4.6,x=(h.z*2.-1.)*(1.5+.62*abs(z-uEye.z))*WIDE+uEye.x,y=fract(h3(float(id)+77.).x-uT*sp/H)*H+${GY.toFixed(2)};a=vec3(x+y*.035,y,z);b=a+vec3(.035,1.,0.)*(.085+.05*h.y);w=.0011;
+ float zn=min(uEye.z+.25,-2.1),z=mix(${(ZW - 0.12).toFixed(3)},zn,pow(h.x,.8)),sp=6.2+1.9*h.y,H=4.6,x=(h.z*2.-1.)*(1.5+.62*abs(z-uEye.z))+uEye.x,y=fract(h3(float(id)+77.).x-uT*sp/H)*H+${GY.toFixed(2)};a=vec3(x+y*.035,y,z);b=a+vec3(.035,1.,0.)*(.085+.05*h.y);w=.0011;
  float cov=step(${EAVE.x0.toFixed(2)},x)*step(x,${EAVE.x1.toFixed(2)})*step(${EAVE.z.toFixed(2)},z);al=(1.-cov)*step(h3(float(id)+177.).y,uRain)*.55;
 #endif
+
+#if defined(AROUND) && defined(DRIP)
+ a.x+=uX0;b.x+=uX0;
+#endif
  vec4 A=uVP*vec4(a,1.),B=uVP*vec4(b,1.);vec2 d=normalize((B.xy/B.w-A.xy/A.w)*uRes+vec2(1e-4,1e-4)),s=vec2(-d.y,d.x);vec4 c=k.y<.5?A:B;float pw=w*uVP[1][1]*uRes.y*.5/max(c.w,.05)*length(vec3(uVP[0][1],uVP[1][1],uVP[2][1]))/max(uVP[1][1],.01),mw=max(pw,.75);al*=min(1.,pw/mw+.18);
+
+#ifdef AROUND
+ float l0=0.;for(int i=0;i<4;i++){vec3 q=vec3(uStL[i].x,uStP.yz)-a;l0+=uStL[i].y/(dot(q,q)+.4);}a.x-=org(a.x);
+#endif
  vec3 g=vec3(clamp(a.xy,uRa.xz,uRa.yw),${ZW.toFixed(3)})-a;float g2=dot(g,g),fw=max(0.,dot(normalize(a-uEye),normalize(g)));vL=(uGa*(.30+1.5*pow(fw,6.))/(g2*3.+.35)*.55+uStC*.0105)*al;
+#ifdef AROUND
+ vL+=uStC*min(l0,1.6)*.045*al;
+#endif
  vL*=mix(.16,1.,smoothstep(.6,2.6,A.w));                                                     // 離眼睛太近的雨不要亮成一條白線
 #ifdef DRIP
  vL=vL*2.6;
@@ -160,14 +290,22 @@ void main(){int id=gl_VertexID/6;vec2 k=K[gl_VertexID%6];vec3 h=h3(float(id)+1.)
  gl_Position=c+vec4(s*k.x*mw/uRes*2.*c.w,0.,0.);if(al<=0.||A.w<.06||B.w<.06)gl_Position=vec4(2.,2.,2.,1.);}`;
 const FS_RAIN = 'in vec2 vQ;in vec3 vL;out vec4 o;void main(){float a=(1.-vQ.x*vQ.x)*smoothstep(0.,.25,vQ.y)*smoothstep(1.,.45,vQ.y);o=vec4(vL*a,0.);}';
 const VS_SPLASH = `
-#ifndef WIDE
-#define WIDE 1.
-#endif
 uniform mat4 uVP;uniform vec3 uEye;uniform float uT,uRain,uPx;uniform vec4 uRa;uniform vec3 uGa,uStC;out vec3 vL;
+#ifdef AROUND
+uniform vec4 uOr;float org(float x){return x>uOr.y?uOr.z:x<uOr.x?uOr.w:0.;}
+#endif
 vec3 h3(float n){vec3 p=fract(vec3(n)*vec3(.1031,.1030,.0973)+vec3(.13,.71,.37));p+=dot(p,p.yzx+33.33);return fract((p.xxy+p.yzz)*p.zyx);}
 void main(){float g=floor(float(gl_VertexID)/4.),i=mod(float(gl_VertexID),4.);vec3 h=h3(g+11.);float P=.55+.5*h.x,T=uT/P+h.y*7.,n=floor(T),t=(T-n)*P;vec3 k=h3(g*3.1+n*1.7),e=h3(g*5.3+n+i*13.);bool line=g<70.;
- vec3 c=line?vec3(mix(${EAVE.x0.toFixed(2)},${EAVE.x1.toFixed(2)},k.x),${GY.toFixed(2)},${EAVE.z.toFixed(2)}):vec3((k.x*2.-1.)*2.4*WIDE+uEye.x*(WIDE-1.)/1.2,${GY.toFixed(2)},mix(${(EAVE.z - 0.1).toFixed(2)},min(uEye.z+.6,-3.2),k.y));
+#ifdef AROUND
+ const float S=9.;float sx=mod(k.x*S-uEye.x,S)-S*.5+uEye.x;vec3 c=line&&abs(uEye.x)<9.?vec3(mix(${EAVE.x0.toFixed(2)},${EAVE.x1.toFixed(2)},k.x),${GY.toFixed(2)},${EAVE.z.toFixed(2)}):vec3(sx,${GY.toFixed(2)},mix(${(ZB + 0.15).toFixed(2)},${(EAVE.z - 0.1).toFixed(2)},k.y));
+#else
+ vec3 c=line?vec3(mix(${EAVE.x0.toFixed(2)},${EAVE.x1.toFixed(2)},k.x),${GY.toFixed(2)},${EAVE.z.toFixed(2)}):vec3((k.x*2.-1.)*2.4,${GY.toFixed(2)},mix(${(EAVE.z - 0.1).toFixed(2)},min(uEye.z+.6,-3.2),k.y));
+#endif
  float an=e.x*6.283,v=.25+.35*e.y,up=.75+.7*e.z;vec3 p=c+vec3(cos(an)*v*t,up*t-4.9*t*t,sin(an)*v*t);float al=step(${GY.toFixed(2)},p.y)*step(k.z,uRain);vec4 q=uVP*vec4(p,1.);gl_Position=al>0.?q:vec4(2.,2.,2.,1.);gl_PointSize=clamp(uPx*.0034/q.w,1.,5.);
+
+#ifdef AROUND
+ p.x-=org(p.x);
+#endif
  vec3 d=vec3(clamp(p.xy,uRa.xz,uRa.yw),${ZW.toFixed(3)})-p;float fw=max(0.,dot(normalize(p-uEye),normalize(d)));vL=(uGa*(.25+1.4*pow(fw,5.))/(dot(d,d)*2.5+.4)*.8+uStC*.012)*al;}`;
 const FS_SPLASH = 'in vec3 vL;out vec4 o;void main(){vec2 p=gl_PointCoord*2.-1.;float a=max(0.,1.-dot(p,p));o=vec4(vL*a,0.);}';
 /* 門口的一團水氣：讓光有厚度 */
@@ -194,12 +332,12 @@ export const rnd = (s) => () => { s = (s * 16807) % 2147483647; return (s - 1) /
 function build(G, hall) {
   const s = new Shape(), W0 = [1, 1, 1], CON = [0.60, 0.59, 0.56], WOOD = [0.36, 0.29, 0.235];
   // 牆：門洞、窗洞、鐵捲門以外的地方
-  const X0 = hall ? -20 : -7, X1 = hall ? 20 : 7, [dx0, dx1, , dy1] = HOLE, [wx0, wx1, wy0, wy1] = WIN, [sx0, sx1, , sy1] = SHUT;
+  const X0 = hall ? hall.X0 : -7, X1 = hall ? hall.X1 : 7, own = (k) => (hall ? hall.own(k) : s), [dx0, dx1, , dy1] = HOLE, [wx0, wx1, wy0, wy1] = WIN, [sx0, sx1, , sy1] = SHUT;
   for (const [a, b, c, d] of [[X0, wx0, GY, TOP], [wx0, wx1, GY, wy0], [wx0, wx1, wy1, TOP], [wx1, dx0, GY, TOP], [dx0, dx1, dy1, TOP], [dx1, sx0, GY, TOP], [sx0, sx1, sy1, TOP], ...(hall ? hall.walls(sx1, X1) : [[sx1, X1, GY, TOP]])]) if (!hall || a !== X0) s.wall(a, b, c, d, ZW, W0, 0);
   // 地
-  s.quad([X0, GY, ZW], [X1, GY, ZW], [X1, GY, -10], [X0, GY, -10], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], W0, 1);
+  if (!hall) s.quad([X0, GY, ZW], [X1, GY, ZW], [X1, GY, -10], [X0, GY, -10], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], W0, 1);
   // 鐵捲門（往裡面縮一點）和它的框
-  s.wall(sx0, sx1, GY, sy1, ZW + 0.022, [0.50, 0.54, 0.55], 5); s.box([sx0 - 0.03, GY, ZW - 0.02], [sx0 + 0.03, sy1 + 0.02, ZW + 0.05], [0.42, 0.44, 0.45], 8); s.box([sx1 - 0.03, GY, ZW - 0.02], [sx1 + 0.03, sy1 + 0.02, ZW + 0.05], [0.42, 0.44, 0.45], 8); s.box([sx0 - 0.06, sy1, ZW - 0.16], [sx1 + 0.06, sy1 + 0.24, ZW], [0.46, 0.48, 0.48], 8);
+  own('shutter').wall(sx0, sx1, GY, sy1, ZW + 0.022, [0.50, 0.54, 0.55], 5); s.box([sx0 - 0.03, GY, ZW - 0.02], [sx0 + 0.03, sy1 + 0.02, ZW + 0.05], [0.42, 0.44, 0.45], 8); s.box([sx1 - 0.03, GY, ZW - 0.02], [sx1 + 0.03, sy1 + 0.02, ZW + 0.05], [0.42, 0.44, 0.45], 8); s.box([sx0 - 0.06, sy1, ZW - 0.16], [sx1 + 0.06, sy1 + 0.24, ZW], [0.46, 0.48, 0.48], 8);
   // 二樓的樓板線、台階、窗台
   s.box([X0, 2.28, ZW - 0.07], [X1, 2.50, ZW], CON, 2, { long: 0 });
   s.box([-0.56, GY, -2.30], [0.68, -0.908, ZW], CON, 2, { long: 0 }); s.box([-0.41, -0.912, ZW - 0.012], [0.53, -0.884, -1.86], WOOD, 3, { long: 0 });
@@ -219,20 +357,20 @@ function build(G, hall) {
   const R = rnd(77), bx = [-1.17, GY + 0.045, -2.40], by = [-0.66, GY + 0.300, -2.09]; const WH = [0.86, 0.86, 0.83], t = 0.024;
   s.box([bx[0], bx[1], bx[2]], [by[0], by[1], bx[2] + t], WH, 6); s.box([bx[0], bx[1], by[2] - t], [by[0], by[1], by[2]], WH, 6); s.box([bx[0], bx[1], bx[2]], [bx[0] + t, by[1] - 0.0005, by[2] - 0.0005], WH, 6); s.box([by[0] - t, bx[1], bx[2] + 0.0005], [by[0] - 0.0005, by[1] - 0.0005, by[2] - 0.0005], WH, 6); s.box([bx[0] + 0.01, bx[1] + 0.01, bx[2] + 0.01], [by[0] - 0.01, by[1] - 0.045, by[2] - 0.01], [0.20, 0.15, 0.11], 6);
   s.box([bx[0] - 0.02, GY, bx[2] + 0.05], [by[0] + 0.02, GY + 0.045, bx[2] + 0.11], WOOD, 3, { long: 0 }); s.box([bx[0] - 0.02, GY, by[2] - 0.11], [by[0] + 0.02, GY + 0.045, by[2] - 0.05], WOOD, 3, { long: 0 });
-  const blade = (p, h, w, lean, bend, col, flat, tw = 0) => { const a0 = R() * 6.28; for (const k of flat ? [0] : [0, 1.571]) s.grid(1, 9, (u, v) => { const t1 = clamp(v, 0, 1), an = a0 + k + tw * t1, ww = w * (flat ? Math.sin(Math.min(1, t1 * 1.5 + 0.38) * 1.571) * (1 - Math.max(0, t1 - 0.72) ** 1.4 / 0.168) + 0.0015 : (1 - t1 * 0.80)), d = [lean[0] * t1 + bend[0] * t1 * t1, t1 * (1 - 0.22 * Math.hypot(...bend) * t1), lean[1] * t1 + bend[1] * t1 * t1]; const q = [p[0] + d[0] * h + Math.cos(an) * (u - 0.5) * ww, p[1] + d[1] * h, p[2] + d[2] * h + Math.sin(an) * (u - 0.5) * ww]; q.uv = [u, v * h * 4]; q.ao = 0.35 + 0.65 * smooth(0, 0.5, t1); return q; }, col, 7); };
-  for (let i = 0; i < 54; i++) { const p = [mix(bx[0] + 0.05, by[0] - 0.05, (i % 9 + 0.5 + (R() - 0.5) * 0.7) / 9), by[1] - 0.05, mix(bx[2] + 0.06, by[2] - 0.06, (Math.floor(i / 9) + 0.5 + (R() - 0.5) * 0.6) / 6)]; const k = 0.8 + 0.4 * R(); blade(p, 0.20 + 0.20 * R(), 0.0085, [(R() - 0.5) * 0.45, (R() - 0.5) * 0.45], [(R() - 0.5) * 0.9, (R() - 0.5) * 0.7 - 0.1], [0.44 * k, 0.66 * k, 0.30 * k], false); }
+  let into = s; const blade = (p, h, w, lean, bend, col, flat, tw = 0) => { const a0 = R() * 6.28; for (const k of flat ? [0] : [0, 1.571]) into.grid(1, 9, (u, v) => { const t1 = clamp(v, 0, 1), an = a0 + k + tw * t1, ww = w * (flat ? Math.sin(Math.min(1, t1 * 1.5 + 0.38) * 1.571) * (1 - Math.max(0, t1 - 0.72) ** 1.4 / 0.168) + 0.0015 : (1 - t1 * 0.80)), d = [lean[0] * t1 + bend[0] * t1 * t1, t1 * (1 - 0.22 * Math.hypot(...bend) * t1), lean[1] * t1 + bend[1] * t1 * t1]; const q = [p[0] + d[0] * h + Math.cos(an) * (u - 0.5) * ww, p[1] + d[1] * h, p[2] + d[2] * h + Math.sin(an) * (u - 0.5) * ww]; q.uv = [u, v * h * 4]; q.ao = 0.35 + 0.65 * smooth(0, 0.5, t1); return q; }, col, 7); };
+  into = own('scallion'); for (let i = 0; i < 54; i++) { const p = [mix(bx[0] + 0.05, by[0] - 0.05, (i % 9 + 0.5 + (R() - 0.5) * 0.7) / 9), by[1] - 0.05, mix(bx[2] + 0.06, by[2] - 0.06, (Math.floor(i / 9) + 0.5 + (R() - 0.5) * 0.6) / 6)]; const k = 0.8 + 0.4 * R(); blade(p, 0.20 + 0.20 * R(), 0.0085, [(R() - 0.5) * 0.45, (R() - 0.5) * 0.45], [(R() - 0.5) * 0.9, (R() - 0.5) * 0.7 - 0.1], [0.44 * k, 0.66 * k, 0.30 * k], false); }
   // 虎尾蘭、另一盆矮的
-  const potA = [0.93, GY, -2.16], potB = [1.17, GY, -2.06]; s.lathe(potA, [[0.001, 0.004], [0.088, 0.004], [0.112, 0.178], [0.126, 0.180], [0.128, 0.212], [0.114, 0.213], [0.108, 0.170], [0.001, 0.168]], [0.60, 0.34, 0.23], 6); s.lathe(potB, [[0.001, 0.004], [0.070, 0.004], [0.090, 0.120], [0.098, 0.150], [0.088, 0.151], [0.082, 0.120], [0.001, 0.118]], [0.36, 0.45, 0.47], 6);
+  into = own('pot'); const potA = [0.93, GY, -2.16], potB = [1.17, GY, -2.06]; into.lathe(potA, [[0.001, 0.004], [0.088, 0.004], [0.112, 0.178], [0.126, 0.180], [0.128, 0.212], [0.114, 0.213], [0.108, 0.170], [0.001, 0.168]], [0.60, 0.34, 0.23], 6); s.lathe(potB, [[0.001, 0.004], [0.070, 0.004], [0.090, 0.120], [0.098, 0.150], [0.088, 0.151], [0.082, 0.120], [0.001, 0.118]], [0.36, 0.45, 0.47], 6);
   for (let i = 0; i < 13; i++) { const a = i * 2.4, r = 0.012 + 0.062 * Math.sqrt(i / 13), k = 0.75 + 0.5 * R(); blade([potA[0] + Math.cos(a) * r, GY + 0.165, potA[2] + Math.sin(a) * r], 0.34 + 0.34 * R(), 0.046 + 0.014 * R(), [Math.cos(a) * 0.20, Math.sin(a) * 0.16], [Math.cos(a) * 0.12, Math.sin(a) * 0.08], [0.36 * k, 0.52 * k, 0.30 * k], true, (R() - 0.5) * 1.4); }
-  for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 0.010 + 0.05 * Math.sqrt(i / 26), k = 0.75 + 0.5 * R(); blade([potB[0] + Math.cos(a) * r, GY + 0.115, potB[2] + Math.sin(a) * r], 0.13 + 0.13 * R(), 0.040, [Math.cos(a) * 0.6, Math.sin(a) * 0.5], [Math.cos(a) * 0.7, Math.sin(a) * 0.6], [0.40 * k, 0.58 * k, 0.28 * k], true, (R() - 0.5)); }
-  hall?.build(s, { ZW, GY, TOP, X0, X1, R, blade });
-  return s.mesh(G);
+  into = s; for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 0.010 + 0.05 * Math.sqrt(i / 26), k = 0.75 + 0.5 * R(); blade([potB[0] + Math.cos(a) * r, GY + 0.115, potB[2] + Math.sin(a) * r], 0.13 + 0.13 * R(), 0.040, [Math.cos(a) * 0.6, Math.sin(a) * 0.5], [Math.cos(a) * 0.7, Math.sin(a) * 0.6], [0.40 * k, 0.58 * k, 0.28 * k], true, (R() - 0.5)); }
+  hall?.build(s, { X0, X1, R, blade: (q, ...a) => { into = q; blade(...a); } });
+  return hall ? hall.pack(G, s) : s.mesh(G);
 }
 
 /* ---------- 組起來 ---------- */
 export async function createOutside(W, { base = './assets/', plate = '配方巷', no = '22', note = '', font = '"LXGW WenKai TC","Klee One",serif', hall = null } = {}) {
   const { G, st, nodes, prog, use, plug, T, M, cam } = W, { gl } = G;
-  const D = hall ? { HALL: 1 } : {}, wide = hall ? { WIDE: '2.2' } : {}; prog('out', VS, FS_OUT, D); prog('outTex', VS, FS_OUT, { TEX: 1, ...D }); prog('outPane', VS, FS_PANE, D); prog('outWin', VS, FS_WIN, D); prog('rain', VS_RAIN, FS_RAIN, wide); prog('drip', VS_RAIN, FS_RAIN, { DRIP: 1 }); prog('splash', VS_SPLASH, FS_SPLASH, wide); hall?.programs(prog, COMMON, VS); prog('haze', VS_HAZE, FS_HAZE);
+  const D = hall ? { HALL: 1 } : {}, wide = hall ? { AROUND: 1 } : {}; prog('out', VS, FS_OUT, D); prog('outTex', VS, FS_OUT, { TEX: 1, ...D }); prog('outPane', VS, FS_PANE, D); prog('outWin', VS, FS_WIN, D); prog('rain', VS_RAIN, FS_RAIN, wide); prog('drip', VS_RAIN, FS_RAIN, { DRIP: 1, ...wide }); prog('splash', VS_SPLASH, FS_SPLASH, wide); hall?.programs(prog, COMMON, VS); prog('haze', VS_HAZE, FS_HAZE);
   const lane = G.texImage(await G.loadImage(base + 't/lane_n.jpg')), mesh = build(G, hall);
   const paint = (w, h, f, o) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return G.texImage(c, { wrap: false, ...o }); };
   // 門牌：台灣巷子裡那種藍綠色的小牌子
@@ -258,29 +396,35 @@ export async function createOutside(W, { base = './assets/', plate = '配方巷'
     U = { tTI: TI.tex, tNo: T.noise, uVPx: cam.vp, uRa: op > 0 ? [mix(GLASS[0], LEAF[0], op), mix(GLASS[1], LEAF[1], op), mix(GLASS[2], -0.90, op), mix(GLASS[3], 1.10, op)] : GLASS, uRb: PANE, uGa: v3.mul([1.0, 0.62, 0.30], 2.3 * lit * (1 - 0.30 * op)), uGb: v3.mul([1.0, 0.60, 0.28], 0.75 * lit), uGap: [Math.min(gx, LEAF[1] - 0.001), LEAF[1], -0.90, 1.10], uOpen: op, uStP: [3.6, 3.5, -5.4], uStC: v3.mul([0.46, 0.72, 0.88], 6.2 * X.street * (1 + st.flash * 3)), uSky: v3.mul([0.040, 0.062, 0.088], X.street * (1 + st.flash * 6)), uRain: X.rain, uWet: X.wet, ...hall?.uniforms(X) };
   };
   const quads = (n) => { gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, n * 6); };
-  const leaf = () => {                                                      // 門板、門把：用外面的光來照
-    const p = use('outTex'); p.set({ ...U, tG: lane, tP: tSign, tK: tSlip }); const parts = (o, mat) => { for (const q of o.parts) { const t = T[q.tex]; if (t) { p.set({ uM: mat, tA: t.a, tN: t.n, uNS: 0.8, uRg: 1, uMetal: q.g.metal }); q.mesh.draw(); } } };
-    parts(door, door.world()); parts(knob, m4.mul(door.world(), m4.trs([0.751, 0.045 + X.turnY, -0.021], quat.mul(quat.euler(0, 180, 0), quat.axis([0, 0, 1], X.turn)), 1)));
-    const n = use('out'); n.set({ ...U, uM: door.world(), tG: lane, tP: tSign, tK: tSlip }); noteMesh.draw();
+  const at = (x, m) => (x ? m4.mul(m4.trs([x, 0, 0], [0, 0, 0, 1], 1), m) : m);
+  const leaf = (x = 0, o = {}) => {                                          // 門板、門把：用外面的光來照
+    const p = use('outTex'); p.set({ ...U, ...o, tG: lane, tP: tSign, tK: tSlip }); const parts = (o, mat) => { for (const q of o.parts) { const t = T[q.tex]; if (t) { p.set({ uM: mat, tA: t.a, tN: t.n, uNS: 0.8, uRg: 1, uMetal: q.g.metal }); q.mesh.draw(); } } }, D = at(x, door.world());
+    parts(door, D); parts(knob, m4.mul(D, m4.trs([0.751, 0.045 + X.turnY, -0.021], quat.mul(quat.euler(0, 180, 0), quat.axis([0, 0, 1], X.turn)), 1)));
+    const n = use('out'); n.set({ ...U, ...o, uM: D, tG: lane, tP: tSign, tK: tSlip }); noteMesh.draw();
   };
   X.turn = 0; X.turnY = 0;
-  const I4 = m4.trs([0, 0, 0], [0, 0, 0, 1], 1), extras = {
-    before(solids, common) {
-      if (!X.on) return; target(); setup(); if (hall && !hall.near()) { gl.bindFramebuffer(gl.FRAMEBUFFER, TI.fb); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindTexture(gl.TEXTURE_2D, TI.tex); gl.generateMipmap(gl.TEXTURE_2D); return; } const keep = [door.on, nodes.grille.on]; door.on = false; nodes.grille.on = false;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, TI.fb); gl.viewport(0, 0, TI.w, TI.h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); common((c) => ({ uEL: c.uEL * X.back })); solids(); common(); [door.on, nodes.grille.on] = keep;
-      gl.bindTexture(gl.TEXTURE_2D, TI.tex); gl.generateMipmap(gl.TEXTURE_2D);
-    },
-    shut: () => X.on && X.open === 0,                                        // 門關著，玻璃裡的廚房已經畫在小圖上，就不用再畫一遍
-    first() { if (!X.on) return; const p = use('out'); p.set({ ...U, uM: I4, tG: lane, tP: tSign, tK: tSlip }); mesh.draw(); leaf(); hall?.draw({ U, parts: (o, mat) => { const q = use('outTex'); q.set({ ...U, tG: lane, tP: tSign, tK: tSlip }); for (const k of o.parts) { const t = T[k.tex]; if (t) { q.set({ uM: mat, tA: t.a, tN: t.n, uNS: 0.8, uRg: 1, uMetal: k.g.metal }); k.mesh.draw(); } } }, lane }); },
-    panes() {
-      let p = use('outPane'); p.set({ ...U, tH: T.hai, uM: door.world() }); M.glass.draw();
-      p = use('outWin'); p.set({ ...U, uM: m4.trs([0, 0, -1.872], [0, 0, 0, 1], 1), uFall: st.fall }); M.win.draw(); hall?.panes(U);
-    },
+  const glass = (x = 0, o = {}) => {
+    let p = use('outPane'); p.set({ ...U, ...o, tH: T.hai, uM: at(x, door.world()) }); M.glass.draw();
+    p = use('outWin'); p.set({ ...U, ...o, uM: m4.trs([x, 0, -1.872], [0, 0, 0, 1], 1), uFall: st.fall }); M.win.draw();
+  };
+  const haze = (set, x = 0, k = 1) => {
+    const hz = k * X.haze * smooth(2.2, 5.0, v3.len(v3.sub(cam.eye, [x + 0.06, 0.4, ZW]))) * (1 - clamp(X.open / 60)); if (hz < 0.01) return; const p = use('haze'); p.set({ ...set, uRight: cam.right, uC: [x + 0.06, 0.40, -2.15], uSz: [1.35, 1.75], uCol: v3.mul(U.uGa, 0.012 * hz) }); G.strip(4); p.set({ uC: [x - 0.93, 0.62, -2.1], uSz: [0.8, 0.9], uCol: v3.mul(U.uGb, 0.012 * hz) }); G.strip(4);
+  };
+  // 屋裡先畫成一張小圖，給玻璃用
+  const room = (solids, common) => {
+    const keep = [door.on, nodes.grille.on]; door.on = false; nodes.grille.on = false;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, TI.fb); gl.viewport(0, 0, TI.w, TI.h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); common((c) => ({ uEL: c.uEL * X.back })); solids(); common(); [door.on, nodes.grille.on] = keep;
+    gl.bindTexture(gl.TEXTURE_2D, TI.tex); gl.generateMipmap(gl.TEXTURE_2D);
+  };
+  const kit = hall && { get U() { return U; }, X, mesh, lane, tSign, tSlip, leaf, glass, haze, quads }, near = () => !hall || hall.near() > 0;
+  const extras = {
+    before(solids, common) { if (!X.on) return; target(); setup(); if (near()) room(solids, common); hall?.mirror(kit, common); },
+    shut: () => X.on && (X.open === 0 || !near()),                            // 門關著，玻璃裡的廚房已經畫在小圖上，就不用再畫一遍
+    first() { if (!X.on) return; if (hall) return hall.scene(kit); const p = use('out'); p.set({ ...U, uM: m4.trs([0, 0, 0], [0, 0, 0, 1], 1), tG: lane, tP: tSign, tK: tSlip }); mesh.draw(); leaf(); },
+    panes() { if (!hall) glass(); },
     last() {
-      if (!X.on) return; gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); const [w, h] = W.size, set = { ...U, uRes: [w, h], uPx: h };
-      const hz = X.haze * smooth(2.2, 5.0, v3.len(v3.sub(cam.eye, [0.06, 0.4, ZW]))) * (1 - clamp(X.open / 60)); if (hz > 0.01) { const p = use('haze'); p.set({ ...set, uRight: cam.right, uC: [0.06, 0.40, -2.15], uSz: [1.35, 1.75], uCol: v3.mul(U.uGa, 0.012 * hz) }); G.strip(4); p.set({ uC: [-0.93, 0.62, -2.1], uSz: [0.8, 0.9], uCol: v3.mul(U.uGb, 0.012 * hz) }); G.strip(4); }
-      hall?.last(set, (o) => { const p = use('haze'); p.set({ ...set, uRight: cam.right, ...o }); G.strip(4); });
-      if (X.rain > 0.01) { use('rain').set(set); quads(hall ? 1300 : 760); use('drip').set(set); quads(44); use('splash').set(set); gl.bindVertexArray(null); gl.drawArrays(gl.POINTS, 0, 760); }
+      if (!X.on) return; gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); const [w, h] = W.size, set = { ...U, uRes: [w, h], uPx: h }; if (hall) return hall.last(kit, set);
+      haze(set); if (X.rain > 0.01) { use('rain').set(set); quads(760); use('drip').set(set); quads(44); use('splash').set(set); gl.bindVertexArray(null); gl.drawArrays(gl.POINTS, 0, 760); }
     },
   };
   Object.assign(plug, extras);

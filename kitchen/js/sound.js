@@ -91,6 +91,9 @@ export function createSound() {
     gush(sec = 1.6, v = 1) { if (!ctx) return; hit(now(), 'highpass', 2400, 0.4, sec, 0.13 * v, { at: 0.18, p: 0.3, wet: 0.3 }); hit(now(), 'bandpass', 620, 0.6, sec * 0.7, 0.13 * v, { at: 0.12, p: 0.3, buf: pink }); },
     // 配方巷的貓：很輕的一聲
     meow(v = 1) { if (!ctx) return; const t = now(), o = ctx.createOscillator(), a = ctx.createGain(), f = filt('bandpass', 900, 1.8, a); o.type = 'sawtooth'; o.frequency.setValueAtTime(430, t); o.frequency.linearRampToValueAtTime(640, t + 0.13); o.frequency.linearRampToValueAtTime(400, t + 0.50); f.frequency.setValueAtTime(700, t); f.frequency.linearRampToValueAtTime(1900, t + 0.17); f.frequency.linearRampToValueAtTime(800, t + 0.50); a.gain.setValueAtTime(0.0001, t); a.gain.linearRampToValueAtTime(0.13 * v, t + 0.08); a.gain.linearRampToValueAtTime(0.09 * v, t + 0.3); a.gain.linearRampToValueAtTime(0.0001, t + 0.55); o.connect(f); send(a, 0.5); o.start(t); o.stop(t + 0.6); },
+    // 配方巷：公用電話的鈴（兩聲一組）、腳踏車的鈴鐺
+    ring(v = 1) { if (!ctx) return; for (const b of [0, 0.62]) for (let i = 0; i < 9; i++) metal(now(b + i * 0.046), i % 2 ? 1180 : 1490, 0.075, 0.020 * v, { p: -0.2, wet: 0.7, r: [1, 2.41] }); },
+    bell(v = 1) { if (!ctx) return; for (const d of [0, 0.13]) metal(now(d), 2350, 0.42, 0.030 * v, { p: 0.2, wet: 0.7, r: [1, 1.52, 2.7] }); },
     stamp(v = 1) { if (!ctx) return; const t = now(); blip(t, 150, 78, 0.10, 0.42 * v, { wet: 0.4 }); hit(t, 'lowpass', 900, 0.7, 0.045, 0.30 * v, { buf: pink, wet: 0.4 }); },
     keyPick(v = 1) { if (!ctx) return; const t = now(); [0, 0.07, 0.13, 0.22].forEach((d) => metal(t + d, rnd(2600, 3700), 0.16, 0.030 * v, { wet: 0.8, r: [1, 1.51, 2.67] })); },
     keyIn(v = 1) { if (!ctx) return; const t = now(); for (let i = 0; i < 5; i++) hit(t + i * 0.032, 'bandpass', rnd(2200, 3400), 2.2, 0.015, 0.19 * v, { wet: 0.5 }); metal(t + 0.17, 1420, 0.08, 0.05 * v); },
