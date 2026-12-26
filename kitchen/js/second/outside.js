@@ -233,6 +233,7 @@ export async function createOutside(W, { base = './assets/', plate = '配方巷'
       gl.bindFramebuffer(gl.FRAMEBUFFER, TI.fb); gl.viewport(0, 0, TI.w, TI.h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); common((c) => ({ uEL: c.uEL * X.back })); solids(); common(); [door.on, nodes.grille.on] = keep;
       gl.bindTexture(gl.TEXTURE_2D, TI.tex); gl.generateMipmap(gl.TEXTURE_2D);
     },
+    shut: () => X.on && X.open === 0,                                        // 門關著，玻璃裡的廚房已經畫在小圖上，就不用再畫一遍
     first() { if (!X.on) return; const p = use('out'); p.set({ ...U, uM: I4, tG: lane, tP: tSign, tK: tSlip }); mesh.draw(); leaf(); },
     panes() {
       let p = use('outPane'); p.set({ ...U, tH: T.hai, uM: door.world() }); M.glass.draw();
@@ -246,7 +247,7 @@ export async function createOutside(W, { base = './assets/', plate = '配方巷'
   };
   Object.assign(plug, extras);
   // 從外面看的時候，門板和門把由這裡畫；進屋以後還給 world.js
-  X.set = (on) => { X.on = on; door.skip = knob.skip = on ? true : undefined; Object.assign(plug, on ? extras : { before: null, first: null, panes: null, last: null }); };
+  X.set = (on) => { X.on = on; door.skip = knob.skip = on ? true : undefined; Object.assign(plug, on ? extras : { before: null, first: null, panes: null, last: null, shut: null }); };
   X.set(true); X.door = (a) => { X.open = a; W.openDoor(a); }; X.DOOR = DOOR;
   return X;
 }

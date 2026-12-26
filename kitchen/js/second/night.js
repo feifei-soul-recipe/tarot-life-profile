@@ -74,7 +74,7 @@ export function createNight(W, ui, snd, { X, cook, panels: P, reduced = false, o
     await openScene();
   }
   async function openScene() {
-    shoot('knob', 2.2); await wait(1.2); let a = 0, lit = false, click = 0;
+    shoot('knob', 2.2); await wait(1.2); await ui.busy(ready); let a = 0, lit = false, click = 0;
     const turn = (dt) => { if (lit) a = Math.min(1, a + dt * 3); else if (ui.holding) { a = Math.min(1, a + dt / 1.1); if (a > click + 0.16) { click = a; snd.ratchet(0.5); ui.haptic(5); } } else { a = Math.max(0, a - dt * 2.4); click = Math.min(click, a); } if (a >= 1) lit = true; X.turn = 80 * ease.io(a); };
     W.hooks.add(turn); await ui.hold(T.knobAsk, { done: () => lit, auto: true, sec: 1.5 }); W.hooks.delete(turn); snd.unlatch(0.8); await wait(0.25);
     // 門往外開，人先退一步，再走進去
