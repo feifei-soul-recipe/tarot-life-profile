@@ -43,7 +43,7 @@ export const SHOTS = {
   bowl:   { at: [0.02, 0.060, -0.06], dir: [-0.10, 0.62, -1], w: 0.225, h: 0.21, fov: 34, focus: [0.02, 0.06, -0.10], ap: 1.05 },
 };
 
-export async function createWorld(canvas, { base = './assets/', quality = null, onProgress = () => {}, reduced = false } = {}) {
+export async function createWorld(canvas, { base = './assets/', quality = null, onProgress = () => {}, reduced = false, skip = [], flat = {} } = {}) {
   const G = createGL(canvas); if (!G) return null; const { gl } = G;
   const mobile = matchMedia('(pointer:coarse)').matches, Q = quality ?? (mobile ? 1 : 2);
   const cfg = [{ sm: 1024, nb: 6, nf: 8, ms: 2, taps: 18, px: 0.62e6 }, { sm: 1536, nb: 9, nf: 13, ms: 4, taps: 28, px: 1.35e6 }, { sm: 2048, nb: 12, nf: 18, ms: 4, taps: 40, px: 2.1e6 }][Q];
@@ -57,7 +57,10 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   const json = (u) => retry(() => fetch(base + u).then((r) => { if (!r.ok) throw new Error('載入失敗 ' + u); return r.json(); })), picture = (u) => retry(() => G.loadImage(base + 't/' + u));
   const T = {}, texP = {}, models = {};
   const image = (f, o) => track(picture(f)).then((i) => G.texImage(i, o));
-  const tex = (n) => texP[n] ??= Promise.all([image(n + '_a.webp', { srgb: true }), image(n + '_n.jpg')]).then(([a, nr]) => (T[n] = { a, n: nr }));
+  // skip：這一頁用不到的東西，不載。flat：一開始只隔著花玻璃看得到的材質，凹凸圖先用它的平均值頂著，進去以後再一張一張補（sharpen）
+  const bumps = [], dot = (c) => { const k = document.createElement('canvas'); k.width = k.height = 1; const x = k.getContext('2d'); x.fillStyle = `rgb(${c})`; x.fillRect(0, 0, 1, 1); return G.texImage(k); };
+  const tex = (n) => texP[n] ??= Promise.all([image(n + '_a.webp', { srgb: true }), flat[n] ? dot(flat[n]) : image(n + '_n.jpg')]).then(([a, nr]) => { T[n] = { a, n: nr }; if (flat[n]) bumps.push(async () => { T[n].n = G.texImage(await picture(n + '_n.jpg')); }); });
+  const sharpen = async () => { for (const f of bumps.splice(0)) await f().catch(() => { /* 沒載到，就平平的 */ }); };
   const load = (name) => models[name] ??= track(json(`m/${name}.json`)).then(async (j) => {
     const parts = decodeModel(j).map((d) => ({ g: d.g, tex: d.g.tex === 'own' ? name : d.g.tex, mesh: G.mesh(d) }));
     await Promise.all([...new Set(parts.map((p) => p.tex))].map(tex)); return parts;
@@ -218,8 +221,8 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
 
   let sh = [], TG = null; const LATER = ['plate', 'bowl', 'figure'];                 // 一開始用不到的，等玩家填生日的時候再載
   const [L] = await Promise.all([env(), image('lm_lamp.jpg', { wrap: false, mips: false }).then((t) => (T.LL = t)), image('lm_ext.jpg', { wrap: false, mips: false }).then((t) => (T.LW = t)), image('haitang_n.jpg').then((t) => (T.hai = t)), image('shade.png', { wrap: false }).then((t) => (T.shade = t)), image('city.jpg', { wrap: false }).then((t) => (T.city = t)), image('noise.png').then((t) => (T.noise = t)),
-    ...['static', ...Object.keys(nodes).map((n) => nodes[n].model || n)].filter((n, i, a) => a.indexOf(n) === i && !LATER.includes(n)).map((n) => load(n))]);
-  const stat = await models.static; for (const n in nodes) { const m = nodes[n].model || n; if (!LATER.includes(m)) nodes[n].parts = await models[m]; }
+    ...['static', ...Object.keys(nodes).map((n) => nodes[n].model || n)].filter((n, i, a) => a.indexOf(n) === i && !LATER.includes(n) && !skip.includes(n)).map((n) => load(n))]);
+  const stat = await models.static; for (const n in nodes) { const m = nodes[n].model || n; if (models[m]) nodes[n].parts = await models[m]; }
   const later = () => Promise.all(LATER.map(async (n) => { nodes[n].parts = await load(n); }));
   const shadowT = G.shadowTarget(cfg.sm);
 
@@ -340,5 +343,5 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   resize(); update(0.001);
   // 門開 a 度：繞著外側的門邊轉，才不會卡進門框
   const DOOR = [...nodes.door.pos], openDoor = (a) => { const q = quat.euler(0, a, 0), h = [0, 0, -0.021]; nodes.door.q = q; nodes.door.pos = v3.add(DOOR, v3.sub(h, quat.rot(q, h))); };
-  return { G, st, nodes, slices, extras, plug, puffs, pools, S, prog, use, bind, M, sw, get size() { return [W, H]; }, get lampPos() { return lampPos; }, openDoor, cam, to, shoot, focusOn, place, facing, project, ground, get aspect() { return aspect; }, hit, swing, ripple, drop, split, heap, launch, level, garnish, paintSlip, stream, load, later, hooks, after, halt, start, stop, update, render, resize, setSize, pointer, photo, groups, T, onSplash: (f) => { onSplash = f; }, onSecond: (f) => { onSecond = f; }, get lampNow() { return lampNow; }, get info() { return { W, H, scale, Q, half, samples: cfg.ms }; }, clearPieces: () => groups.forEach((g) => { g.list = []; }) };
+  return { G, st, nodes, slices, extras, plug, puffs, pools, S, prog, use, bind, M, sw, get size() { return [W, H]; }, get lampPos() { return lampPos; }, openDoor, cam, to, shoot, focusOn, place, facing, project, ground, get aspect() { return aspect; }, hit, swing, ripple, drop, split, heap, launch, level, garnish, paintSlip, stream, load, later, sharpen, hooks, after, halt, start, stop, update, render, resize, setSize, pointer, photo, groups, T, onSplash: (f) => { onSplash = f; }, onSecond: (f) => { onSecond = f; }, get lampNow() { return lampNow; }, get info() { return { W, H, scale, Q, half, samples: cfg.ms }; }, clearPieces: () => groups.forEach((g) => { g.list = []; }) };
 }

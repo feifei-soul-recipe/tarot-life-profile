@@ -88,12 +88,13 @@ void main(){
 #else
  if(!gl_FrontFacing)N=-N;
 #endif
- float ao=vC.a,r=.6,f0=.04,tr=0.;vec3 alb=pow(vC.rgb,vec3(2.2)),em=vec3(0.);int m=int(vS*255.+.5);float px=length(fwidth(P));
+ // 很細的東西，邊緣的取樣點會落在外面，頂點的顏色和明暗會被推算成很大的負數，畫面上就閃一塊白：先夾在 0 到 1
+ vec4 C=clamp(vC,0.,1.);float ao=C.a,r=.6,f0=.04,tr=0.;vec3 alb=pow(C.rgb,vec3(2.2)),em=vec3(0.);int m=int(vS*255.+.5);float px=length(fwidth(P));
 #ifdef TEX
 #ifdef HALL
  if(vW.y<uKeep)discard;                                                             // 人影只借用頭：脖子以下是大衣
 #endif
- alb=texture(tA,vU).rgb*pow(vC.rgb*2.,vec3(2.2))*.62;vec3 nr=texture(tN,vU).rgb;vec3 p1=dFdx(P),p2=dFdy(P);vec2 t1=dFdx(vU),t2=dFdy(vU);vec3 c2=cross(p2,N),c1=cross(N,p1),T=c2*t1.x+c1*t2.x,B=c2*t1.y+c1*t2.y;float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));vec2 mm=(nr.xy*2.-1.)*uNS;N=normalize(T*im*mm.x+B*im*mm.y+N*sqrt(max(.05,1.-dot(mm,mm))));r=clamp(nr.b*uRg*.80,.10,1.);f0=mix(.04,.5,uMetal);
+ alb=texture(tA,vU).rgb*pow(C.rgb*2.,vec3(2.2))*.62;vec3 nr=texture(tN,vU).rgb;vec3 p1=dFdx(P),p2=dFdy(P);vec2 t1=dFdx(vU),t2=dFdy(vU);vec3 c2=cross(p2,N),c1=cross(N,p1),T=c2*t1.x+c1*t2.x,B=c2*t1.y+c1*t2.y;float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));vec2 mm=(nr.xy*2.-1.)*uNS;N=normalize(T*im*mm.x+B*im*mm.y+N*sqrt(max(.05,1.-dot(mm,mm))));r=clamp(nr.b*uRg*.80,.10,1.);f0=mix(.04,.5,uMetal);
 #else
  if(m==0){ // 二丁掛：小口磚，一塊一塊顏色、角度都差一點
   float w=.227,h=.060,row=floor(vU.y/h);vec2 q=vec2(vU.x/w+.5*mod(row,2.),vU.y/h),id=vec2(floor(q.x),row),f=(fract(q)-.5)*vec2(w,h);vec3 k=h3(id+3.7),k2=h3(floor(vU*vec2(.9,1.3))+9.);vec2 e=vec2(w,h)*.5-.0042-abs(f);float d=min(e.x,e.y),g=smoothstep(-.0010-px*.5,.0014+px*.5,d);
@@ -121,8 +122,9 @@ void main(){
   vec2 q=vU/.052,id=floor(q),f=(fract(q)-.5)*.052;vec3 k=h3(id+1.3),no=texture(tNo,vU*.33).rgb,n2=texture(tNo,vU*4.7).rgb;vec2 e=.026-.0021-abs(f);float d=min(e.x,e.y),g=mix(smoothstep(-.0008-px*.5,.0010+px*.5,d),.86,smoothstep(.010,.028,px));
   alb*=(.74+.40*k.x)*(.72+.46*no.r);alb=mix(alb,alb*vec3(.60,.63,.56),smoothstep(.52,.84,no.g+.24*(1.-smoothstep(GY,GY+1.1,P.y))));alb*=mix(1.,.66+.5*texture(tNo,vec2(vU.x*1.9,vU.y*.10)).b,.8);alb=mix(alb*vec3(.62,.60,.56),alb,g);N=normalize(N+vec3((k.xy-.5)*.07,0.));r=mix(.80,.20+.22*k.z+.22*n2.r,g);ao*=mix(.84,1.,g)*(.62+.38*smoothstep(0.,.35,P.y-GY));}
  else if(m==15){ // 水溝蓋：一條一條的鐵
-  float s=abs(fract(vU.y/.036)-.5),b=abs(vU.x),rim=smoothstep(.128,.134,b),hole=(1.-smoothstep(.15,.19,s))*(1.-rim)*step(.006,abs(b-.064));alb*=mix(.7+.5*texture(tNo,vU*3.).r,.03,hole);r=mix(.34,.9,hole);f0=mix(.22,.0,hole);ao*=1.-.8*hole;}
- else if(m==13)alb=pow(texture(tP,tu(vU)).rgb*vC.rgb,vec3(2.2))*.7;
+  float s=abs(fract(vU.y/.036)-.5),b=abs(vU.x),rim=smoothstep(.128,.134,b),hole=(1.-smoothstep(.15,.19,s))*(1.-rim)*step(.006,abs(b-.064));hole=mix(hole,.34*(1.-rim),smoothstep(.007,.022,px));   // 遠的時候一格一格看不清楚，用平均的深淺，才不會閃成虛線
+  alb*=mix(.7+.5*texture(tNo,vU*3.).r,.03,hole);r=mix(.34,.9,hole);f0=mix(.22,.0,hole);ao*=1.-.8*hole;}
+ else if(m==13)alb=pow(texture(tP,tu(vU)).rgb*C.rgb,vec3(2.2))*.7;
  if(m==5&&N0.z>0.)N.z=-N.z;
 #endif
 #endif
@@ -195,10 +197,10 @@ void main(){
 #ifdef HALL
  float fg=exp(-max(0.,length(vW-uEye)-5.5)*uMist.w);c=mix(uMist.rgb,c,fg);if(uLbC[4].g>.0005)c+=dawnAt(vW)*.55*exp(-abs(vW.x-uLb[4].x)*.80);   // 離光越近，霧越亮
 #ifndef TEX
- if(m==11){c=vec3(0.);em=alb*2.4*mix(.20,1.,fg)*uOn;}else if(m==13){em=pow(texture(tP,tu(vU)).rgb*vC.rgb,vec3(2.2))*.42*mix(.20,1.,fg)*uOn;}if((vW.x-uLb[4].x)*(uEye.x-uLb[4].x)<0.)em*=1.-min(uLbC[4].g*.16,.96);   // 光的後面，燈看不見了
+ if(m==11){c=vec3(0.);em=alb*2.4*mix(.20,1.,fg)*uOn;}else if(m==13){em=pow(texture(tP,tu(vU)).rgb*C.rgb,vec3(2.2))*.42*mix(.20,1.,fg)*uOn;}if((vW.x-uLb[4].x)*(uEye.x-uLb[4].x)<0.)em*=1.-min(uLbC[4].g*.16,.96);   // 光的後面，燈看不見了
 #endif
 #endif
- o=vec4(c+em,coc(vW));}`;
+ o=vec4(clamp(c+em,0.,64.),coc(vW));}`;
 
 /* 從外面看壓花玻璃：屋裡的人和燈，被一朵一朵的花打散 */
 const FS_PANE = COMMON + `

@@ -32,6 +32,8 @@ const DOORS = ['back', 'second', 'board', 'shop'], TAG = { back: [4.90, 1.36], s
 
 /* ---------- 沒有 3D 也進得了門 ---------- */
 document.querySelectorAll('.direct a').forEach((a, i) => { a.href = [LINKS.first, LINKS.second, LINKS.manual][i]; });
+// 廚房裡這些材質的凹凸，進門以前隔著花玻璃看不出來，先用平均值，進巷子以後再補
+const FLAT = { board: [128, 128, 142], cabinet: [128, 128, 122], counter: [128, 128, 104], enamel: [128, 128, 41], glaze: [128, 128, 52], iron: [128, 128, 143], linen: [128, 128, 219], plaster: [128, 128, 209] };
 function plain(text, again) { const box = el('div', 'doors'); for (const k of ['back', 'second', 'shop']) box.append(anchor(T.places[k].tag, HREF[k])); const o = $('over'); o.replaceChildren(...[lines('p', 'ask', text), box, again && link(T.retry, () => location.reload())].filter(Boolean)); o.hidden = false; }
 function anchor(label, href, cls = '') { const a = el('a', 'btn ' + cls); a.href = href; a.append(el('span', '', label)); return a; }
 
@@ -42,7 +44,7 @@ async function boot() {
   const snd = createSound(); let W, X, S;
   try {
     if (document.fonts?.load) await Promise.race([Promise.allSettled([document.fonts.load('600 90px "Noto Serif TC"', '靈魂配方使用手冊這條巷子尋人啟事心情販賣機'), document.fonts.load(`46px ${HAND}`, '如果人生像做菜第一夜二號菲慢火煮開千種味'), document.fonts.load('700 90px "Noto Sans TC"', '配方巷22號愚者公用電話')]), new Promise((r) => setTimeout(r, 3500))]);
-    W = await createWorld($('scene'), { onProgress: (k) => load(k * 0.9), reduced }); if (!W) return plain(T.noGL);
+    W = await createWorld($('scene'), { onProgress: (k) => load(k * 0.9), reduced, skip: ['knife', 'daikon', 'key', 'slip', 'ladle', 'slice0', 'slice1', 'slice2'], flat: FLAT }); if (!W) return plain(T.noGL);
     S = createStreet(W, { HAND, reduced }); X = await createOutside(W, { note: seen.back ? T.note.again : T.note.first, font: HAND, hall: S.hall }); load(1); up = true;
   } catch (e) { console.error(e); return plain(T.noLoad, true); }
   $('scene').addEventListener('webglcontextlost', (e) => { e.preventDefault(); plain(T.noLoad, true); });
@@ -157,7 +159,7 @@ async function boot() {
   };
   addEventListener('pageshow', (e) => { if (!e.persisted) return; root.classList.remove('leaving'); if (place) { const s = stop(place); s.x += near(PX[place]); body.cut(s); } for (const [k, v] of [['rain', loop.wet ? 1 : 0], ['tone', 0.25]]) snd.set(k, v, 1); });   // 從門裡按上一頁回來
   let sized = innerWidth; addEventListener('resize', () => { if (innerWidth === sized) return; sized = innerWidth; if (place) { const s = stop(place); s.x += near(PX[place]); body.go(s, 0.6); } else things.resize(); });
-  W.start(); requestAnimationFrame(() => document.body.classList.add('ready')); setTimeout(() => $('poster')?.remove(), 2500);
+  W.start(); setTimeout(W.sharpen, 1500); requestAnimationFrame(() => document.body.classList.add('ready')); setTimeout(() => $('poster')?.remove(), 2500);
   if (/[?&]dev\b/.test(location.search)) Object.assign(window, { W, S, X, A, me, aim, body, things, loop, visit, away, stop, act, puddle, hop, target });
 }
 boot();

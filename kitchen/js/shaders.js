@@ -86,10 +86,10 @@ void main(){
  vec3 c=env(vW,R,.04)*f*1.15+spec(vW,N,V,L,vec3(.05),.06);float edge=pow(1.-nv,2.2);
  o=vec4(c+vec3(.62,.70,.66)*irr(N)*edge*.16,clamp(edge*.42+f*.5,0.,.8));
 #else
- vec3 alb=texture(tA,vU).rgb*pow(vC.rgb*2.,vec3(2.2))*uGain;vec3 nr=texture(tN,vU).rgb;
+ vec4 C=clamp(vC,0.,1.);vec3 alb=texture(tA,vU).rgb*pow(C.rgb*2.,vec3(2.2))*uGain;vec3 nr=texture(tN,vU).rgb;
  vec3 p1=dFdx(vW),p2=dFdy(vW);vec2 t1=dFdx(vU),t2=dFdy(vU);vec3 c2=cross(p2,N0),c1=cross(N0,p1),T=c2*t1.x+c1*t2.x,B=c2*t1.y+c1*t2.y;float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));
  vec2 m=(nr.xy*2.-1.)*uNS;vec3 N=normalize(T*im*m.x+B*im*m.y+N0*sqrt(max(.05,1.-dot(m,m))));
- float ao=vC.a,sss=vS,nv=max(dot(N,V),.02),r=clamp(nr.b*uRg,.05,1.);vec3 dn=fwidth(N);r=min(1.,sqrt(r*r+min(.14,.32*dot(dn,dn))));
+ float ao=C.a,sss=clamp(vS,0.,1.),nv=max(dot(N,V),.02),r=clamp(nr.b*uRg,.05,1.);vec3 dn=fwidth(N);r=min(1.,sqrt(r*r+min(.14,.32*dot(dn,dn))));
  vec3 L;vec3 lc=lamp(vW,L);float nl=dot(N,L),sh=nl>-.45?shadow(vW,N0,max(dot(N0,L),0.)):1.;
  vec3 F0=mix(vec3(.04),alb,uMetal);
  // 透光的食材：光會滲進暗部，顏色跟著食材走
@@ -114,7 +114,7 @@ void main(){
 #endif
  c+=spec(vW,N,V,L,F0,r)*sh+env(vW,reflect(-V,N),r)*iblF(F0,r,nv)*so*mix(1.,.86,r);
  c+=uGlow*alb*uLC*vec3(1.,.93,.80)+uAdd*alb;
- o=vec4(c,coc(vW));
+ o=vec4(clamp(c,0.,64.),coc(vW));
 #endif
 }`;
 
@@ -249,7 +249,7 @@ export const FS_FINAL = `
 in vec2 vU;out vec4 o;uniform sampler2D t,tD,tB;uniform vec2 uRes;uniform float uExp,uFlip,uTime,uVig,uBloom,uCold,uGrain;
 vec3 tm(vec3 x){x*=.62;vec3 a=x*(2.51*x+.03),b=x*(2.43*x+.59)+.14;return clamp(a/b,0.,1.);}
 float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-void main(){vec2 u=vU;if(uFlip>.5)u.x=1.-u.x;vec4 d=texture(tD,u);vec3 c=mix(texture(t,u).rgb,d.rgb,d.a);c+=texture(tB,u).rgb*uBloom;
+void main(){vec2 u=vU;if(uFlip>.5)u.x=1.-u.x;vec4 d=texture(tD,u);vec3 c=mix(texture(t,u).rgb,d.rgb,d.a);c=max(c+texture(tB,u).rgb*uBloom,0.);
  vec2 q=(vU-.5)*vec2(min(1.,uRes.x/uRes.y*1.25),1.);c*=mix(1.,smoothstep(.98,.18,length(q)*1.18),uVig);c*=uExp;
  float l=dot(c,vec3(.2126,.7152,.0722));vec3 k=tm(c);float kl=dot(k,vec3(.2126,.7152,.0722));k=mix(k,mix(vec3(kl),k,.86)+(vec3(1.)-k)*0.,smoothstep(.5,2.4,l));
  k=pow(k,vec3(1./2.2));k=mix(k,k*k*(3.-2.*k),.16);k+=vec3(-.006,.002,.012)*(1.-smoothstep(0.,.35,kl))*(1.+uCold)*step(.0005,uExp);

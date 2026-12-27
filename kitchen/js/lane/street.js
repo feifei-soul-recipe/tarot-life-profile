@@ -32,9 +32,9 @@ void main(){gO=org(vW.x);vec3 W0=LOC(vW),D0=normalize(vW-uEye),V=-D0;vec3 h=text
 // 書店裡面：一盞燈泡，暖的
 const fsShop = (C) => C + `
 in vec3 vW,vN;in vec2 vU;in vec4 vC;in float vS;out vec4 o;${FOGGED}uniform sampler2D tP;uniform vec3 uSl;uniform float uSk;
-void main(){gO=org(vW.x);vec3 N=normalize(vN),V=normalize(uEye-vW),Ng=cross(dFdx(vW),dFdy(vW));if(dot(Ng,V)<0.)Ng=-Ng;if(dot(N,Ng)<0.)N=-N;int m=int(vS*255.+.5);vec3 alb=pow(vC.rgb,vec3(2.2));if(m==9)alb=pow(texture(tP,tu(vU)).rgb,vec3(2.2))*.9;
+void main(){gO=org(vW.x);vec3 N=normalize(vN),V=normalize(uEye-vW),Ng=cross(dFdx(vW),dFdy(vW));if(dot(Ng,V)<0.)Ng=-Ng;if(dot(N,Ng)<0.)N=-N;int m=int(vS*255.+.5);vec4 C=clamp(vC,0.,1.);vec3 alb=pow(C.rgb,vec3(2.2));if(m==9)alb=pow(texture(tP,tu(vU)).rgb,vec3(2.2))*.9;
  if(m==3){vec3 g=texture(tNo,vU*vec2(9.,.55)).rgb;alb*=.6+.8*g.r;}if(m==12){float s=fract(vU.y*5.);alb*=.75+.5*step(.12,s)*step(s,.88);alb=mix(alb,vec3(.55,.38,.16),step(.70,s)*step(s,.76)*step(.4,fract(vU.x*3.7))*.8);}
- vec3 l=uSl-LOC(vW);float d2=dot(l,l);l*=inversesqrt(d2);vec3 k=vec3(1.,.66,.36)*uSk/(d2+.10);vec3 c=alb*(k*(max(dot(N,l),0.)*.85+.15)+vec3(.050,.030,.016)*uSk)*vC.a+k*ggx(N,V,l,.42,.04)*.6;if(m==11)c=alb*7.*uSk;o=vec4(fogged(c),coc(vW));}`;
+ vec3 l=uSl-LOC(vW);float d2=dot(l,l);l*=inversesqrt(d2);vec3 k=vec3(1.,.66,.36)*uSk/(d2+.10);vec3 c=alb*(k*(max(dot(N,l),0.)*.85+.15)+vec3(.050,.030,.016)*uSk)*C.a+k*ggx(N,V,l,.42,.04)*.6;if(m==11)c=alb*7.*uSk;o=vec4(fogged(c),coc(vW));}`;
 // 櫥窗的玻璃：很乾淨，只看得到一點反光和雨珠
 const fsGlass = (C) => C + `
 in vec3 vW,vN;in vec2 vU;out vec4 o;
