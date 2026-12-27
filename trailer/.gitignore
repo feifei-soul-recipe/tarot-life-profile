@@ -1,0 +1,13 @@
+out/
+pv/
+cards/
+ui/
+stems/
+audio/
+ship/
+log/
+test/
+fr15/
+fr30/
+__pycache__/
+*.pid
