@@ -138,7 +138,7 @@ def hand(q):
     for i in range(4): m=smin(m,sph(q,MCP[i]+np.array((-.0010,-.0016,0)),RAD[i][0]*1.05),.0065)                                              # 指節
     for i in range(4): a=np.array((.008,-.0095,BASE[i]*.8)); b=MCP[i]+np.array((-.004,-.0115,0)); m=m-.0010*np.exp(-(cap(q,a,b,0,0)/.0042)**2)   # 手背上的筋
     f=9*np.ones(q.shape[:-1])
-    for i in range(4): f=smin(f,chain(q,F[i],RAD[i]),.0016)
+    for i in range(4): f=smin(f,chain(q,F[i],RAD[i]),.0040)                                                                    # 手指靠在一起的地方，讓它是一道圓圓的溝，邊緣才不會毛毛的
     m=smin(m,f,.0050); m=smin(m,chain(q,TH,TR,.007,1.0),.0085)
     return smax(m,-(stick(q)+.0004),.0030)                                                                                          # 肉貼著勺柄，不要穿過去
 # 前臂：靠袖口是圓的，到手腕變扁
@@ -149,7 +149,7 @@ def fore(p):
 skin=lambda p:smin(fore(p),hand(loc(p)),.024)
 bone,g,param=H.sleeve(G.SH,G.E,W,.74); eL=np.linalg.norm(np.diff(bone[:8],axis=0),axis=1).sum()
 def nailed(M,L,both): H.nails(M,L,skin,both)
-def build(hs=.0034):
+def build(hs=.0026):
     tone=.80
     print('上臂'); A=Model(); b=lambda p:np.minimum(g(p),body(p)); g1=lambda p:smax(g(p),param(p)[1]-(eL+.024),.004); lo=bone.min(0)-.08; hi=bone.max(0)+.08
     def knit(gg,keep):

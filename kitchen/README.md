@@ -84,7 +84,7 @@ python3 -m http.server 8000
 
 # 第二夜：換你站在門外
 
-`second.html`，約五到七分鐘。同一間廚房，這次客人站在門外、煮湯的人始終背對著：敲門、坐下、填點菜單、六碟上桌、掀菜罩、翻食譜本，最後是結帳單。
+`second.html`，約五到七分鐘。同一間廚房，這次客人站在門外、煮湯的人面對門，低著頭，戴一頂棒球帽，看不出是誰：敲門、坐下、填點菜單、六碟上桌、掀菜罩、翻食譜本，最後是結帳單。
 第一夜的流程和畫面不受影響，兩夜共用 3D 廚房、聲音和字幕的程式。
 
 | 檔案 | 內容 |
@@ -95,14 +95,14 @@ python3 -m http.server 8000
 | `js/second/night.js` | 七幕的流程、鏡頭、停頓 |
 | `js/second/panels.js` | 點菜單、解讀卡、結帳單、結尾 |
 | `js/second/book.js`、`ink.js` | 食譜本；手寫的字、水漬、擦得掉的霧氣 |
-| `js/second/outside.js`、`cook.js`、`paper.js` | 雨夜的巷子和門、煮湯的人的背影、桌上那張點菜單 |
-| `assets/m/cook*.json` | 煮湯的人：身體、頭、左手，右手分成上臂（`cookarm`）和前臂加手（`cookfore`），攪湯時手肘才會跟著彎 |
+| `js/second/outside.js`、`cook.js`、`paper.js` | 雨夜的巷子和門、煮湯的人、桌上那張點菜單 |
+| `assets/m/cook*.json` | 煮湯的人：身體（`cookf`）、戴帽子的頭（`cookfhead`）、左手（`cookhand`），右手分成上臂（`cookarm`）和前臂加手（`cookfore`），攪湯時手肘才會跟著彎 |
 | `make/` | 雕煮湯的人的程式（Python，要裝 numpy）。網站用不到，要改手勢或姿勢時才跑，跑完會覆蓋上面那幾個模型檔 |
 | `assets/lane_*.webp`、`assets/og_lane.jpg` | 載入時的底圖；連結貼到 LINE 時的預覽圖 |
 
 本機看：`http://localhost:8000/kitchen/second.html`。
 
-坐下前會看一眼爐子後面。玩過第一夜的人看到「你上次站的位置空著」，還沒玩過的人看到「爐子後面的位置空著」（`story.js` 的 `gap`）。
+煮湯的人站的，就是第一夜玩家站的位置。玩過第一夜的人，進門後會多看到一句「那個位置，上次站的是你。」（`story.js` 的 `place`）。
 
 ## 哪些是免費的，哪些是暈開的
 

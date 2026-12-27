@@ -80,6 +80,6 @@ def nails(M,L,skin,both):
         rim=np.maximum(np.abs(A_),np.abs(B_)); P=P+up*(.00055*(1-rim**6)-.0006*rim**8)[...,None]; du=np.gradient(P,axis=1); dv=np.gradient(P,axis=0); N=np.cross(dv,du); N/=np.linalg.norm(N,axis=-1,keepdims=True); N=np.where((N@up)[...,None]<0,-N,N); i=np.arange(8*9).reshape(8,9)[:,:-1].ravel(); T=np.concatenate([np.stack([i,i+1,i+10],-1),np.stack([i,i+10,i+9],-1)])
         V=P.reshape(-1,3); N=N.reshape(-1,3); fn=np.cross(V[T[:,1]]-V[T[:,0]],V[T[:,2]]-V[T[:,0]]); fl=(fn*N[T].sum(1)).sum(-1)<0; T[fl]=T[fl][:,::-1]; tip=np.clip((A_.ravel()-.62)/.25,0,1)[:,None]; c=np.array((.70,.46,.37))*(1-tip)+np.array((.80,.66,.55))*tip; M.add(V,N,T,V[:,[0,1]]*4,c,np.clip(ao(V,N,both,(.006,.014))*1.05,0,1),'skin',.25)
 if __name__=='__main__':
-    hs=.0048                                                                                          # 網格的間距；幾乎都被身體擋著，不用太細
+    hs=.0037                                                                                          # 網格的間距：面對門以後，這隻手看得很清楚
     A3=Model(); b=lambda p:np.minimum(gL(p),body(p)); V,N,T,uv,A=knit(A3,boneL,gL,parL,b); A3.add(V,N,T,uv,KNIT,A,'knit',.10); al=np.concatenate([np.array([q for J,_ in FL for q in J]+TL),boneL[-5:]]); both=lambda p:np.minimum(np.minimum(skinL(p),gL(p)),p[...,1]); nl=[nailof(J,R,(0,1,0)) for J,R in FL]+[nailof(TL,TLR,(0,1,0)+r*.55,.0074,.0062)]
     mesh(A3,skinL,al.min(0)-.045,al.max(0)+.045,hs,nl,[(J[1],.010) for J,_ in FL]+[(J[0],.012) for J,_ in FL]+[(J[3],.008) for J,_ in FL],lambda v:gL(v)>-.010,both); nails(A3,nl,skinL,both); A3.save('cookhand')

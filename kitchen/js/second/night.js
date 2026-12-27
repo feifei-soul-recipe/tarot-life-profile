@@ -15,11 +15,10 @@ const VIEW = {
   lane:  { eye: [-0.93, 0.02, -7.20], at: [-0.02, -0.08, -1.9], fov: 58, focus: [0.05, 0.4, -1.9], wide: { eye: [-1.03, -0.24, -6.8], at: [0.68, 0.13, -1.9], fov: 44 } },
   door:  { eye: [-0.50, 0.50, -3.55], at: [0.05, 0.30, -1.9], fov: 52, focus: [0.06, 0.3, -1.9], keep: [0.06, -0.255, -1.824], wide: { eye: [-0.50, 0.46, -3.50], at: [0.20, 0.20, -1.9], fov: 48 } },
   knob:  { eye: [-0.12, 0.40, -3.00], at: [0.16, 0.16, -1.9], fov: 50, lift: 0.28, focus: [0.40, 0.05, -1.9], wide: { eye: [-0.10, 0.40, -3.05], at: [0.37, 0.17, -1.9], fov: 44, lift: 0.3 }, low: { at: [0.53, 0.16, -1.9] } },          // 門上的紙條要讓開字幕和按鈕
-  open:  { eye: [-0.02, 0.55, -3.62], at: [0.16, 0.06, -1.0], fov: 56, focus: [0.4, 0.3, -0.5], wide: { at: [0.22, 0.12, -1.0], fov: 48 } },
-  enter: { eye: [0.08, 0.55, -1.95], at: [0.36, 0.05, -0.2], fov: 60, focus: [0.5, 0.3, -0.5], wide: { eye: [0.06, 0.55, -1.95], at: [0.24, 0.10, -0.2], fov: 54 } },
-  cook:  { eye: [-0.06, 0.54, -1.52], at: [0.447, 0.21, -0.432], fov: 57, focus: [0.5, 0.35, -0.5], wide: { eye: [-0.10, 0.50, -1.36], at: [0.26, 0.20, -0.20], fov: 50 } },
-  near:  { eye: [0.08, 0.72, -0.84], at: [0.445, 0.12, -0.03], fov: 46, lift: 0.22, focus: [0.46, 0.2, -0.03], ap: 0.2, keep: [0.287, 0.018, -0.273], wide: { eye: [0.04, 0.68, -0.90], at: [0.40, 0.11, -0.04], fov: 40, lift: 0.2 }, low: { lift: 0.5 } },          // 湯勺和點菜單要同時看得到
-  gap:   { eye: [-0.10, 0.66, -1.02], at: [0.64, 0.20, 0.50], fov: 56, lift: 0.12, focus: [0.545, 0.2, 0.35], wide: { eye: [-0.20, 0.60, -1.05], at: [0.42, 0.20, 0.40], fov: 44, lift: 0.2 } },          // 爐子後面空著的位置
+  open:  { eye: [-0.02, 0.56, -3.62], at: [0.17, 0.10, -1.0], fov: 56, focus: [0.5, 0.35, 0.4], wide: { at: [0.23, 0.14, -1.0], fov: 48 } },
+  enter: { eye: [0.04, 0.62, -1.95], at: [0.33, 0.13, 0.0], fov: 57, focus: [0.50, 0.35, 0.4], wide: { eye: [0.02, 0.58, -1.95], at: [0.27, 0.18, 0.0], fov: 50 } },
+  cook:  { eye: [0.12, 0.56, -1.22], at: [0.485, 0.20, 0.20], fov: 53, focus: [0.50, 0.40, 0.42], ap: 0.3, wide: { eye: [0.02, 0.56, -1.26], at: [0.34, 0.22, 0.16], fov: 42 } },
+  near:  { eye: [0.20, 0.52, -1.02], at: [0.505, 0.19, 0.18], fov: 53, lift: 0.1, focus: [0.42, 0.14, 0.16], ap: 0.3, keep: [0.330, 0.018, 0.040], wide: { eye: [0.06, 0.53, -1.04], at: [0.37, 0.22, 0.18], fov: 43, lift: 0.1 }, low: { eye: [0.00, 0.57, -1.34], at: [0.36, 0.21, 0.18], fov: 46 } },          // 帽子、湯勺和點菜單要同時看得到
   seat:  { eye: [0.02, 0.53, -0.93], at: [0.02, 0.0, 0.07], fov: 56, lift: 0.14, focus: [0.02, 0.05, 0.16], keep: [0.0, 0.018, -0.182], wide: { eye: [-0.02, 0.46, -0.98], at: [-0.02, 0.04, 0.10], fov: 48 } },
   slip:  { eye: [0.0, 0.46, -0.50], at: [0.0, 0.0, -0.11], fov: 38, lift: 0.1, focus: [0.0, 0.0, -0.10], wide: { eye: [0.0, 0.44, -0.50], at: [0.0, 0.0, -0.10], fov: 34 } },
   table: { eye: [0.0, 0.76, -0.68], at: [0.0, 0.0, 0.05], fov: 52, lift: 0.16, focus: [0.0, 0.02, -0.03], ap: 0.12, keep: [0.0, 0.011, -0.206], room: 42, wide: { eye: [0.0, 0.66, -0.60], at: [0.0, 0.0, 0.05], fov: 42 }, low: { fov: 50 } },
@@ -54,7 +53,7 @@ export function createNight(W, ui, snd, { X, cook, panels: P, reduced = false, k
     Object.assign(st, { run: false, sec: 0, skip: 0, lamp: 1, buzz: 0, ext: 0.35, rain: 1, slide: 1, flash: 0, exposure: 1, flip: 0, vig: 0.42, cold: 0, black: 0, fog: 0, side: 0, flame: 0.75, pivot: [0.02, 1.876, -0.06], amb: 1, dust: 1 }); st.man.a = 0;
     Object.assign(st.soup, { on: true, level: 0.0705, broth: lin('#d9a765'), swirl: lin('#e6bd80'), mix: 1, boil: 0.35, foam: 0, oil: 0.4, dome: 0, over: 0, puff: 1, push: null }); Object.assign(st.steam, { pot: 0.85, bowl: 0, spoon: 0 }); st.bowlSoup.on = st.spoon.on = false; W.stream.on = 0;
     for (const n of ['key', 'slip', 'bowl', 'figure', 'plate', 'knife', 'daikon']) nodes[n].on = false; W.slices.forEach((s) => { s.on = false; }); nodes.door.on = true; W.openDoor(0); Object.assign(nodes.lid, { pos: [0.955, 0.001, -0.085], q: quat.id() }); W.cam.shake = 0;
-    cook.stir = 1; cook.listen = 0; cook.enter(); X.set(true); X.door(0); X.turn = 0; six = []; under = []; P.clear?.(); ready = props();
+    cook.stir = 1; cook.listen = 0; cook.reach = 0; cook.enter(); X.set(true); X.door(0); X.turn = 0; six = []; under = []; P.clear?.(); ready = props();
   }
 
   /* ---------- 桌上的東西 ---------- */
@@ -88,25 +87,24 @@ export function createNight(W, ui, snd, { X, cook, panels: P, reduced = false, k
     await wait(1.5); await say(T.come, { flow: true }); shoot('enter', 3.4); walk(5, 0.66); snd.set('rain', 0.75, 3); snd.set('tone', 1, 3); await wait(2.6);
     she(T.sit[0]); shoot('cook', 3.6); for (const t of [0.2, 0.9, 1.6]) wait(t).then(() => snd.step(0.6)); await pass(-1.60); W.hooks.delete(swing); inside(); snd.creak(0.9, 0.35); wait(0.9).then(() => snd.unlatch(0.5)); await wait(1.9);
     cook.listen = 0; cook.stir = 1; await she(T.sit[1]); await wait(0.2);
-    // 看一眼爐子後面：第一夜客人站的位置，現在空著（known：玩過第一夜）
-    to(st, 'amb', 1.8, 2.2); shoot('gap', 2.8, ease.io); await wait(1.5); await say(T.gap[known ? 0 : 1]); await wait(0.5); to(st, 'amb', 1, 2.4);
+    if (known) { await say(T.place); await wait(0.3); }          // 玩過第一夜的人才會看到：煮湯的人站的，就是上次你站的位置
   }
   const pass = (z) => new Promise((ok) => { const h = () => { if (W.cam.eye[2] > z) { W.hooks.delete(h); ok(); } }; W.hooks.add(h); });      // 等鏡頭走進門裡
   // 進屋以後，外面就不用畫了
   const inside = () => { X.set(false); W.openDoor(0); snd.set('rain', 0.75, 1); };
 
   /* ---------- 二、坐下來，點菜單 ---------- */
-  const HAND = [0.270, TOP + 0.0012, -0.175];                                  // 煮湯的人手邊
+  const HAND = [0.340, TOP + 0.0012, 0.100], UNDER_HAND = [0.335, -0.16, 0.455];                    // 煮湯的人左手前面；檯面後面（紙條從那裡拿出來，也收回那裡）
   async function orderScene() {
-    ui.clear(); shoot('seat', 3.2); await wait(2.4); const s = nodes.slip, y = TOP + 0.0012; await paper.paint(null); Object.assign(s, { on: true, parent: null, s: 1.5, pos: [...HAND], q: quat.euler(0, 112, 0) }); snd.paper(0.8); to(s, 'q', quat.euler(0, 93, 0), 1.3, ease.out); to(s, 'pos', [0.0, y, -0.095], 1.3, ease.out); await say(T.slipIn); shoot('slip', 1.8); await wait(0.9);
+    ui.clear(); shoot('seat', 3.2); await wait(2.4); const s = nodes.slip, y = TOP + 0.0012; await paper.paint(null); Object.assign(s, { on: true, parent: null, s: 1.5, pos: [...UNDER_HAND], q: quat.euler(0, 118, 0) }); cook.reach = 1; wait(1.1).then(() => { cook.reach = 0; }); snd.paper(0.8); to(s, 'q', quat.euler(0, 93, 0), 1.5, ease.io); ride(s, [UNDER_HAND, [0.335, y, 0.365], [0.300, y, 0.200], [0.0, y, -0.095]], 1.5); await say(T.slipIn); shoot('slip', 1.8); await wait(0.9);
     // 拿起來填：紙靠近眼前，接著就是畫面上的那一張
     const near = () => (W.aspect > 1 ? [-0.30, 0.20, -0.42] : [0, 0.20, -0.42]), flat = quat.euler(0, 93, 0); snd.paper(0.5); to(s, 'q', quat.mul(quat.euler(-34, 0, 0), flat), 0.5, ease.in); to(s, 'pos', near(), 0.5, ease.in).then(() => { s.on = false; }); await wait(0.28);
     const o = await P.order(); Object.assign(S, o); await ui.busy(Promise.all([fill(), ...table().map((c) => W.load('f' + c.n)), W.load('plate')]));
     // 遞回去：紙條滑回煮湯的人那邊，名字被看到了
-    await paper.paint(S); s.on = true; s.pos = near(); to(s, 'q', flat, 0.7, ease.out); await to(s, 'pos', [0.0, y, -0.095], 0.7, ease.out); await wait(0.55); snd.paper(0.8); to(s, 'q', quat.euler(0, 110, 0), 1.3); to(s, 'pos', [...HAND], 1.3, ease.io); await wait(0.6); shoot('near', 2.2); await wait(1.4); cook.stir = 0; snd.set('stir', 0, 0.2); await wait(0.5); await say(T.named); await wait(0.3); cook.stir = 1; await she(WORRY.find((w) => w.k === S.worry.k).say);
+    await paper.paint(S); s.on = true; s.pos = near(); to(s, 'q', flat, 0.7, ease.out); await to(s, 'pos', [0.0, y, -0.095], 0.7, ease.out); await wait(0.55); snd.paper(0.8); to(s, 'q', quat.euler(0, 110, 0), 1.3); to(s, 'pos', [...HAND], 1.3, ease.io); wait(0.6).then(() => { cook.reach = 1; }); await wait(0.6); shoot('near', 2.2); await wait(1.4); cook.stir = 0; cook.listen = 0.7; snd.set('stir', 0, 0.2); await wait(0.5); await say(T.named); await wait(0.3); cook.stir = 1; cook.listen = 0; cook.reach = 0; await she(WORRY.find((w) => w.k === S.worry.k).say);
   }
   // 點菜單收走
-  const take = () => { const s = nodes.slip; if (!s.on) return; snd.paper(0.4); to(s, 'pos', [0.52, HAND[1], -0.27], 0.8, ease.in).then(() => { s.on = false; paper.paint(null); }); };
+  const take = () => { const s = nodes.slip; if (!s.on) return; snd.paper(0.4); cook.reach = 1; wait(0.3).then(() => { cook.reach = 0; }); ride(s, [HAND, [0.335, HAND[1], 0.365], UNDER_HAND], 0.9).then(() => { s.on = false; paper.paint(null); }); };
   let who = null; const facts = () => { const { y, m, d } = S.birth, k = [y, m, d].join('-'); if (who?.k !== k) who = { k, ...read({ y, m, d }, external(y, m, d), hidden(y, m, d)) }; return who; }, table = () => facts().cards.flatMap((c) => Array(c.count).fill(c));                    // 桌上永遠是六碟：同一張牌出現兩次，就端兩次
   // 菜罩底下換成這個人的
   async function fill() { await ready; const h = facts().hidden, at = UNDER[h.length] || UNDER[3], next = await Promise.all(h.map((c, i) => W.load('f' + c.n))); gone(under); under = await Promise.all(h.map((c, i) => dish(c.n, [at[i][0], TOP, at[i][1]], i + 2, 0.88))); return next; }
@@ -114,7 +112,16 @@ export function createNight(W, ui, snd, { X, cook, panels: P, reduced = false, k
   /* ---------- 三、六碟上桌，再看菜罩底下 ---------- */
   // 一碟的近照。橫的畫面卡片在右邊，介面會把畫面往左讓；窄的橫放手機（不到 720）介面不會讓，這裡自己往左讓。平板直拿的 lift 只算一半，所以寫大一點，碟子才不會被卡片蓋到
   const at = (p) => { const s = W.aspect > 1.1 && innerWidth < 720 ? 0.1 : 0; return { eye: [p[0] * 0.8, p[1] + 0.29, p[2] - 0.35], at: [p[0], p[1] + 0.026, p[2]], fov: 40, lift: W.aspect < 0.8 ? 0.52 : 0.98, focus: [p[0], p[1] + 0.03, p[2] - 0.01], ap: 0.55, wide: { eye: [p[0] * 0.8 - s, p[1] + 0.29, p[2] - 0.35], at: [p[0] - s, p[1] + 0.026, p[2]], lift: 0.0, fov: 36 } }; };
-  async function serve(i, quick) { const c = table()[i], p = SPOT(i), d = await dish(c.n, [0.40, TOP, p[2]], i); six[i] = d; if (quick) { d.pos = p; } else { snd.slide?.(0.8); await to(d, 'pos', p, 0.85, ease.out); snd.clink(0.32); ui.haptic(5); } P.tag(d, i, c); }
+  // 端上來：煮湯的人從檯面後面拿起來，放到手邊，再推到你面前。後排的先繞過前排那幾碟
+  const LANE = (p) => [[0.190, -0.20, 0.475], [0.190, 0.050, 0.405], [0.198, TOP, 0.300], ...(p[2] < 0 ? [[0.268, TOP, 0.070], [0.250, TOP, -0.080]] : [[0.212, TOP, 0.130]]), p];
+  async function ride(o, pts, sec, e = ease.io) {      // 沿著幾個點走一條順的路
+    const n = pts.length - 1, len = [0]; pts.forEach((q, i) => { if (i) len.push(len[i - 1] + v3.len(v3.sub(q, pts[i - 1]))); }); const k = { t: 0 }, go = () => { const s = k.t * len[n]; let i = 0; while (i < n - 1 && s > len[i + 1]) i++; const u = (s - len[i]) / (len[i + 1] - len[i]), [a, b, c, d] = [-1, 0, 1, 2].map((j) => pts[clamp(i + j, 0, n)]); o.pos = b.map((_, m) => 0.5 * (2 * b[m] + (c[m] - a[m]) * u + (2 * a[m] - 5 * b[m] + 4 * c[m] - d[m]) * u * u + (3 * b[m] - a[m] - 3 * c[m] + d[m]) * u * u * u)); if (o.pos[1] < TOP && o.pos[2] < 0.36) o.pos[1] = TOP; };
+    W.hooks.add(go); go(); await to(k, 't', 1, sec, e); W.hooks.delete(go); go();
+  }
+  async function serve(i, quick) {
+    const c = table()[i], p = SPOT(i), d = await dish(c.n, quick ? p : LANE(p)[0], i); six[i] = d;
+    if (!quick) { wait(0.45).then(() => { snd.slide?.(0.8); cook.reach = 1; }); wait(0.8).then(() => { cook.reach = 0; }); await ride(d, LANE(p), 1.25); snd.clink(0.32); ui.haptic(5); } P.tag(d, i, c);
+  }
   async function dishScene() {
     ui.clear(); const L = table(); shoot('cook', 1.6); snd.clink(0.4); wait(0.5).then(() => snd.clink(0.3)); await she(T.dishes); shoot('table', 2.4); take(); await wait(1.0);
     for (const i of [2, 1, 0, 5, 4, 3]) { serve(i); await wait(i === 0 ? 0.9 : 0.55); } await wait(0.7); const most = Math.max(...L.map((c) => c.count)), hero = L.findIndex((c) => c.count === most);
