@@ -101,11 +101,9 @@ export function createBody(W, S, { snd, reduced, phone, root, act }) {
   const FREE = '.tools,.panel,#over,#title,.turn,#walk', AWAY = '.tools,#over,#title,#walk,select', fingers = new Map(); let two = null, pinched = -1e4;
   const setLegs = (v) => { legs = B.on ? v : 0; root.classList.toggle('walking', !!legs || auto); };
   const pair = () => { const [a, b] = [...fingers.values()]; return { d: Math.max(24, Math.hypot(a[0] - b[0], a[1] - b[1])), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; };
+  const drop = () => { const d = drag; if (!d) return; clearTimeout(d.timer); if (d.hold) setLegs(0); root.classList.remove('drag'); drag = null; };
   root.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'mouse') {
-      if (e.isPrimary) { fingers.clear(); two = null; } if (B.on && !e.target.closest(AWAY)) fingers.set(e.pointerId, [e.clientX, e.clientY]);
-      if (fingers.size > 1) { if (two) return; const d = drag; if (d) { clearTimeout(d.timer); if (d.hold) setLegs(0); root.classList.remove('drag'); drag = null; } two = pair(); return begin(); }
-    }
+    if (e.pointerType === 'touch') { if (B.on && !e.target.closest(AWAY)) fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size > 1) { if (!two) { drop(); two = pair(); begin(); } return; } }
     if (!B.on || drag || e.button > 0 || e.target.closest(FREE)) return; spin = 0; back = null; const spot = !!e.target.closest('.spot'), d = drag = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), v: 0, moved: false, hold: false, spot, go: spot ? null : B.aimed(e.clientX, e.clientY) };   // 走著的時候東西會移動，按下去的那一刻指著什麼，就是什麼
     if (!spot && !B.shot) d.timer = setTimeout(() => { if (drag === d && !d.moved && !auto && !B.lock) { d.hold = true; setLegs(1); } }, 300);
   });
@@ -132,7 +130,12 @@ export function createBody(W, S, { snd, reduced, phone, root, act }) {
     if (e.target.closest('#over,.panel')) return; if (B.on || e.ctrlKey) e.preventDefault(); if (!B.on || B.lock) return; const dy = e.deltaY * (e.deltaMode ? 33 : 1);
     if (!e.ctrlKey && !B.shot && !B.slow && !G) { wheel = clamp(wheel - Math.sign(dy) * 0.45, -0.7, 1); return; } begin(); scale(Math.exp(-clamp(dy, -60, 60) * (e.ctrlKey ? 0.012 : 0.0024)), e.clientX, e.clientY); later(e.ctrlKey ? 260 : 700);
   }, { passive: false });
-  let last = 1; for (const k of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(k, (e) => { if (e.target.closest?.('#over')) return; e.preventDefault(); if (fingers.size || !B.on || !e.scale) return; if (k === 'gesturestart') { last = 1; begin(); } else { scale(e.scale / last, e.clientX, e.clientY); last = e.scale; later(200); } });
+  let last = 1; for (const k of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(k, (e) => { if (e.target.closest?.('#over')) return; e.preventDefault(); if (two || legs || !B.on || !e.scale) return; if (k === 'gesturestart') { last = 1; drop(); begin(); } else { scale(e.scale / last, e.clientX, e.clientY); last = e.scale; later(200); } });
+  // 有幾根手指，以瀏覽器說的為準：漏接了一次放開，也不會把下一指當成第二指
+  for (const k of ['touchstart', 'touchend', 'touchcancel']) addEventListener(k, (e) => {
+    const n = e.touches.length; if (n === 1 && fingers.size > 1) { const q = [...fingers].pop(); fingers.clear(); fingers.set(...q); two = G = null; }
+    if (!n) { fingers.clear(); if (two) { two = null; finish(); } const d = drag; if (d) setTimeout(() => { if (drag === d) drop(); }, 60); }
+  }, { passive: true });
   for (const k of ['touchstart', 'touchmove']) root.addEventListener(k, (e) => { if (e.touches.length > 1 && e.cancelable && !e.target.closest('#over')) e.preventDefault(); }, { passive: false });   // 瀏覽器不要把整頁放大
   // 畫面下面的「往前走」：按一下就一直走，再按一下停；按住是走到放開為止。鍵盤和輔助工具也能用
   B.button = (b, [go, halt]) => {
