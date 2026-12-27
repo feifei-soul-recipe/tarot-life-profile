@@ -63,7 +63,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   const sharpen = async () => { for (const f of bumps.splice(0)) await f().catch(() => { /* 沒載到，就平平的 */ }); };
   const load = (name) => models[name] ??= track(json(`m/${name}.json`)).then(async (j) => {
     const parts = decodeModel(j).map((d) => ({ g: d.g, tex: d.g.tex === 'own' ? name : d.g.tex, mesh: G.mesh(d) }));
-    await Promise.all([...new Set(parts.map((p) => p.tex))].map(tex)); return parts;
+    await Promise.all([...new Set(parts.map((p) => p.tex))].filter((t) => t !== 'none').map(tex)); return parts;
   });
   // 貼圖個別的調整：法線強度、粗糙度、明度
   const TUNE = { counter: { ns: 0.6, rg: 1.05 }, cabinet: { ns: 0.8 }, plaster: { ns: 0.8 }, enamel: { ns: 0.5 }, glaze: { ns: 0.6 }, linen: { ns: 0.9 }, steel: { ns: 0.28 } };

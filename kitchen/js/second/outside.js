@@ -15,7 +15,7 @@ const COMMON = LIT + `
 const float ZW=${ZW.toFixed(3)},GY=${GY.toFixed(2)};
 uniform sampler2D tTI,tNo;uniform vec4 uRa,uRb,uGap;uniform vec3 uGa,uGb,uStP,uStC,uSky;uniform float uRain,uOpen,uWet;uniform mat4 uVPx;
 #ifdef HALL
-const float ZB=${ZB.toFixed(3)};
+const float ZB=${ZB.toFixed(3)},TOP=${TOP.toFixed(2)};
 uniform vec4 uOr,uRs[3],uMk[7],uPud,uMist,uRo,uRp[4],uMan[3],uLb[6],uSha;uniform vec3 uGs[3],uLbC[6],uGo;uniform vec2 uCut,uStL[4];uniform float uZo,uCard,uMir,uShine,uFlp;uniform sampler2D tC,tRf;uniform mat4 uVPr;
 // 巷子會繞回來，同一段會重複出現。gO：這一點屬於哪一段；LOC：換成那一段自己的座標
 float gO=0.;float org(float x){return x>uOr.y?uOr.z:x<uOr.x?uOr.w:0.;}
@@ -23,6 +23,11 @@ float gO=0.;float org(float x){return x>uOr.y?uOr.z:x<uOr.x?uOr.w:0.;}
 // 迷惘那一圈，字左右相反。一張大圖橫的分成 uFlp 格，每一格自己翻
 // 巷口的光（uLb[4]）：在 x 的那一面立著，越高越淡，靠牆也淡一點
 vec3 dawnAt(vec3 Q){float y=max(Q.y-GY,0.),z=(Q.z-uLb[4].z)/3.1;return uLbC[4]*.115*exp(-y*.46)*(1.-.55*min(z*z,1.));}
+uniform sampler2D tEv,tSh;uniform vec4 uSe;                        // uSe：這一段從哪裡開始、多寬（倒數）、用上半張還是下半張圖
+// 四周的樣子：巷子先畫成一張全景（tEv），沿著反射的方向碰到哪面牆，就看圖上的那裡
+vec3 around(vec3 P,vec3 R,float r){vec3 a=max(abs(R),1e-3),b=vec3(9.-P.x*sign(R.x),R.y>0.?8.-P.y:P.y-GY,R.z>0.?ZW-P.z:P.z-ZB);vec3 t=max(b,.05)/a,d=normalize(P+R*min(t.x,min(t.y,t.z))-vec3(0.,.35,-4.9));float v=clamp(acos(clamp(d.y,-1.,1.))*.31831,.03,.97);vec3 c=textureLod(tEv,vec2(atan(d.z,d.x)*.15915+.5,(v+uSe.z)*.5),r*5.2).rgb;return c*c*6.;}
+// 東西靠著牆、站在地上，縫裡會暗下去（tSh 的三個顏色：地面、我們這面牆、對面的牆）
+float touch(vec3 P,int k){float u=(P.x-uSe.x)*uSe.y,v=k==0?(P.z-ZB)/(ZW-ZB):(P.y-GY)/(TOP-GY);return texture(tSh,vec2(clamp(u,.001,.999),(clamp(v,.004,.996)+uSe.z)*.5))[k];}
 vec2 tu(vec2 u){float a=u.x*uFlp,b=floor(a);return uFlp>0.?vec2((b+1.-a+b)/uFlp,u.y):u;}
 #else
 #define LOC(p) (p)
@@ -64,14 +69,14 @@ vec3 warm(vec3 P,vec3 N,vec3 V,float r,float f0,float ao,out vec3 sp){vec3 e=uGa
 `;
 
 export const FS_OUT = COMMON + `
-in vec3 vW,vN;in vec2 vU;in vec4 vC;in float vS;out vec4 o;uniform sampler2D tG,tP,tK;
+in vec3 vW,vN;in vec2 vU,vL;in vec4 vC;in float vS;out vec4 o;uniform sampler2D tG,tP,tK;
 #ifdef HALL
 uniform float uOn;
 #endif
 #ifdef TEX
 uniform sampler2D tA,tN;uniform float uNS,uRg,uMetal;
 #ifdef HALL
-uniform float uKeep;
+uniform float uKeep,uBk;                                                             // uBk：這個東西的明暗也烘在貼圖裡，頂點記著哪裡是金屬
 #endif
 #endif
 // 雨打在積水上：一圈一圈
@@ -89,17 +94,21 @@ void main(){
  if(!gl_FrontFacing)N=-N;
 #endif
  // 很細的東西，邊緣的取樣點會落在外面，頂點的顏色和明暗會被推算成很大的負數，畫面上就閃一塊白：先夾在 0 到 1
- vec4 C=clamp(vC,0.,1.);float ao=C.a,r=.6,f0=.04,tr=0.;vec3 alb=pow(C.rgb,vec3(2.2)),em=vec3(0.);int m=int(vS*255.+.5);float px=length(fwidth(P));
+ vec4 C=clamp(vC,0.,1.);float ao=C.a,r=.6,f0=.04,tr=0.,mt=0.,rf=1.;vec3 alb=pow(C.rgb,vec3(2.2)),em=vec3(0.);int m=int(vS*255.+.5);float px=length(fwidth(P));
 #ifdef TEX
 #ifdef HALL
  if(vW.y<uKeep)discard;                                                             // 人影只借用頭：脖子以下是大衣
 #endif
- alb=texture(tA,vU).rgb*pow(C.rgb*2.,vec3(2.2))*.62;vec3 nr=texture(tN,vU).rgb;vec3 p1=dFdx(P),p2=dFdy(P);vec2 t1=dFdx(vU),t2=dFdy(vU);vec3 c2=cross(p2,N),c1=cross(N,p1),T=c2*t1.x+c1*t2.x,B=c2*t1.y+c1*t2.y;float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));vec2 mm=(nr.xy*2.-1.)*uNS;N=normalize(T*im*mm.x+B*im*mm.y+N*sqrt(max(.05,1.-dot(mm,mm))));r=clamp(nr.b*uRg*.80,.10,1.);f0=mix(.04,.5,uMetal);
+ vec4 ta=texture(tA,vU);alb=ta.rgb*pow(C.rgb*2.,vec3(2.2))*.62;mt=uMetal;
+#ifdef HALL
+ if(uBk>.5){ao*=ta.a;alb*=1.6;mt=vS;}
+#endif
+ vec3 nr=texture(tN,vU).rgb;vec3 p1=dFdx(P),p2=dFdy(P);vec2 t1=dFdx(vU),t2=dFdy(vU);vec3 c2=cross(p2,N),c1=cross(N,p1),T=c2*t1.x+c1*t2.x,B=c2*t1.y+c1*t2.y;float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));vec2 mm=(nr.xy*2.-1.)*uNS;N=normalize(T*im*mm.x+B*im*mm.y+N*sqrt(max(.05,1.-dot(mm,mm))));r=clamp(nr.b*uRg*.80,.10,1.);f0=mix(.04,.5,mt);
 #else
  if(m==0){ // 二丁掛：小口磚，一塊一塊顏色、角度都差一點
   float w=.227,h=.060,row=floor(vU.y/h);vec2 q=vec2(vU.x/w+.5*mod(row,2.),vU.y/h),id=vec2(floor(q.x),row),f=(fract(q)-.5)*vec2(w,h);vec3 k=h3(id+3.7),k2=h3(floor(vU*vec2(.9,1.3))+9.);vec2 e=vec2(w,h)*.5-.0042-abs(f);float d=min(e.x,e.y),g=smoothstep(-.0010-px*.5,.0014+px*.5,d);
   vec3 a=mix(vec3(.150,.098,.066),vec3(.215,.165,.118),k.x);a=mix(a,vec3(.120,.115,.088),step(.80,k.y)*.8);a*=.80+.34*k.z;vec3 no=texture(tNo,vU*1.7).rgb,n2=texture(tNo,vU*7.1).rgb;a*=.70+.62*no.r;a=mix(a,a*vec3(.50,.56,.50),smoothstep(.50,.74,no.g+.20*(1.-smoothstep(GY,GY+.9,P.y))));
-  float bev=smoothstep(.0035,.0,d)*g;vec2 bn=e.x<e.y?vec2(sign(f.x),0.):vec2(0.,sign(f.y));vec2 tl=(k.xy-.5)*.085+(n2.xy-.5)*.22+bn*bev*.75;N=normalize(vec3(-tl.x,-tl.y,-1.)*vec3(-1.,-1.,1.));alb=mix(vec3(.052,.050,.046)*(.7+.6*n2.b),a,g);r=mix(.85,.20+.26*k.z+.20*n2.r,g);ao*=mix(.62,1.,g);
+  float bev=smoothstep(.0035,.0,d)*g;vec2 bn=e.x<e.y?vec2(sign(f.x),0.):vec2(0.,sign(f.y));vec2 tl=(k.xy-.5)*.085+(n2.xy-.5)*.22+bn*bev*.75;N=normalize(vec3(-tl.x,-tl.y,-1.)*vec3(-1.,-1.,1.));alb=mix(vec3(.052,.050,.046)*(.7+.6*n2.b),a,g);r=mix(.85,.20+.26*k.z+.20*n2.r,g);ao*=mix(.62,1.,g);rf=g;
   // 雨水順著牆往下流的痕跡（雨遮下面比較乾）
   float dry=inbox(P.xy,vec4(${EAVE.x0.toFixed(2)},${EAVE.x1.toFixed(2)},-9.,1.62),.10);
 #ifdef HALL
@@ -120,12 +129,15 @@ void main(){
 #ifdef HALL
  else if(m==14){ // 馬賽克磚：五公分見方，一塊一塊深淺不同，縫裡卡著灰
   vec2 q=vU/.052,id=floor(q),f=(fract(q)-.5)*.052;vec3 k=h3(id+1.3),no=texture(tNo,vU*.33).rgb,n2=texture(tNo,vU*4.7).rgb;vec2 e=.026-.0021-abs(f);float d=min(e.x,e.y),g=mix(smoothstep(-.0008-px*.5,.0010+px*.5,d),.86,smoothstep(.010,.028,px));
-  alb*=(.74+.40*k.x)*(.72+.46*no.r);alb=mix(alb,alb*vec3(.60,.63,.56),smoothstep(.52,.84,no.g+.24*(1.-smoothstep(GY,GY+1.1,P.y))));alb*=mix(1.,.66+.5*texture(tNo,vec2(vU.x*1.9,vU.y*.10)).b,.8);alb=mix(alb*vec3(.62,.60,.56),alb,g);N=normalize(N+vec3((k.xy-.5)*.07,0.));r=mix(.80,.20+.22*k.z+.22*n2.r,g);ao*=mix(.84,1.,g)*(.62+.38*smoothstep(0.,.35,P.y-GY));}
+  alb*=(.74+.40*k.x)*(.72+.46*no.r);alb=mix(alb,alb*vec3(.60,.63,.56),smoothstep(.52,.84,no.g+.24*(1.-smoothstep(GY,GY+1.1,P.y))));alb*=mix(1.,.66+.5*texture(tNo,vec2(vU.x*1.9,vU.y*.10)).b,.8);alb=mix(alb*vec3(.62,.60,.56),alb,g);N=normalize(N+vec3((k.xy-.5)*.07,0.));r=mix(.80,.20+.22*k.z+.22*n2.r,g);ao*=mix(.84,1.,g)*(.62+.38*smoothstep(0.,.35,P.y-GY));rf=g;}
  else if(m==15){ // 水溝蓋：一條一條的鐵
   float s=abs(fract(vU.y/.036)-.5),b=abs(vU.x),rim=smoothstep(.128,.134,b),hole=(1.-smoothstep(.15,.19,s))*(1.-rim)*step(.006,abs(b-.064));hole=mix(hole,.34*(1.-rim),smoothstep(.007,.022,px));   // 遠的時候一格一格看不清楚，用平均的深淺，才不會閃成虛線
   alb*=mix(.7+.5*texture(tNo,vU*3.).r,.03,hole);r=mix(.34,.9,hole);f0=mix(.22,.0,hole);ao*=1.-.8*hole;}
  else if(m==13)alb=pow(texture(tP,tu(vU)).rgb*C.rgb,vec3(2.2))*.7;
+ else if(m==16){r=vL.x;mt=1.-vL.y;f0=mix(.04,.5,mt);}                                  // 不用貼圖的東西：顏色、粗糙、金屬都記在頂點上
+ else if(m==17){float s=abs(fract(vU.y/.0036)-.5)*2.;s=mix(s,.5,smoothstep(.0012,.0032,px));ao*=.35+.65*smoothstep(1.,.62,s);r=.30;mt=1.;f0=.5;}      // 一節一節的鎧裝線
  if(m==5&&N0.z>0.)N.z=-N.z;
+ if(m==0||m==14)ao*=touch(P,N0.z>0.?2:1);if(m==10||m==11||m==13)rf=0.;
 #endif
 #endif
  vec3 c;
@@ -152,7 +164,7 @@ void main(){
 #endif
   f0=mix(.030,.034,pud);vec3 sp;ao=.55+.45*smoothstep(0.,.45,ZW-P.z);
 #ifdef HALL
-  ao*=.60+.40*smoothstep(0.,.45,P.z-ZB);for(int i=0;i<3;i++)ao*=1.-uMan[i].w*exp(-dot(vW.xz-uMan[i].xy,vW.xz-uMan[i].xy)/(uMan[i].z*uMan[i].z));     // 腳邊的影子
+  ao*=(.60+.40*smoothstep(0.,.45,P.z-ZB))*touch(P,0);for(int i=0;i<3;i++)ao*=1.-uMan[i].w*exp(-dot(vW.xz-uMan[i].xy,vW.xz-uMan[i].xy)/(uMan[i].z*uMan[i].z));     // 腳邊的影子
 #endif
   vec3 e=warm(P,N,V,max(r,.16),.02,ao,sp);vec3 L;vec3 st=street(P,L);
 #ifdef HALL
@@ -189,7 +201,10 @@ void main(){
  }
  else
 #endif
- {vec3 sp,L;vec3 e=warm(P,N,V,r,f0,ao,sp);vec3 st=street(P,L);float nl=dot(N,L);c=alb*(uSky*(.55+.45*N.y)*ao+st*max(nl,0.)+e)+sp+st*ggx(N,V,L,r,f0)*ao;
+ {vec3 sp,L;vec3 e=warm(P,N,V,r,f0,ao,sp);vec3 st=street(P,L);float nl=dot(N,L);vec3 sc=mix(vec3(1.),min(alb*1.7,1.),mt),da=alb*(1.-mt*mix(.92,.62,smoothstep(.18,.42,r)));c=da*(uSky*(.55+.45*N.y)*ao+st*max(nl,0.)+e)+(sp+st*ggx(N,V,L,r,f0)*ao)*sc;
+#ifdef HALL
+  if(rf>0.&&r<.72){float nv=max(dot(N,V),0.),q=pow(1.-nv,5.);vec3 f3=mix(vec3(.04),alb,mt);f3+=(max(vec3(1.-r),f3)-f3)*q;c+=around(P,reflect(-V,N),r)*f3*ao*rf*smoothstep(.72,.45,r);}
+#endif
   if(tr>0.){vec3 s2;c+=alb*tr*(warm(P,-N,V,1.,0.,ao,s2)+st*max(-nl,0.))*1.3;}
   // 牆上那一圈：台階和濕地反射回去的暖光
   vec2 dd=(P.xy-vec2(.06,-.55))*vec2(1.,.72);c+=alb*uGa*.050*exp(-dot(dd,dd)*1.6)*ao*max(0.,-N.z)+alb*uGa*.09*exp(-dot(dd,dd)*2.)*ao*max(0.,-N.y);}
