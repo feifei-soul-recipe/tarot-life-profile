@@ -1,0 +1,395 @@
+第二夜試看：煮湯的人站到爐子後面、面對門、戴棒球帽（2026-12-27）
+還沒採用，正式的第二夜沒有用到這個檔案。
+要採用：在專案最上層執行 git apply kitchen/make/cap_trial.patch，
+        再到 kitchen/make 用 OUT=../assets/m/ 依序跑 hands.py、grip.py、front.py、cap.py，
+        然後刪掉 assets/m/cook.json、cookhead.json 和這個檔案。
+不採用：刪掉這個檔案就好。
+
+diff --git a/kitchen/js/second/cook.js b/kitchen/js/second/cook.js
+index 72d18ae..a1ce68b 100644
+--- a/kitchen/js/second/cook.js
++++ b/kitchen/js/second/cook.js
+@@ -1,9 +1,10 @@
+-/* 煮湯的人：從頭到尾只看得到背影。
+-   stir 攪拌（1 在攪、0 停下來），listen 側著頭聽（0–1），nod 點一下頭。只要改這幾個數字，動作會自己慢慢過去。 */
++/* 煮湯的人：站在爐子後面（第一夜你站的位置），面對門，低著頭，戴棒球帽。眼睛一直在帽簷後面，看不出是誰。
++   stir 攪拌（1 在攪、0 停下來），listen 聽見你（0–1，帽簷抬一點、轉過來一點），nod 點一下頭，reach 左手往前伸（把紙條推過來、收回去）。
++   只要改這幾個數字，動作會自己慢慢過去。 */
+ import { Node, quat, v3 } from '../world.js';
+ 
+-// 站的位置；後頸、右肩、手肘、手腕、湯勺（都從腳邊量起，臉朝 +z，右手在 -x）
+-const AT = [0.61, 0, -0.53], NECK = [0, 0.46, 0], SHOULDER = [-0.150, 0.360, 0.018], ELBOW = [-0.2733, 0.1949, 0.1956], WRIST = [-0.2711, 0.2591, 0.4331], HOLD = [-0.0520, 0.1050, 0.5800], ROUND = 0.020;      // ROUND：勺子繞的圈有多大
++// 站的位置和轉身（模型裡臉朝 +z、右手在 -x，轉半圈就面對門）；後頸、右肩、左肩、手肘、手腕、湯勺都從腳邊量起
++const AT = [0.493, 0, 0.585], TURN = quat.euler(0, 180, 0), BOW = 29, NECK = [0, 0.46, 0], SHOULDER = [-0.150, 0.360, 0.018], LEFT = [0.150, 0.360, 0.018], ELBOW = [-0.2733, 0.1949, 0.1956], WRIST = [-0.2711, 0.2591, 0.4331], HOLD = [-0.0520, 0.1050, 0.5800], ROUND = 0.020;      // ROUND：勺子繞的圈有多大
+ const FROM = v3.norm([-0.075, 0.25, 0]), LEAN = v3.norm([-0.6133, 0.7193, -0.3261]);                                                                       // 模型裡勺柄的方向、握著的方向
+ const fromTo = (a, b) => { const c = v3.cross(a, b), l = v3.len(c); return l < 1e-7 ? quat.id() : quat.axis(v3.mul(c, 1 / l), Math.atan2(l, v3.dot(a, b)) * 180 / Math.PI); }, LADLE = fromTo(FROM, LEAN);
+ /* 手臂：上臂、前臂兩段。手腕移到哪裡，手肘自己彎到對的位置 */
+@@ -18,25 +19,26 @@ const SOLVE = (() => {
+   return (v) => r.map((q) => v3.dot(q, v));
+ })();
+ // 繞著一個點轉
+-const about = (n, pivot, q, at = pivot) => { n.q = q; n.pos = v3.add(AT, v3.sub(at, quat.rot(q, pivot))); };
++const put = (p) => v3.add(AT, quat.rot(TURN, p)), about = (n, pivot, q, at = pivot) => { n.q = quat.mul(TURN, q); n.pos = put(v3.sub(at, quat.rot(q, pivot))); };
+ 
+ export async function createCook(W, { reduced = false, onStir = () => {} } = {}) {
+-  const [body, arm, fore, hand, head] = await Promise.all(['cook', 'cookarm', 'cookfore', 'cookhand', 'cookhead'].map(async (n) => new Node({ parts: await W.load(n), pos: [...AT] })));
+-  let amp = 0, ear = 0, a = 0, t = 0, dip = 0;
++  const [body, arm, fore, hand, head] = await Promise.all(['cookf', 'cookarm', 'cookfore', 'cookhand', 'cookfhead'].map(async (n) => new Node({ parts: await W.load(n), pos: [...AT], q: TURN })));
++  head.cast = false;                                                                              // 燈的影子只算到胸口的高度，頭的影子會在肩膀上切出一條硬線，所以不算
++  let amp = 0, ear = 0, far = 0, a = 0, t = 0, dip = 0;
+   // 鏡頭裡看不到的時候（看碟子、翻食譜）就不畫，手機比較不會熱
+-  const BOXES = [[[0.35, 0, -0.77], [0.89, 0.68, -0.31]], [[0.28, 0, -0.56], [0.72, 0.46, 0.10]]], hides = ([lo, hi]) => {               // 上半身、右手；腳被檯面擋著，不用看
++  const BOXES = [[[0.21, 0, 0.32], [0.78, 0.72, 0.83]], [[0.21, 0, -0.03], [0.80, 0.46, 0.60]]], hides = ([lo, hi]) => {               // 上半身、兩隻手；腳被檯面擋著，不用看
+     const m = W.cam.vp, out = [0, 0, 0, 0, 0]; for (let i = 0; i < 8; i++) { const x = (i & 1 ? hi : lo)[0], y = (i & 2 ? hi : lo)[1], z = (i & 4 ? hi : lo)[2], [a, b, w] = [0, 1, 3].map((r) => m[r] * x + m[r + 4] * y + m[r + 8] * z + m[r + 12]), e = w * 1.05; if (a < -e) out[0]++; if (a > e) out[1]++; if (b < -e) out[2]++; if (b > e) out[3]++; if (w <= 0) out[4]++; } return out.includes(8);
+   }, all = [body, arm, fore, hand, head], see = () => { const v = !BOXES.every(hides); for (const n of all) n.on = v; };
+   const C = {
+-    stir: 1, listen: 0, body, arm, fore, hand, head, get amp() { return amp; },
+-    enter() { W.extras.push(...all); W.after.add(see); Object.assign(W.nodes.ladle, { on: true, parent: null, s: 1.22 }); amp = C.stir; ear = C.listen; C.step(0); },
++    stir: 1, listen: 0, reach: 0, body, arm, fore, hand, head, get amp() { return amp; },
++    enter() { W.extras.push(...all); W.after.add(see); Object.assign(W.nodes.ladle, { on: true, parent: null, s: 1.22 }); amp = C.stir; ear = C.listen; far = C.reach = 0; C.step(0); },
+     nod() { dip = 1; },
+     step(dt) {
+-      t += dt; const k = (v) => 1 - Math.exp(-dt * v), was = Math.sin(a); amp += (C.stir - amp) * k(3.2); ear += (C.listen - ear) * k(2.6); dip = Math.max(0, dip - dt * 1.5);
++      t += dt; const k = (v) => 1 - Math.exp(-dt * v), was = Math.sin(a); amp += (C.stir - amp) * k(3.2); ear += (C.listen - ear) * k(2.6); far += (C.reach - far) * k(4); dip = Math.max(0, dip - dt * 1.5);
+       a += dt * 2.5 * amp; if (dt && Math.sign(Math.sin(a)) !== Math.sign(was)) onStir(amp);
+       const w = reduced ? 0 : 1, r = ROUND * amp, m = bend(SOLVE([r * Math.cos(a), 0, r * Math.sin(a)])); about(arm, SHOULDER, m.a); about(fore, ELBOW, m.b, m.elbow);
+-      W.nodes.ladle.pos = v3.add(AT, m.hold); W.nodes.ladle.q = quat.mul(m.b, LADLE);
+-      about(head, NECK, quat.euler(1.2 * w * Math.sin(t * 0.9) + 7 * Math.sin(dip * Math.PI) - 2.5 * ear, 15 * ear + 0.8 * w * Math.sin(t * 0.53), 8.5 * ear + 0.5 * w * Math.sin(a + 1) * amp));
++      W.nodes.ladle.pos = put(m.hold); W.nodes.ladle.q = quat.mul(TURN, quat.mul(m.b, LADLE)); about(hand, LEFT, quat.euler(-7 * far, 2 * far, 0));
++      about(head, NECK, quat.euler(BOW + 1.1 * w * Math.sin(t * 0.9) + 5 * Math.sin(dip * Math.PI) - 5 * ear, 4 + 9 * ear + 0.8 * w * Math.sin(t * 0.53), 3 * ear + 0.5 * w * Math.sin(a + 1) * amp));
+       const s = W.st.soup; s.spin = 0.9 * amp; s.wind = Math.min(s.wind, 0.8);                          // 攪再久，湯面的紋路也不會越繞越細
+     },
+   };
+diff --git a/kitchen/js/second/night.js b/kitchen/js/second/night.js
+index 0ca19ac..f09a675 100644
+--- a/kitchen/js/second/night.js
++++ b/kitchen/js/second/night.js
+@@ -15,11 +15,10 @@ const VIEW = {
+   lane:  { eye: [-0.93, 0.02, -7.20], at: [-0.02, -0.08, -1.9], fov: 58, focus: [0.05, 0.4, -1.9], wide: { eye: [-1.03, -0.24, -6.8], at: [0.68, 0.13, -1.9], fov: 44 } },
+   door:  { eye: [-0.50, 0.50, -3.55], at: [0.05, 0.30, -1.9], fov: 52, focus: [0.06, 0.3, -1.9], keep: [0.06, -0.255, -1.824], wide: { eye: [-0.50, 0.46, -3.50], at: [0.20, 0.20, -1.9], fov: 48 } },
+   knob:  { eye: [-0.12, 0.40, -3.00], at: [0.16, 0.16, -1.9], fov: 50, lift: 0.28, focus: [0.40, 0.05, -1.9], wide: { eye: [-0.10, 0.40, -3.05], at: [0.37, 0.17, -1.9], fov: 44, lift: 0.3 }, low: { at: [0.53, 0.16, -1.9] } },          // 門上的紙條要讓開字幕和按鈕
+-  open:  { eye: [-0.02, 0.55, -3.62], at: [0.16, 0.06, -1.0], fov: 56, focus: [0.4, 0.3, -0.5], wide: { at: [0.22, 0.12, -1.0], fov: 48 } },
+-  enter: { eye: [0.08, 0.55, -1.95], at: [0.36, 0.05, -0.2], fov: 60, focus: [0.5, 0.3, -0.5], wide: { eye: [0.06, 0.55, -1.95], at: [0.24, 0.10, -0.2], fov: 54 } },
+-  cook:  { eye: [-0.06, 0.54, -1.52], at: [0.447, 0.21, -0.432], fov: 57, focus: [0.5, 0.35, -0.5], wide: { eye: [-0.10, 0.50, -1.36], at: [0.26, 0.20, -0.20], fov: 50 } },
+-  near:  { eye: [0.08, 0.72, -0.84], at: [0.445, 0.12, -0.03], fov: 46, lift: 0.22, focus: [0.46, 0.2, -0.03], ap: 0.2, keep: [0.287, 0.018, -0.273], wide: { eye: [0.04, 0.68, -0.90], at: [0.40, 0.11, -0.04], fov: 40, lift: 0.2 }, low: { lift: 0.5 } },          // 湯勺和點菜單要同時看得到
+-  gap:   { eye: [-0.10, 0.66, -1.02], at: [0.64, 0.20, 0.50], fov: 56, lift: 0.12, focus: [0.545, 0.2, 0.35], wide: { eye: [-0.20, 0.60, -1.05], at: [0.42, 0.20, 0.40], fov: 44, lift: 0.2 } },          // 爐子後面空著的位置
++  open:  { eye: [-0.02, 0.56, -3.62], at: [0.17, 0.10, -1.0], fov: 56, focus: [0.5, 0.35, 0.4], wide: { at: [0.23, 0.14, -1.0], fov: 48 } },
++  enter: { eye: [0.04, 0.62, -1.95], at: [0.33, 0.13, 0.0], fov: 57, focus: [0.50, 0.35, 0.4], wide: { eye: [0.02, 0.58, -1.95], at: [0.27, 0.18, 0.0], fov: 50 } },
++  cook:  { eye: [0.12, 0.56, -1.22], at: [0.485, 0.20, 0.20], fov: 53, focus: [0.50, 0.40, 0.42], ap: 0.3, wide: { eye: [0.02, 0.56, -1.26], at: [0.34, 0.22, 0.16], fov: 42 } },
++  near:  { eye: [0.20, 0.52, -1.02], at: [0.505, 0.19, 0.18], fov: 53, lift: 0.1, focus: [0.42, 0.14, 0.16], ap: 0.3, keep: [0.330, 0.018, 0.040], wide: { eye: [0.06, 0.53, -1.04], at: [0.37, 0.22, 0.18], fov: 43, lift: 0.1 }, low: { eye: [0.00, 0.57, -1.34], at: [0.36, 0.21, 0.18], fov: 46 } },          // 帽子、湯勺和點菜單要同時看得到
+   seat:  { eye: [0.02, 0.53, -0.93], at: [0.02, 0.0, 0.07], fov: 56, lift: 0.14, focus: [0.02, 0.05, 0.16], keep: [0.0, 0.018, -0.182], wide: { eye: [-0.02, 0.46, -0.98], at: [-0.02, 0.04, 0.10], fov: 48 } },
+   slip:  { eye: [0.0, 0.46, -0.50], at: [0.0, 0.0, -0.11], fov: 38, lift: 0.1, focus: [0.0, 0.0, -0.10], wide: { eye: [0.0, 0.44, -0.50], at: [0.0, 0.0, -0.10], fov: 34 } },
+   table: { eye: [0.0, 0.76, -0.68], at: [0.0, 0.0, 0.05], fov: 52, lift: 0.16, focus: [0.0, 0.02, -0.03], ap: 0.12, keep: [0.0, 0.011, -0.206], room: 42, wide: { eye: [0.0, 0.66, -0.60], at: [0.0, 0.0, 0.05], fov: 42 }, low: { fov: 50 } },
+@@ -54,7 +53,7 @@ export function createNight(W, ui, snd, { X, cook, panels: P, reduced = false, k
+     Object.assign(st, { run: false, sec: 0, skip: 0, lamp: 1, buzz: 0, ext: 0.35, rain: 1, slide: 1, flash: 0, exposure: 1, flip: 0, vig: 0.42, cold: 0, black: 0, fog: 0, side: 0, flame: 0.75, pivot: [0.02, 1.876, -0.06], amb: 1, dust: 1 }); st.man.a = 0;
+     Object.assign(st.soup, { on: true, level: 0.0705, broth: lin('#d9a765'), swirl: lin('#e6bd80'), mix: 1, boil: 0.35, foam: 0, oil: 0.4, dome: 0, over: 0, puff: 1, push: null }); Object.assign(st.steam, { pot: 0.85, bowl: 0, spoon: 0 }); st.bowlSoup.on = st.spoon.on = false; W.stream.on = 0;
+     for (const n of ['key', 'slip', 'bowl', 'figure', 'plate', 'knife', 'daikon']) nodes[n].on = false; W.slices.forEach((s) => { s.on = false; }); nodes.door.on = true; W.openDoor(0); Object.assign(nodes.lid, { pos: [0.955, 0.001, -0.085], q: quat.id() }); W.cam.shake = 0;
+-    cook.stir = 1; cook.listen = 0; cook.enter(); X.set(true); X.door(0); X.turn = 0; six = []; under = []; P.clear?.(); ready = props();
++    cook.stir = 1; cook.listen = 0; cook.reach = 0; cook.enter(); X.set(true); X.door(0); X.turn = 0; six = []; under = []; P.clear?.(); ready = props();
+   }
+ 
+   /* ---------- 桌上的東西 ---------- */
+@@ -88,25 +87,24 @@ export function createNight(W, ui, snd, { X, cook, panels: P, reduced = false, k
+     await wait(1.5); await say(T.come, { flow: true }); shoot('enter', 3.4); walk(5, 0.66); snd.set('rain', 0.75, 3); snd.set('tone', 1, 3); await wait(2.6);
+     she(T.sit[0]); shoot('cook', 3.6); for (const t of [0.2, 0.9, 1.6]) wait(t).then(() => snd.step(0.6)); await pass(-1.60); W.hooks.delete(swing); inside(); snd.creak(0.9, 0.35); wait(0.9).then(() => snd.unlatch(0.5)); await wait(1.9);
+     cook.listen = 0; cook.stir = 1; await she(T.sit[1]); await wait(0.2);
+-    // 看一眼爐子後面：第一夜客人站的位置，現在空著（known：玩過第一夜）
+-    to(st, 'amb', 1.8, 2.2); shoot('gap', 2.8, ease.io); await wait(1.5); await say(T.gap[known ? 0 : 1]); await wait(0.5); to(st, 'amb', 1, 2.4);
++    if (known) { await say(T.place); await wait(0.3); }          // 玩過第一夜的人才會看到：煮湯的人站的，就是上次你站的位置
+   }
+   const pass = (z) => new Promise((ok) => { const h = () => { if (W.cam.eye[2] > z) { W.hooks.delete(h); ok(); } }; W.hooks.add(h); });      // 等鏡頭走進門裡
+   // 進屋以後，外面就不用畫了
+   const inside = () => { X.set(false); W.openDoor(0); snd.set('rain', 0.75, 1); };
+ 
+   /* ---------- 二、坐下來，點菜單 ---------- */
+-  const HAND = [0.270, TOP + 0.0012, -0.175];                                  // 煮湯的人手邊
++  const HAND = [0.340, TOP + 0.0012, 0.100], UNDER_HAND = [0.335, -0.16, 0.455];                    // 煮湯的人左手前面；檯面後面（紙條從那裡拿出來，也收回那裡）
+   async function orderScene() {
+-    ui.clear(); shoot('seat', 3.2); await wait(2.4); const s = nodes.slip, y = TOP + 0.0012; await paper.paint(null); Object.assign(s, { on: true, parent: null, s: 1.5, pos: [...HAND], q: quat.euler(0, 112, 0) }); snd.paper(0.8); to(s, 'q', quat.euler(0, 93, 0), 1.3, ease.out); to(s, 'pos', [0.0, y, -0.095], 1.3, ease.out); await say(T.slipIn); shoot('slip', 1.8); await wait(0.9);
++    ui.clear(); shoot('seat', 3.2); await wait(2.4); const s = nodes.slip, y = TOP + 0.0012; await paper.paint(null); Object.assign(s, { on: true, parent: null, s: 1.5, pos: [...UNDER_HAND], q: quat.euler(0, 118, 0) }); cook.reach = 1; wait(1.1).then(() => { cook.reach = 0; }); snd.paper(0.8); to(s, 'q', quat.euler(0, 93, 0), 1.5, ease.io); ride(s, [UNDER_HAND, [0.335, y, 0.365], [0.300, y, 0.200], [0.0, y, -0.095]], 1.5); await say(T.slipIn); shoot('slip', 1.8); await wait(0.9);
+     // 拿起來填：紙靠近眼前，接著就是畫面上的那一張
+     const near = () => (W.aspect > 1 ? [-0.30, 0.20, -0.42] : [0, 0.20, -0.42]), flat = quat.euler(0, 93, 0); snd.paper(0.5); to(s, 'q', quat.mul(quat.euler(-34, 0, 0), flat), 0.5, ease.in); to(s, 'pos', near(), 0.5, ease.in).then(() => { s.on = false; }); await wait(0.28);
+     const o = await P.order(); Object.assign(S, o); await ui.busy(Promise.all([fill(), ...table().map((c) => W.load('f' + c.n)), W.load('plate')]));
+     // 遞回去：紙條滑回煮湯的人那邊，名字被看到了
+-    await paper.paint(S); s.on = true; s.pos = near(); to(s, 'q', flat, 0.7, ease.out); await to(s, 'pos', [0.0, y, -0.095], 0.7, ease.out); await wait(0.55); snd.paper(0.8); to(s, 'q', quat.euler(0, 110, 0), 1.3); to(s, 'pos', [...HAND], 1.3, ease.io); await wait(0.6); shoot('near', 2.2); await wait(1.4); cook.stir = 0; snd.set('stir', 0, 0.2); await wait(0.5); await say(T.named); await wait(0.3); cook.stir = 1; await she(WORRY.find((w) => w.k === S.worry.k).say);
++    await paper.paint(S); s.on = true; s.pos = near(); to(s, 'q', flat, 0.7, ease.out); await to(s, 'pos', [0.0, y, -0.095], 0.7, ease.out); await wait(0.55); snd.paper(0.8); to(s, 'q', quat.euler(0, 110, 0), 1.3); to(s, 'pos', [...HAND], 1.3, ease.io); wait(0.6).then(() => { cook.reach = 1; }); await wait(0.6); shoot('near', 2.2); await wait(1.4); cook.stir = 0; cook.listen = 0.7; snd.set('stir', 0, 0.2); await wait(0.5); await say(T.named); await wait(0.3); cook.stir = 1; cook.listen = 0; cook.reach = 0; await she(WORRY.find((w) => w.k === S.worry.k).say);
+   }
+   // 點菜單收走
+-  const take = () => { const s = nodes.slip; if (!s.on) return; snd.paper(0.4); to(s, 'pos', [0.52, HAND[1], -0.27], 0.8, ease.in).then(() => { s.on = false; paper.paint(null); }); };
++  const take = () => { const s = nodes.slip; if (!s.on) return; snd.paper(0.4); cook.reach = 1; wait(0.3).then(() => { cook.reach = 0; }); ride(s, [HAND, [0.335, HAND[1], 0.365], UNDER_HAND], 0.9).then(() => { s.on = false; paper.paint(null); }); };
+   let who = null; const facts = () => { const { y, m, d } = S.birth, k = [y, m, d].join('-'); if (who?.k !== k) who = { k, ...read({ y, m, d }, external(y, m, d), hidden(y, m, d)) }; return who; }, table = () => facts().cards.flatMap((c) => Array(c.count).fill(c));                    // 桌上永遠是六碟：同一張牌出現兩次，就端兩次
+   // 菜罩底下換成這個人的
+   async function fill() { await ready; const h = facts().hidden, at = UNDER[h.length] || UNDER[3], next = await Promise.all(h.map((c, i) => W.load('f' + c.n))); gone(under); under = await Promise.all(h.map((c, i) => dish(c.n, [at[i][0], TOP, at[i][1]], i + 2, 0.88))); return next; }
+@@ -114,7 +112,16 @@ export function createNight(W, ui, snd, { X, cook, panels: P, reduced = false, k
+   /* ---------- 三、六碟上桌，再看菜罩底下 ---------- */
+   // 一碟的近照。橫的畫面卡片在右邊，介面會把畫面往左讓；窄的橫放手機（不到 720）介面不會讓，這裡自己往左讓。平板直拿的 lift 只算一半，所以寫大一點，碟子才不會被卡片蓋到
+   const at = (p) => { const s = W.aspect > 1.1 && innerWidth < 720 ? 0.1 : 0; return { eye: [p[0] * 0.8, p[1] + 0.29, p[2] - 0.35], at: [p[0], p[1] + 0.026, p[2]], fov: 40, lift: W.aspect < 0.8 ? 0.52 : 0.98, focus: [p[0], p[1] + 0.03, p[2] - 0.01], ap: 0.55, wide: { eye: [p[0] * 0.8 - s, p[1] + 0.29, p[2] - 0.35], at: [p[0] - s, p[1] + 0.026, p[2]], lift: 0.0, fov: 36 } }; };
+-  async function serve(i, quick) { const c = table()[i], p = SPOT(i), d = await dish(c.n, [0.40, TOP, p[2]], i); six[i] = d; if (quick) { d.pos = p; } else { snd.slide?.(0.8); await to(d, 'pos', p, 0.85, ease.out); snd.clink(0.32); ui.haptic(5); } P.tag(d, i, c); }
++  // 端上來：煮湯的人從檯面後面拿起來，放到手邊，再推到你面前。後排的先繞過前排那幾碟
++  const LANE = (p) => [[0.190, -0.20, 0.475], [0.190, 0.050, 0.405], [0.198, TOP, 0.300], ...(p[2] < 0 ? [[0.268, TOP, 0.070], [0.250, TOP, -0.080]] : [[0.212, TOP, 0.130]]), p];
++  async function ride(o, pts, sec, e = ease.io) {      // 沿著幾個點走一條順的路
++    const n = pts.length - 1, len = [0]; pts.forEach((q, i) => { if (i) len.push(len[i - 1] + v3.len(v3.sub(q, pts[i - 1]))); }); const k = { t: 0 }, go = () => { const s = k.t * len[n]; let i = 0; while (i < n - 1 && s > len[i + 1]) i++; const u = (s - len[i]) / (len[i + 1] - len[i]), [a, b, c, d] = [-1, 0, 1, 2].map((j) => pts[clamp(i + j, 0, n)]); o.pos = b.map((_, m) => 0.5 * (2 * b[m] + (c[m] - a[m]) * u + (2 * a[m] - 5 * b[m] + 4 * c[m] - d[m]) * u * u + (3 * b[m] - a[m] - 3 * c[m] + d[m]) * u * u * u)); if (o.pos[1] < TOP && o.pos[2] < 0.36) o.pos[1] = TOP; };
++    W.hooks.add(go); go(); await to(k, 't', 1, sec, e); W.hooks.delete(go); go();
++  }
++  async function serve(i, quick) {
++    const c = table()[i], p = SPOT(i), d = await dish(c.n, quick ? p : LANE(p)[0], i); six[i] = d;
++    if (!quick) { wait(0.45).then(() => { snd.slide?.(0.8); cook.reach = 1; }); wait(0.8).then(() => { cook.reach = 0; }); await ride(d, LANE(p), 1.25); snd.clink(0.32); ui.haptic(5); } P.tag(d, i, c);
++  }
+   async function dishScene() {
+     ui.clear(); const L = table(); shoot('cook', 1.6); snd.clink(0.4); wait(0.5).then(() => snd.clink(0.3)); await she(T.dishes); shoot('table', 2.4); take(); await wait(1.0);
+     for (const i of [2, 1, 0, 5, 4, 3]) { serve(i); await wait(i === 0 ? 0.9 : 0.55); } await wait(0.7); const most = Math.max(...L.map((c) => c.count)), hero = L.findIndex((c) => c.count === most);
+diff --git a/kitchen/js/second/story.js b/kitchen/js/second/story.js
+index a9b6515..23e1594 100644
+--- a/kitchen/js/second/story.js
++++ b/kitchen/js/second/story.js
+@@ -8,7 +8,7 @@ export const T = {
+   hookAgain: '燈還亮著。',
+   start: '走過去',
+   soundHint: { phone: '五到七分鐘，晚上玩最好。先關掉手機的靜音。', desk: '五到七分鐘，晚上玩最好。把聲音打開。' },
+-  egg: '這一次，留意一下裡面那個人的背影。',
++  egg: '這一次，留意一下裡面那個人站的位置。',
+   names: { c: '煮湯的人' },
+ 
+   /* ---------- 一、門外 ---------- */
+@@ -22,8 +22,8 @@ export const T = {
+   come: '熱氣先撲了過來。',
+ 
+   /* ---------- 二、坐下來，點菜單 ---------- */
+-  sit: ['坐吧，外面冷。', '湯還在滾，我就不回頭了。'],
+-  gap: ['爐子後面，你上次站的位置空著。', '爐子後面的位置空著。'],     // 玩過第一夜的人、還沒玩過的人
++  sit: ['坐吧，外面冷。', '湯還在滾，我就不抬頭了。'],
++  place: '那個位置，上次站的是你。',                             // 只有玩過第一夜的人會看到
+   slipIn: '一張點菜單，推到你面前。',
+   slip: {
+     head: '點菜單', table: '桌號', no: '22',
+diff --git a/kitchen/make/cap.py b/kitchen/make/cap.py
+new file mode 100644
+index 0000000..6d2c4c9
+--- /dev/null
++++ b/kitchen/make/cap.py
+@@ -0,0 +1,116 @@
++"""面對門的頭：低著頭，戴一頂洗舊的棒球帽。python3 cap.py（輸出 cookfhead.json）。
++臉不用頭髮遮，用帽簷遮：眼睛一直在帽簷後面，只露出一點下巴，看不出是誰。
++帽子是一片一片縫的：六片帽身、一顆頂扣、彎的帽簷，正面繡「22」（門牌、桌號）。"""
++import sys, os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE)
++from sdf import *
++src=open(os.path.join(HERE,'cook.py'),encoding='utf8').read(); i=src.index('KNIT=('); exec(src[i:src.index('M=Model(); R0=None',i)])      # 身體的形狀：脖子附近的陰影要用
++SKIN=np.array((.62,.40,.29)); HAIR=np.array((.066,.045,.034)); HC=np.array([0,.583,.020]); LIN=np.array((.371,.325,.250))                    # LIN：布的貼圖平均顏色
++CLOTH=np.array([float(v) for v in os.environ.get('CLOTH','.150,.200,.250').split(',')]); THREAD=np.array((.80,.72,.56)); X=lambda p:np.stack([np.abs(p[...,0]),p[...,1],p[...,2]],-1)
++sm=lambda t:(lambda q:q*q*(3-2*q))(np.clip(t,0,1)); nzr=lambda v:v/np.maximum(np.linalg.norm(v,axis=-1,keepdims=True),1e-9)
++
++# ==================== 帽子的尺寸 ====================
++Z0,A,B,ZT=.006,.0885,.1030,-.002; FRONT,TOP=.6170,.7025; ARC=.150; TM=np.radians(67)             # 帽圍的中心、左右和前後半徑；帽子前緣、最高點；帽簷彎的弧度、佔多寬
++def arch(x): x=np.clip(np.abs(x),0,.120); return ARC-np.sqrt(ARC**2-x**2)
++def rim(th): s=np.abs(th); return FRONT-arch(A*np.sin(np.minimum(s,TM)))-.005*sm((s-TM)/(np.pi-TM))                                                # 帽緣：前面跟著帽簷彎，後面低一點
++SEAM=np.radians(60); FULL=.60                                                     # FULL 越小，帽頂越圓、越不尖
++def crown(th,ph):
++    """th 從正前方量，ph 0 帽緣、90 度帽頂"""
++    y0=rim(th); c=np.cos(ph)**FULL; h=np.sin(ph)**1.06; fr=np.clip(np.cos(th),0,1); x=A*c*np.sin(th); z=Z0+(ZT-Z0)*h+B*c*np.cos(th)-.006*fr*np.sin(ph*2)*0; y=y0+(TOP-y0)*h
++    return np.stack([x,y,z],-1)
++def capd(p):    # 大概的帽子，只用來算陰影和壓住頭髮
++    x,y,z=p[...,0],p[...,1],p[...,2]; th=np.arctan2(x,z-Z0); d=ell(p,(0,.602,Z0-.002),(A,TOP-.602,B)); return smax(d,rim(th)-.002-y,.004)
++def brimY(x,z,dep): return FRONT-.0010-arch(x)-np.tan(np.radians(9))*dep-.9*dep*dep
++def brimd(p):
++    x,y,z=p[...,0],p[...,1],p[...,2]; r=np.sqrt((x/A)**2+((z-Z0)/B)**2); dep=np.clip(np.hypot(x,z-Z0)-np.hypot(x,z-Z0)/np.maximum(r,1e-6),0,.08); d=np.abs(y-brimY(x,z,dep))*.93-.0015
++    out=np.maximum(np.abs(x)-.092,(np.hypot(x*.80,z-.062)-.112)); return np.maximum(np.maximum(d,out),(Z0+B*np.cos(TM))-z)
++
++# ==================== 臉、頭髮 ====================
++def skull(p):
++    q=X(p); d=ell(p,(0,.602,.008),(.0730,.0860,.0920)); d=smin(d,ell(p,(0,.5480,.0400),(.0550,.0690,.0600)),.030)                  # 頭骨、下半臉
++    d=smin(d,cap(q,(.0340,.5180,.0260),(.0080,.4985,.0760),.0165,.0140),.024); d=smin(d,ell(p,(0,.4950,.0815),(.0130,.0110,.0120)),.018)        # 下顎線、下巴
++    d=smin(d,sph(q,(.0330,.5470,.0660),.0250),.026)                                                                                   # 臉頰
++    d=smax(d,-ell(q,(.0285,.5830,.1080),(.0185,.0125,.0150)),.012); d=smin(d,ell(q,(.0290,.5800,.0845),(.0150,.0100,.0115)),.006)              # 眼窩、垂下來的眼皮
++    n=smin(cap(p,(0,.5880,.0945),(0,.5570,.1120),.0062,.0088),sph(p,(0,.5520,.1150),.0092),.008); n=smin(n,sph(q,(.0095,.5490,.1040),.0066),.006); d=smin(d,n,.011)   # 鼻子
++    d=smin(d,ell(p,(0,.5270,.0935),(.0245,.0170,.0120)),.012)                                                                          # 嘴巴那一塊
++    bow=.5262+q[...,0]*.06; up=ell(q,(.0055,.5300,.1035),(.0150,.0042,.0060)); lo=ell(p,(0,.5205,.1030),(.0150,.0050,.0062)); d=smin(d,np.minimum(up,lo),.0035); d=d+.0009*np.exp(-((p[...,1]-bow)/.0016)**2)*np.clip((.0225-q[...,0])/.006,0,1)*(p[...,2]>.085)   # 嘴唇，嘴角平平的
++    return smin(d,cap(p,(0,.545,.004),(0,.440,.006),.0440,.0500),.020)
++def hair(p):
++    x,y,z=p[...,0],p[...,1],p[...,2]; q=p-HC; drop=np.clip(.600-y,0,.12); zz=z-.20*drop*np.clip((z+.02)/.06,0,1)                                    # 低頭的時候，兩側的頭髮往前垂一點
++    th=np.arctan2(q[...,0],-(zz-HC[2])); a=interp(y,[.470,.500,.540,.590,.64],[.0830,.0925,.0950,.0890,.080]); b=interp(y,[.470,.500,.540,.590,.64],[.0790,.0880,.0930,.0960,.088]); r=np.sqrt((q[...,0]/a)**2+((zz-HC[2]+.004)/b)**2)+1e-9
++    d=(r-1)*np.minimum(a,b); d=smax(d,.4870+.006*np.cos(th)-.012*np.clip(np.abs(th)-1.2,0,1)-y,.018); d=smax(d,y-.640,.02)
++    # 帽子壓住的地方收進去，帽緣以下再蓬出來
++    tf=np.arctan2(x,z-Z0); R=np.sqrt((x/A)**2+((z-Z0)/B)**2)+1e-9; lim=(R-1)*A+.0085-np.clip((rim(tf)+.001-y)*.60,0,.0165); d=smax(smax(d,lim,.005),y-(rim(tf)+.010),.004)
++    face=smax(ell(p,(0,.550,.128),(.0665,.130,.066)),-1e3+0*x,.01); d=smax(d,-face,.012)                                                  # 臉露出來，兩側的頭髮順著臉頰
++    w=th+.10*np.sin(y*22+1)+.05*noise(p,9); s=.0013*np.sin(w*11+1.6*noise(p,6))+.0011*np.sin(w*23+2.4*noise(p,8))+.0007*np.sin(w*47+3*noise(p,10)); d=d-s-.0016*noise(p*np.array([1,.45,1]),12)
++    tip=np.exp(-((y-.494)/.018)**2); return d-tip*.0030*np.sin(w*19+3*noise(p,7))
++hv=lambda p:np.minimum(np.minimum(hair(p),skull(p)),np.minimum(capd(p),brimd(p))); H=Model()
++
++print('臉、頭髮')
++V,N,T=surface(hair,(-.13,.45,-.13),(.13,.66,.16),.0056); q=V-HC; th=np.arctan2(q[:,0],q[:,2]); uv=np.stack([(th/(2*np.pi)+.5)*3,V[:,1]/.20],-1); V,N,uv,T=wrapU(V,N,T,uv,3); H.add(V,N,T,uv,HAIR,ao(V,N,hv,(.006,.014,.03,.06)),'hair',.0)
++V,N,T=surface(skull,(-.10,.42,-.09),(.10,.71,.14),.0046); V,N,T=trim(V,N,T,lambda v:(hair(v)>-.010)&(v[:,1]>.425)&(v[:,1]<.606))
++lip=np.clip(1.25-np.sqrt((V[:,0]/.0185)**2+((V[:,1]-.5255)/.0095)**2),0,1)*(V[:,2]>.090); c=np.tile(SKIN,(len(V),1))*(1-lip[:,None]*np.array([.02,.13,.12])); shade=1-.72*sm((V[:,1]-.512)/.050)*np.clip((V[:,2]-.02)/.04,0,1); H.add(V,N,T,V[:,[0,1]]*4,c*shade[:,None]*float(os.environ.get('TONE','.74')),ao(V,N,lambda p:np.minimum(hv(p),torso(p)),(.006,.014,.03,.06)),'skin',.45)
++
++# ==================== 縫帽子 ====================
++print('帽子')
++PARTS=[]
++def flush():
++    n=0; A_=[]
++    for V,N,T,uv,c_,a_ in PARTS: A_.append((V,N,T+n,uv,np.broadcast_to(c_,V.shape),np.broadcast_to(a_,(len(V),)))); n+=len(V)
++    V,N,T,uv,c_,a_=(np.concatenate(q) for q in zip(*A_)); H.add(V,N,T,uv,c_,a_,'linen',.10)
++def grid(G,Nn,uv,rgb,a,tex='linen',sss=.10):
++    nv,nu=G.shape[:2]; V=G.reshape(-1,3); N=Nn.reshape(-1,3); k=np.arange((nv-1)*nu).reshape(nv-1,nu)[:,:-1].ravel(); T=np.concatenate([np.stack([k,k+1,k+nu+1],-1),np.stack([k,k+nu+1,k+nu],-1)])
++    ar=np.linalg.norm(np.cross(V[T[:,1]]-V[T[:,0]],V[T[:,2]]-V[T[:,0]]),axis=1); T=T[ar>1e-10]; fn=np.cross(V[T[:,1]]-V[T[:,0]],V[T[:,2]]-V[T[:,0]]); fl=(fn*N[T].sum(1)).sum(-1)<0; T[fl]=T[fl][:,::-1]; PARTS.append((V,N,T,uv.reshape(-1,2),np.broadcast_to(rgb,G.shape).reshape(-1,3)/LIN,np.clip(a,0,1).ravel()))
++def fd(f,u,v,e=(2e-3,2e-3),out=None):   # 直接從公式算法線，縫線才會俐落
++    a=(f(u+e[0],v)-f(u-e[0],v)); b=(f(u,v+e[1])-f(u,v-e[1])); n=nzr(np.cross(a,b)); return np.where((n*out).sum(-1,keepdims=True)<0,-n,n)
++UVS=11.
++def shell(th,ph,mid):
++    """帽身：每一片在縫線的地方往下陷，縫份疊起來的地方高一點；軟布，不會很挺"""
++    p=crown(th,ph); c=nzr(np.stack([np.sin(th)*np.cos(ph)/A,np.sin(ph)*1.1/.100,np.cos(th)*np.cos(ph)/B],-1)); rl=np.maximum(np.cos(ph)**FULL*.095,.004); s=(SEAM/2-np.abs(th-mid))*rl
++    e=-.0030*np.exp(-s/.0085)+.0008*sm((.0046-s)/.0010)-.0006*np.exp(-((s-.0034)/.0006)**2)
++    soft=np.clip(s/.012,0,1); lowp=np.sin(np.clip(ph,0,np.pi/2)*2); e=e+(.0022*noise(p*np.array([1,.55,1]),26)+.0010*noise(p*np.array([1,.8,1]),52))*(.35+.65*soft)*(.25+.75*lowp)
++    e=e-.0040*np.exp(-((np.abs(th)-1.30)/.32)**2-((ph-.50)/.22)**2)-.0022*np.exp(-((np.abs(th)-.62)/.16)**2-((ph-.92)/.20)**2)                                # 兩側、前面兩片上緣塌一點
++    return p+c*e[...,None],s
++nu,nv=25,38; tt=(1-np.cos(np.linspace(0,np.pi,nu)))/2*.75+np.linspace(0,1,nu)*.25; pp=(np.linspace(0,1,nv)**1.15)*(np.pi/2-.012)
++for k in range(-3,3):
++    th,ph=np.meshgrid(k*SEAM+tt*SEAM,pp); mid=(k+.5)*SEAM; eps=1e-3; th=np.clip(th,k*SEAM+eps*.2,(k+1)*SEAM-eps*.2); f=lambda t,p_:shell(np.clip(t,k*SEAM,(k+1)*SEAM),np.clip(p_,0,np.pi/2-.004),mid)[0]; G,s=shell(th,ph,mid); cen=np.array((0,.625,Z0)); n=fd(f,th,ph,(1.2e-3,4e-3),nzr(G-cen))
++    rl=np.cos(ph)**FULL*.095; L=np.concatenate([np.zeros((1,nu)),np.cumsum(np.linalg.norm(np.diff(G,axis=0),axis=-1),axis=0)]); uv=np.stack([(th-mid)*rl*UVS+k*.37,L*UVS+k*.21],-1)
++    worn=np.exp(-((s-.0012)/.0016)**2)*.55+np.exp(-((L)/.0030)**2)*.5; fade=.10*noise(G,30)+.05*noise(G,80); col=CLOTH*(1+fade)[...,None]*(1-.0*worn[...,None])+(worn*.10)[...,None]*np.array((1.,.95,.85)); stitch=np.exp(-((s-.0034)/.0005)**2)*(.5+.5*np.sign(np.sin(L*2*np.pi/.0032))); col=col+(stitch*.10)[...,None]*THREAD
++    front=np.clip(np.cos(th),0,1)*(np.abs(th)<TM); a=1-.40*np.exp(-L/.010)*front-.25*np.exp(-s/.0028); grid(G,n,uv,col,a)
++# 透氣孔：每一片一個，繡一圈線
++def tube(path,nrm,rad,rgb,a=1.,flat=.6,bump=None,m=7,tex='linen',closed=False):
++    path=np.array(path); nrm=nzr(np.array(nrm)); t=(np.roll(path,-1,0)-np.roll(path,1,0)) if closed else np.gradient(path,axis=0); t=nzr(t); sd=nzr(np.cross(t,nrm)); r=np.broadcast_to(rad,(len(path),)) if bump is None else rad*bump; w=np.linspace(0,2*np.pi,m)
++    G=path[:,None]+sd[:,None]*(np.cos(w)*1.)[None,:,None]*r[:,None,None]+nrm[:,None]*(np.sin(w)*flat)[None,:,None]*r[:,None,None]; n=nzr(sd[:,None]*np.cos(w)[None,:,None]*flat+nrm[:,None]*np.sin(w)[None,:,None])
++    if closed: G=np.concatenate([G,G[:1]]); n=np.concatenate([n,n[:1]])
++    l=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(G[:,0],axis=0),axis=-1))]); uv=np.stack([np.broadcast_to(w/6*.004*UVS,G.shape[:2]),np.broadcast_to(l[:,None]*UVS*2,G.shape[:2])],-1); grid(G,n,uv,rgb,np.full(G.shape[:2],a),tex)
++for k in range(-3,3):
++    mid=(k+.5)*SEAM; ph0=1.02; a_=np.linspace(0,2*np.pi,15)[:-1]; rl=np.cos(ph0)**.70*.095; dl=.075; P=[shell(np.array(mid+np.cos(t)*.0034/rl),np.array(ph0+np.sin(t)*.0034/dl),mid)[0] for t in a_]; P=np.array(P); c0=P.mean(0); n0=nzr(np.cross(P[4]-c0,P[0]-c0)); n0=n0 if n0@(c0-np.array((0,.62,Z0)))>0 else -n0; tube(P+n0*.0003,np.tile(n0,(len(P),1)),.0012,CLOTH*1.25+.02,1.,.7,closed=True); w=np.linspace(0,2*np.pi,11); G=c0+n0*.0001+np.stack([np.zeros((11,3)),(P[np.linspace(0,13.99,11).astype(int)]-c0)*.72]); grid(G,np.broadcast_to(n0,G.shape),np.zeros(G.shape[:2]+(2,)),np.array((.012,.012,.014)),np.full(G.shape[:2],.5))
++# 頂扣
++tp=crown(np.array(0.),np.array(np.pi/2-.004)); btn=lambda p:ell(p,tp+np.array((0,-.0008,0)),(.0082,.0046,.0082)); V,N,T=surface(btn,tp-.013,tp+.013,.0022); PARTS.append((V,N,T,V[:,[0,2]]*UVS,CLOTH*1.12/LIN,np.clip((V[:,1]-tp[1]+.0045)/.0045,.55,1)))
++
++# 帽簷：先畫平面的形狀，再照弧度彎下去；上面一圈一圈的車線
++IN=lambda u:(A*np.sin(u*TM),Z0+B*np.cos(u*TM)); XE,ZE=A*np.sin(TM),Z0+B*np.cos(TM)
++def brim(u,v,off=0.):
++    x0,z0=IN(u); ps=np.clip(u,-1,1)*np.pi/2; x1=.0945*np.sin(ps)-(.0945-XE)*np.sign(u)*np.abs(u)**10; z1=ZE+(.1790-ZE)*np.maximum(np.cos(ps),0)**.60; x=x0*.985+(x1-x0*.985)*v; z=(z0-.0015)+(z1-z0+.0015)*v; dep=np.hypot(x1-x0,z1-z0)*np.clip(v,0,1); y=brimY(x,z,dep)+.0006*noise(np.stack([x,0*x,z],-1),24)
++    p=np.stack([x,y+off,z],-1); return p,dep
++ROWS=(.13,.25,.37,.49,.61,.73,.85)
++def topf(u,v):
++    p,dep=brim(u,v); e=0*v
++    for r in ROWS: e=e-.0007*np.exp(-((v-r)/.011)**2)
++    e=e-.0018*np.clip((v-.955)/.045,0,1)**2; p=p.copy(); p[...,1]+=e; return p
++nu,nv=73,68; uu,vv=np.meshgrid(np.sin(np.linspace(-1,1,nu)*np.pi/2)*.55+np.linspace(-1,1,nu)*.45,np.linspace(0,1,nv)); G=topf(uu,vv); n=fd(lambda a,b:topf(np.clip(a,-1,1),np.clip(b,0,1)),uu,vv,(3e-3,4e-3),np.array((0,1.,0))); dep=brim(uu,vv)[1]
++bad=~np.isfinite(n).all(-1)|(np.abs(np.linalg.norm(n,axis=-1)-1)>.01); n[bad]=(0,1,0); edge=np.exp(-((1-vv)/.05)**2); row=sum(np.exp(-((vv-r)/.007)**2) for r in ROWS)*(.5+.5*np.sign(np.sin(uu*88))); col=CLOTH*(1+.10*noise(G,30)+.05*noise(G,80))[...,None]*1.02+(edge*.045+row*.045)[...,None]*np.array((1.,.93,.80)); grid(G,n,np.stack([G[...,0]*UVS,G[...,2]*UVS],-1),col,1-.45*np.exp(-dep/.011))
++uu,vv=np.meshgrid(np.linspace(-1,1,41),np.linspace(0,1,9)); G=brim(uu,vv,-.0032)[0]; grid(G,np.broadcast_to(np.array((0,-1.,0)),G.shape),np.stack([G[...,0]*UVS,G[...,2]*UVS],-1),CLOTH*.75,np.full(G.shape[:2],.62))
++u=np.sin(np.linspace(-1,1,73)*np.pi/2)*.55+np.linspace(-1,1,73)*.45; P=brim(u,np.ones(73),-.0017)[0]; o=nzr(P-np.array((0,P[:,1].mean(),.04))); tube(P,o,.0019,CLOTH*1.10+np.array((.040,.037,.031)),1.,1.,m=9)                     # 帽簷的邊，磨得比較白
++# 帽身和帽簷交界：一條細滾邊
++P=np.array([shell(np.array(t),np.array(.012),(np.floor(np.clip(t,-3.1,3.1)/SEAM)+.5)*SEAM)[0] for t in np.linspace(-TM,TM,49)]); tube(P,nzr(P-np.array((0,.60,Z0))),.0013,CLOTH*.9,.62,1.,m=6)
++
++# 正面繡「22」：跟門牌、桌號同一個號碼。一針一針的粗線，中間的縫線剛好在兩個字中間
++DH,DW,GAP,PH=.0200,.0126,.0052,.50; a_=np.radians(np.linspace(172,-32,26)); two=np.stack([.31+.29*np.cos(a_),.69+.31*np.sin(a_)],-1); t=np.linspace(0,1,14)[1:,None]; e=two[-1]; two=np.concatenate([two,(1-t)**2*e+2*t*(1-t)*np.array((.40,.30))+t*t*np.array((.015,.0)),np.stack([np.linspace(.015,.62,12)[1:],np.zeros(11)],-1)])      # 「2」的筆順
++vl=np.linalg.norm(crown(np.array(0.),np.array(PH+.01))-crown(np.array(0.),np.array(PH-.01)))/.02
++for x0 in (-GAP/2-DW,GAP/2):
++    P=[];Q=[]
++    for sx,sy in two:
++        dx,dy=x0+sx/.62*DW,(sy-.5)*DH; ph=PH+dy/vl; th=dx/(np.cos(ph)**FULL*B); k=np.floor(th/SEAM); P.append(shell(np.array(th),np.array(ph),(k+.5)*SEAM)[0]); Q.append(np.array((np.sin(th)*np.cos(ph)/A,np.sin(ph)*1.1/.100,np.cos(th)*np.cos(ph)/B)))
++    P=np.array(P); Q=nzr(np.array(Q)); l=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]); ln=np.linspace(0,l[-1],150); P=np.stack([np.interp(ln,l,P[:,k]) for k in range(3)],-1); Q=nzr(np.stack([np.interp(ln,l,Q[:,k]) for k in range(3)],-1)); end=np.clip(np.minimum(ln,l[-1]-ln)/.0014,.35,1)
++    tube(P+Q*.0006,Q,.00170,THREAD*1.02,1.,.75,bump=(1+.10*np.cos(ln*2*np.pi/.0011))*end)
++flush(); H.save('cookfhead')
+diff --git a/kitchen/make/front.py b/kitchen/make/front.py
+new file mode 100644
+index 0000000..e5fda80
+--- /dev/null
++++ b/kitchen/make/front.py
+@@ -0,0 +1,69 @@
++"""面對門的上半身：毛衣、圍裙胸片、吊帶、腰帶。背面看不到，就不做。python3 front.py（輸出 cookf.json）"""
++import sys, os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE)
++from sdf import *
++src=open(os.path.join(HERE,'cook.py'),encoding='utf8').read()
++# 毛衣的形狀、裙片、布帶的做法，直接沿用背對那一版
++def grab(a,b): i=src.index(a); return src[i:src.index(b,i)]
++exec(grab('KNIT=(','M=Model(); R0=None')); TILE=.085
++exec(grab('def ring(','V,N,T=surface(collar')); exec(grab('def skirtP(','nu,nv=88,26')); exec(grab('def ribbon(','for i,s in enumerate((-1,1)): strap'))
++import hands as H; from grip import g as gR; gL=H.gL                                                       # 兩隻手的袖子：只用來算陰影
++DIM=lambda y:1-.62*np.clip((y-.330)/.13,0,1)**1.2                                                      # 燈罩壓得低：光到胸口就慢慢暗下去
++body=lambda p:np.minimum(np.minimum(torso(p),gR(p)),gL(p))
++M=Model()
++
++# ---------- 圍裙的胸片：上緣到胸口，兩側往腰收成弧線；布是繃在身上的，凹的地方會架空 ----------
++TOP,BOT=.3020,WAIST-.004
++def wide(y): t=np.clip((y-BOT)/(TOP-BOT),0,1); return .0770+(.1330-.0770)*(1-t)**1.55
++def zfront(x,y,off):   # 從前面往身體推，碰到毛衣就停
++    z=np.full_like(x,.17)
++    for _ in range(40): z=z-np.clip(torso0(np.stack([x,y,z],-1))[0]-off,-.02,.02)*.9
++    return z
++nu,nv=61,46; Uu,Vv=np.meshgrid(np.linspace(-1,1,nu),np.linspace(0,1,nv)); yy=TOP+(BOT-TOP)*Vv; yy=yy-.0030*(1-Uu**2)*(1-Vv)**3; xx=Uu*wide(yy); zz=zfront(xx,yy,.0052)
++for _ in range(60):                                                                                      # 繃緊：往外取平均，不會陷進去
++    a=zz.copy(); a[:,1:-1]=(zz[:,:-2]+zz[:,2:])/2; b_=zz.copy(); b_[1:-1]=(zz[:-2]+zz[2:])/2; zz=np.maximum(zz,(a*.65+b_*.35))
++q=np.stack([xx,yy,zz],-1); fold=.0016*np.sin(Uu*9.5+.8*np.sin(Uu*4)+1.3)*np.clip((Vv-.42)/.58,0,1)**1.6                    # 腰帶束住，往上散開的褶
++for s in(-1,1): l=(Uu*s-.98)*.55+(Vv-.0)*1.0; fold=fold+.0013*np.exp(-((l-.10)/.085)**2)*np.clip(1-Vv*1.6,0,1)              # 吊帶拉住的兩個角，斜斜的一道
++fold=fold+.0009*noise(q*np.array([1,.8,1]),22)-.0012*np.clip((np.abs(Uu)-.90)/.10,0,1)**2*np.clip(1-Vv,0,1)
++G=q+np.stack([0*fold,0*fold,fold],-1)
++def sheet(G,uvs,rgb,occ,tex='linen',sss=.18,out=(0,0,1)):
++    nv,nu=G.shape[:2]; du=np.gradient(G,axis=1); dv=np.gradient(G,axis=0); Nn=np.cross(dv,du); Nn/=np.linalg.norm(Nn,axis=-1,keepdims=True); Nn=np.where((Nn@np.array(out,float))[...,None]<0,-Nn,Nn)
++    V=G.reshape(-1,3); N=Nn.reshape(-1,3); i=np.arange((nv-1)*nu).reshape(nv-1,nu)[:,:-1].ravel(); T=np.concatenate([np.stack([i,i+1,i+nu+1],-1),np.stack([i,i+nu+1,i+nu],-1)]); fn=np.cross(V[T[:,1]]-V[T[:,0]],V[T[:,2]]-V[T[:,0]]); fl=(fn*N[T].sum(1)).sum(-1)<0; T[fl]=T[fl][:,::-1]
++    M.add(V,N,T,uvs.reshape(-1,2),rgb,np.clip(ao(V,N,occ,(.008,.02,.05))*DIM(V[:,1]),0,1),tex,sss); return V,N,T
++arms=lambda p:np.minimum(gR(p),gL(p)); under=lambda p:np.minimum(torso(p),arms(p))
++sheet(G,np.stack([xx*5.5,yy*5.5],-1),LINEN,lambda p:np.minimum(arms(p),torso(p)+.006))
++def hem(path,nrm,wid,thick=.0011,lift=.0010): 
++    path=np.array(path)+np.array(nrm)*lift; V,N,T,U=ribbon(path,wid,nrm,thick); M.add(V,N,T,U,np.array(LINEN)*.97,np.clip(ao(V,N,under,(.006,.014,.03))*DIM(V[:,1]),0,1),'linen',.18)
++gn=np.cross(np.gradient(G,axis=0),np.gradient(G,axis=1)); gn/=np.linalg.norm(gn,axis=-1,keepdims=True); gn=np.where(gn[...,2:]<0,-gn,gn)
++top=G[0]*.0+G[2]; hem(top,gn[2],.0150)                                                                # 上緣反摺的縫邊
++for j in(1,nu-2): hem(G[1:-1,j],gn[1:-1,j],.0080)
++# 口袋：胸片中間偏左的一個小口袋，插一枝寫單的鉛筆
++def patch(x0,x1,y0,y1,off,n=15):
++    X,Y=np.meshgrid(np.linspace(x0,x1,n),np.linspace(y1,y0,n)); iu=np.clip((X/wide(Y)+1)/2*(nu-1),0,nu-1.001); iv=np.clip((TOP-Y)/(TOP-BOT)*(nv-1),0,nv-1.001); a,b=iu.astype(int),iv.astype(int); fu,fv=iu-a,iv-b; Z=G[b,a,2]*(1-fu)*(1-fv)+G[b,a+1,2]*fu*(1-fv)+G[b+1,a,2]*(1-fu)*fv+G[b+1,a+1,2]*fu*fv
++    return np.stack([X,Y,Z+off],-1)
++Pk=patch(.012,.066,.196,.262,.0022); e=np.linspace(-1,1,15); Pk[...,2]+=.0022*(1-e[None,:]**2)*(np.linspace(1,0,15)[:,None]**1.2); sheet(Pk,np.stack([Pk[...,0]*5.5+.31,Pk[...,1]*5.5+.13],-1),np.array(LINEN)*.985,lambda p:np.minimum(arms(p),torso(p)+.008))
++hem(Pk[1],np.tile([0,0.,1],(15,1)),.0090,.0009,.0006)
++for a,b in((Pk[:,0],0),(Pk[:,-1],0)): hem(a,np.tile([0,0.,1],(15,1)),.0020,.0008,-.0006)
++hem(Pk[-1],np.tile([0,0.,1],(15,1)),.0020,.0008,-.0006)
++pa,pb=np.array((.0535,.2560,0)),np.array((.0560,.2925,0)); zz_=lambda q:patch(q[0]-.001,q[0]+.001,q[1]-.001,q[1]+.001,0,3)[1,1,2]; pa[2]=zz_(pa)+.0012; pb[2]=zz_(pb)+.0036
++pen=lambda p:cap(p,pa,pb,.0030,.0030); V,N,T=surface(pen,np.minimum(pa,pb)-.010,np.maximum(pa,pb)+.010,.0022); c=np.where((V[:,1]>.2865)[:,None],np.array([.60,.20,.16]),np.where((V[:,1]>.2815)[:,None],np.array([.62,.56,.40]),np.array([.10,.20,.16]))); M.add(V,N,T,V[:,:2]*4,c,np.clip(ao(V,N,lambda p:np.minimum(pen(p),torso(p)-.004),(.005,.012))*DIM(V[:,1]),0,1),'skin',.0)
++
++# ---------- 毛衣 ----------
++V,N,T=surface(torso,(-.26,-.18,-.19),(.26,.50,.20),.0105); per=round(2*np.pi*.135/TILE); th=np.arctan2(V[:,0],V[:,2]-.004)
++bibd=lambda p:np.where((p[...,1]<TOP)&(p[...,1]>BOT)&(np.abs(p[...,0])<wide(p[...,1]))&(p[...,2]>0),torso0(p)[0]-.0045,9)            # 胸片壓著的地方，毛衣要暗一點
++uv=np.stack([(th/(2*np.pi)+.5)*per,V[:,1]/TILE],-1); V,N,uv,T=wrapU(V,N,T,uv,per); V,N,T,uv=(lambda k:(lambda t,u_inv:(V[u_inv[0]],N[u_inv[0]],u_inv[1].reshape(-1,3),uv[u_inv[0]]))(None,np.unique(T[k[T].any(1)],return_inverse=True)))((V[:,1]>-.02)&(V[:,2]>-.105))
++M.add(V,N,T,uv,KNIT,np.clip(ao(V,N,lambda p:np.minimum(body(p),bibd(p)))*DIM(V[:,1]),0,1),'knit',.10)
++V,N,T=surface(collar,(-.09,.40,-.07),(.09,.48,.10),.0060); th=np.arctan2(V[:,0],V[:,2]-.0165); uv=np.stack([(th/(2*np.pi)+.5)*4,V[:,1]/TILE],-1); V,N,uv,T=wrapU(V,N,T,uv,4); M.add(V,N,T,uv,KNIT,np.clip(ao(V,N,lambda p:np.minimum(collar(p),torso(p)),(.006,.015,.03))*DIM(V[:,1]),0,1),'knit',.10)
++
++# ---------- 裙片（檯面以上看得到的那一截）、腰帶、吊帶 ----------
++nu2,nv2=88,14; U_,W_=np.meshgrid(np.linspace(0,1,nu2),np.linspace(0,1,nv2)); y2=WAIST+.012-(W_**1.05)*.26; TH=.55+(2*np.pi-1.1)*U_; G2=skirtP(TH,y2); du=np.gradient(G2,axis=1); dv=np.gradient(G2,axis=0); Nn=np.cross(dv,du); Nn/=np.linalg.norm(Nn,axis=-1,keepdims=True)
++if (Nn[...,0]*np.sin(TH)-Nn[...,2]*np.cos(TH)).mean()<0: Nn=-Nn
++V=G2.reshape(-1,3); N=Nn.reshape(-1,3); i=np.arange((nv2-1)*nu2).reshape(nv2-1,nu2)[:,:-1].ravel(); T=np.concatenate([np.stack([i,i+1,i+nu2+1],-1),np.stack([i,i+nu2+1,i+nu2],-1)]); fn=np.cross(V[T[:,1]]-V[T[:,0]],V[T[:,2]]-V[T[:,0]]); fl=(fn*N[T].sum(1)).sum(-1)<0; T[fl]=T[fl][:,::-1]
++M.add(V,N,T,np.stack([TH.ravel()*.95,V[:,1]*5.5],-1),LINEN,ao(V,N,lambda p:np.minimum(torso(p)+.004,gL(p)),(.02,.05,.09)),'linen',.18)
++def strapF(pts,wid,off,seg,sm=2,start=None):
++    P=np.array(pts,float); t=np.linspace(0,1,len(P)); q=np.linspace(0,1,seg); C=np.stack([interp(q,t,P[:,k]) for k in range(3)],-1); C,n=onto(C,lambda p:torso0(p)[0]-.004,off)
++    for _ in range(sm*3): C[1:-1]=(C[:-2]+2*C[1:-1]+C[2:])/4; n[1:-1]=(n[:-2]+2*n[1:-1]+n[2:])/4
++    V,N,T,U=ribbon(C,wid,n); M.add(V,N,T,U,LINEN,np.clip(ao(V,N,lambda p:torso(p),(.008,.02,.05))*DIM(V[:,1]),0,1),'linen',.18)
++for s in(-1,1): strapF([(s*.0635,.276,.125),(s*.0670,.305,.120),(s*.0745,.345,.108),(s*.085,.400,.078),(s*.092,.440,.015),(s*.080,.385,-.075)],.0300,.0032,34)                # 塞在胸片後面，往上過肩膀
++W0=np.linspace(0,2*np.pi,96); strapF([(np.sin(t)*.145,WAIST-.004+.0035*np.cos(t),-np.cos(t)*.11+.004) for t in W0],.0300,.0098,110,1)                                 # 接縫在背後
++M.save('cookf')
++
+diff --git a/kitchen/make/grip.py b/kitchen/make/grip.py
+index 898ae08..1a95507 100644
+--- a/kitchen/make/grip.py
++++ b/kitchen/make/grip.py
+@@ -138,7 +138,7 @@ def hand(q):
+     for i in range(4): m=smin(m,sph(q,MCP[i]+np.array((-.0010,-.0016,0)),RAD[i][0]*1.05),.0065)                                              # 指節
+     for i in range(4): a=np.array((.008,-.0095,BASE[i]*.8)); b=MCP[i]+np.array((-.004,-.0115,0)); m=m-.0010*np.exp(-(cap(q,a,b,0,0)/.0042)**2)   # 手背上的筋
+     f=9*np.ones(q.shape[:-1])
+-    for i in range(4): f=smin(f,chain(q,F[i],RAD[i]),.0016)
++    for i in range(4): f=smin(f,chain(q,F[i],RAD[i]),.0040)                                                                    # 手指靠在一起的地方，讓它是一道圓圓的溝，邊緣才不會毛毛的
+     m=smin(m,f,.0050); m=smin(m,chain(q,TH,TR,.007,1.0),.0085)
+     return smax(m,-(stick(q)+.0004),.0030)                                                                                          # 肉貼著勺柄，不要穿過去
+ # 前臂：靠袖口是圓的，到手腕變扁
+@@ -149,7 +149,7 @@ def fore(p):
+ skin=lambda p:smin(fore(p),hand(loc(p)),.024)
+ bone,g,param=H.sleeve(G.SH,G.E,W,.74); eL=np.linalg.norm(np.diff(bone[:8],axis=0),axis=1).sum()
+ def nailed(M,L,both): H.nails(M,L,skin,both)
+-def build(hs=.0034):
++def build(hs=.0026):
+     tone=.80
+     print('上臂'); A=Model(); b=lambda p:np.minimum(g(p),body(p)); g1=lambda p:smax(g(p),param(p)[1]-(eL+.024),.004); lo=bone.min(0)-.08; hi=bone.max(0)+.08
+     def knit(gg,keep):
+diff --git a/kitchen/make/hands.py b/kitchen/make/hands.py
+index c37cd7b..24afe11 100644
+--- a/kitchen/make/hands.py
++++ b/kitchen/make/hands.py
+@@ -80,6 +80,6 @@ def nails(M,L,skin,both):
+         rim=np.maximum(np.abs(A_),np.abs(B_)); P=P+up*(.00055*(1-rim**6)-.0006*rim**8)[...,None]; du=np.gradient(P,axis=1); dv=np.gradient(P,axis=0); N=np.cross(dv,du); N/=np.linalg.norm(N,axis=-1,keepdims=True); N=np.where((N@up)[...,None]<0,-N,N); i=np.arange(8*9).reshape(8,9)[:,:-1].ravel(); T=np.concatenate([np.stack([i,i+1,i+10],-1),np.stack([i,i+10,i+9],-1)])
+         V=P.reshape(-1,3); N=N.reshape(-1,3); fn=np.cross(V[T[:,1]]-V[T[:,0]],V[T[:,2]]-V[T[:,0]]); fl=(fn*N[T].sum(1)).sum(-1)<0; T[fl]=T[fl][:,::-1]; tip=np.clip((A_.ravel()-.62)/.25,0,1)[:,None]; c=np.array((.70,.46,.37))*(1-tip)+np.array((.80,.66,.55))*tip; M.add(V,N,T,V[:,[0,1]]*4,c,np.clip(ao(V,N,both,(.006,.014))*1.05,0,1),'skin',.25)
+ if __name__=='__main__':
+-    hs=.0048                                                                                          # 網格的間距；幾乎都被身體擋著，不用太細
++    hs=.0037                                                                                          # 網格的間距：面對門以後，這隻手看得很清楚
+     A3=Model(); b=lambda p:np.minimum(gL(p),body(p)); V,N,T,uv,A=knit(A3,boneL,gL,parL,b); A3.add(V,N,T,uv,KNIT,A,'knit',.10); al=np.concatenate([np.array([q for J,_ in FL for q in J]+TL),boneL[-5:]]); both=lambda p:np.minimum(np.minimum(skinL(p),gL(p)),p[...,1]); nl=[nailof(J,R,(0,1,0)) for J,R in FL]+[nailof(TL,TLR,(0,1,0)+r*.55,.0074,.0062)]
+     mesh(A3,skinL,al.min(0)-.045,al.max(0)+.045,hs,nl,[(J[1],.010) for J,_ in FL]+[(J[0],.012) for J,_ in FL]+[(J[3],.008) for J,_ in FL],lambda v:gL(v)>-.010,both); nails(A3,nl,skinL,both); A3.save('cookhand')
