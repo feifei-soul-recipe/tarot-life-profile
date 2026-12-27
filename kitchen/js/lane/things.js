@@ -7,43 +7,44 @@ import { cardNote } from '../sound.js';
 import { CARDS } from '../cards.js';
 import { T as FIRST } from '../story.js';
 import { ZW, ZB, GY } from './shape.js';
+import { EYE } from './body.js';
 import { CRATE, PLANT, SAUCER, JAR, PLATE, MAIL, CAT } from './street.js';
 import { VEND, SCALE, METER, LOST, NET, PARCEL, STOOL, SACK, TOMATO, MIR, PHONE } from './back.js';
 import { T } from './story.js';
 
-/* p 看哪裡；r 想看清楚的範圍；d 眼睛在哪個方向；h 點得到的球 [x,y,z,半徑]；q 點得到的牆面 [x0,x1,y0,y1,z]；
+/* p 看哪裡（光點也亮在這裡，g 是另外指定的位置）；r 想看清楚的範圍；d 眼睛在哪個方向；h 點得到的球 [x,y,z,半徑]；q 點得到的牆面 [x0,x1,y0,y1,z]（要蓋住看得到的樣子，葉尖、底座都算）；
    o 打開的是街上哪一塊（street.js 的 S.o）；f 食材藏在哪裡；s 打開的聲音 */
 const L = {
-  crate: { n: 19, o: 'crate', p: [5.98, -0.56, -2.16], r: 0.36, d: [-0.30, 0.55, -1], h: [[CRATE[0], -0.62, CRATE[2], 0.30]], f: [5.98, -0.60, -2.16], s: (a) => { a.unlatch(0.35); } },
+  crate: { n: 19, o: 'crate', p: [5.98, -0.56, -2.16], r: 0.36, d: [-0.30, 0.55, -1], h: [[CRATE[0], -0.60, CRATE[2], 0.30], [CRATE[0], -0.88, CRATE[2], 0.30]], f: [5.98, -0.60, -2.16], s: (a) => { a.unlatch(0.35); } },
   shutter: { n: 16, o: 'shutter', p: [2.52, -0.78, ZW], r: 0.50, d: [0.12, 0.30, -1], q: [1.42, 3.70, GY, 1.30, ZW], f: [2.52, -0.96, -1.66], t: 1.3, s: (a) => { for (let i = 0; i < 9; i++) setTimeout(() => a.ratchet(0.32), i * 110); } },
-  pot: { n: 20, o: 'pot', p: [0.94, -0.82, -2.14], r: 0.34, d: [0.10, 0.45, -1], h: [[0.93, -0.80, -2.16, 0.22]], f: [0.93, -0.98, -2.22], s: (a) => { a.slide(0.9); } },
+  pot: { n: 20, o: 'pot', p: [0.94, -0.82, -2.14], r: 0.34, d: [0.10, 0.45, -1], h: [[0.93, -0.80, -2.16, 0.22], [0.92, -0.46, -2.12, 0.18], [1.24, -0.84, -2.16, 0.17]], f: [0.93, -0.98, -2.22], s: (a) => { a.slide(0.9); } },
   mail: { n: 14, o: 'mail', p: [MAIL[0], MAIL[1], ZW - 0.10], r: 0.26, d: [0.12, 0.30, -1], h: [[MAIL[0], MAIL[1], ZW - 0.07, 0.17]], f: [MAIL[0], MAIL[1] + 0.03, ZW - 0.06], s: (a) => { a.clink(0.7); } },
   plate: { n: 22, p: [PLATE[0], PLATE[1], ZW], r: 0.17, d: [0.10, -0.04, -1], h: [[PLATE[0], PLATE[1], ZW, 0.13]], f: [PLATE[0], PLATE[1] - 0.02, ZW - 0.05], s: (a) => { a.ratchet(0.8); } },
   saucer: { n: 2, p: [-0.27, -0.84, -2.15], r: 0.25, d: [0.10, 0.75, -1], h: [[SAUCER[0], SAUCER[1] + 0.02, SAUCER[2], 0.085]], f: [SAUCER[0], SAUCER[1] + 0.03, SAUCER[2]], s: (a) => { a.clink(0.6); } },
-  window: { n: 18, p: [-0.93, 0.60, ZW], r: 0.40, d: [0.12, 0.02, -1], q: [-1.29, -0.57, 0.20, 1.00, ZW], f: [-0.93, 0.36, ZW - 0.05], t: 1.5, s: (a) => { a.slide(0.8); setTimeout(() => a.slide(0.6), 480); } },
-  scallion: { n: 13, o: 'scallion', p: [-0.90, -0.76, -2.20], r: 0.36, d: [0.08, 0.35, -1], h: [[-0.90, -0.80, -2.18, 0.27]], f: [-0.90, -0.97, -2.30], s: (a) => { a.slide(1); } },
+  window: { n: 18, p: [-0.93, 0.60, ZW], r: 0.40, d: [0.12, 0.02, -1], q: [-1.32, -0.54, 0.13, 1.07, ZW], f: [-0.93, 0.36, ZW - 0.05], t: 1.5, s: (a) => { a.slide(0.8); setTimeout(() => a.slide(0.6), 480); } },
+  scallion: { n: 13, o: 'scallion', p: [-0.90, -0.76, -2.20], r: 0.36, d: [0.08, 0.35, -1], h: [[-0.90, -0.80, -2.18, 0.27], [-1.09, -0.88, -2.18, 0.16], [-0.72, -0.88, -2.18, 0.15], [-0.90, -0.58, -2.16, 0.20]], f: [-0.90, -0.97, -2.30], s: (a) => { a.slide(1); } },
   pipe: { n: 5, p: [-1.92, -0.80, -1.98], r: 0.27, d: [0.16, 0.35, -1], q: [-2.02, -1.82, GY, 2.2, ZW - 0.05], f: [-1.92, -0.96, -2.02], s: (a) => { a.pick(1.4); setTimeout(() => a.pick(1), 260); setTimeout(() => a.plop(0.012), 520); } },
-  leaves: { n: 9, o: 'leaves', p: [PLANT[0], -0.62, PLANT[2]], r: 0.42, d: [0.22, 0.50, -1], h: [[PLANT[0], -0.66, PLANT[2], 0.30]], f: [PLANT[0], -0.80, PLANT[2]], s: (a) => { a.paper(0.8); } },
+  leaves: { n: 9, o: 'leaves', p: [PLANT[0], -0.62, PLANT[2]], r: 0.42, d: [0.22, 0.50, -1], h: [[PLANT[0], -0.66, PLANT[2], 0.30], [PLANT[0] - 0.30, -0.52, PLANT[2], 0.18], [PLANT[0] + 0.30, -0.52, PLANT[2], 0.18], [PLANT[0], -0.42, PLANT[2], 0.18]], f: [PLANT[0], -0.80, PLANT[2]], s: (a) => { a.paper(0.8); } },
   jar: { n: 1, o: 'jar', p: [JAR[0], JAR[1] + 0.12, JAR[2]], r: 0.20, d: [0.10, 0.34, -1], h: [[JAR[0], JAR[1] + 0.09, JAR[2], 0.13]], f: [JAR[0], JAR[1] + 0.12, JAR[2]], s: (a) => { a.clink(0.8); } },
 
   net: { n: 12, p: [NET[0], -0.17, NET[2]], r: 0.29, d: [0.20, 0.08, 1], h: [[NET[0], -0.20, NET[2], 0.17]], f: [NET[0], -0.27, NET[2]], j: 'net', t: 0.8, s: (a) => { a.paper(0.6); } },
-  sack: { n: 8, p: [SACK[0], -0.56, SACK[2]], r: 0.40, d: [0.10, 0.45, 1], h: [[SACK[0], -0.72, SACK[2], 0.30]], f: [SACK[0], -0.46, SACK[2]], t: 0.7, s: (a) => { a.scoop(0.9); } },
-  needle: { n: 11, o: 'needle', p: [SCALE[0], -0.40, SCALE[2]], r: 0.33, d: [0.10, 0.28, 1], h: [[SCALE[0], -0.42, SCALE[2], 0.27]], f: [SCALE[0], -0.10, SCALE[2]], s: (a) => { a.clink(0.5); setTimeout(() => a.clink(0.3), 240); } },
+  sack: { n: 8, p: [SACK[0], -0.56, SACK[2]], r: 0.40, d: [0.10, 0.45, 1], h: [[SACK[0], -0.74, SACK[2], 0.29], [SACK[0], -0.42, SACK[2], 0.13]], f: [SACK[0], -0.46, SACK[2]], t: 0.7, s: (a) => { a.scoop(0.9); } },
+  needle: { n: 11, o: 'needle', p: [SCALE[0], -0.40, SCALE[2]], r: 0.33, d: [0.10, 0.28, 1], h: [[SCALE[0], -0.42, SCALE[2], 0.27], [SCALE[0], -0.82, SCALE[2], 0.31]], f: [SCALE[0], -0.10, SCALE[2]], s: (a) => { a.clink(0.5); setTimeout(() => a.clink(0.3), 240); } },
   basket: { n: 7, p: [-2.08, -0.14, -7.56], r: 0.36, d: [0.25, 0.62, 1], h: [[-2.08, -0.12, -7.56, 0.24], [-2.62, -0.45, -7.56, 0.42], [-2.1, -0.70, -7.56, 0.32], [-3.14, -0.70, -7.56, 0.32]], f: [-2.08, -0.16, -7.56], s: (a) => { a.bell(); } },
   lost: { n: 17, o: 'lost', p: [-1.28, 0.38, ZB], r: 0.42, d: [0.10, 0, 1], q: [LOST[0], LOST[1], LOST[2], LOST[3], ZB], f: [-1.28, 0.24, ZB + 0.05], s: (a) => { a.paper(1); } },
   meter: { n: 4, o: 'meter', p: [METER[0] + 0.15, 0.42, ZB + 0.06], r: 0.31, d: [-0.30, 0.04, 1], q: [METER[0], METER[0] + 0.31, METER[1], METER[1] + 0.43, ZB + 0.13], f: [METER[0] + 0.15, 0.36, ZB + 0.08], s: (a) => { a.unlatch(0.4); } },
   parcel: { n: 21, o: 'parcel', p: [PARCEL[0], -0.84, PARCEL[2]], r: 0.36, d: [-0.16, 0.72, 1], h: [[PARCEL[0], -0.90, PARCEL[2], 0.24]], f: [PARCEL[0], -0.90, PARCEL[2]], s: (a) => { a.paper(1.2); } },
-  vend: { n: 15, p: [(VEND[0] + VEND[1]) / 2, 0.27, VEND[2]], r: 0.56, d: [-0.04, 0.02, 1], q: [VEND[0], VEND[1], GY, 0.93, VEND[2]], f: [1.86, -0.74, VEND[2] - 0.05] },
-  lid: { n: 3, o: 'lid', p: [STOOL[0], -0.48, STOOL[2]], r: 0.24, d: [-0.10, 0.50, 1], h: [[STOOL[0], -0.62, STOOL[2], 0.24]], f: [STOOL[0] - 0.045, -0.50, STOOL[2]], s: (a) => { a.clink(0.8); } },
-  tomato: { n: 6, p: [4.47, 0.20, TOMATO[2]], r: 0.38, d: [0.02, 0.22, 1], h: [[TOMATO[0], 0.18, TOMATO[2], 0.21], [TOMATO[0] + 0.34, 0.18, TOMATO[2], 0.21]], f: [4.47, 0.16, TOMATO[2] + 0.02], t: 0.6, s: (a) => { a.paper(0.6); } },
-  phone: { n: 10, gap: true, o: 'phone', p: [PHONE[0], 0.20, ZB + 0.12], r: 0.42, d: [-0.22, 0.12, 1], h: [[PHONE[0], 0.24, ZB + 0.14, 0.44]], f: [PHONE[0] + 0.095, -0.10, ZB + 0.20], s: (a) => { a.unlatch(0.3); } },
+  vend: { n: 15, p: [(VEND[0] + VEND[1]) / 2, 0.27, VEND[2]], r: 0.56, d: [-0.04, 0.02, 1], q: [VEND[0], VEND[1], GY, 0.93, VEND[2]], h: [-0.60, -0.05, 0.50].map((y) => [1.86, y, VEND[2] - 0.38, 0.45]), f: [1.86, -0.74, VEND[2] - 0.05] },
+  lid: { n: 3, o: 'lid', p: [STOOL[0], -0.48, STOOL[2]], r: 0.24, d: [-0.10, 0.50, 1], h: [[STOOL[0], -0.60, STOOL[2], 0.23], [STOOL[0], -0.88, STOOL[2], 0.21]], f: [STOOL[0] - 0.045, -0.50, STOOL[2]], s: (a) => { a.clink(0.8); } },
+  tomato: { n: 6, p: [4.47, 0.20, TOMATO[2]], g: [TOMATO[0] - 0.02, 0.22, TOMATO[2] + 0.08], r: 0.38, d: [0.02, 0.22, 1], h: [[-0.24, 0.32, 0.16], [0, 0.18, 0.21], [0.17, 0.34, 0.14], [0.34, 0.18, 0.21], [0.58, 0.32, 0.16]].map(([x, y, r]) => [TOMATO[0] + x, y, TOMATO[2], r]), f: [4.47, 0.16, TOMATO[2] + 0.02], t: 0.6, s: (a) => { a.paper(0.6); } },
+  phone: { n: 10, gap: true, o: 'phone', p: [PHONE[0], 0.20, ZB + 0.12], r: 0.42, d: [-0.22, 0.12, 1], h: [[PHONE[0], 0.24, ZB + 0.14, 0.42]], q: [PHONE[0] - 0.33, PHONE[0] + 0.33, -0.37, 0.97, ZB + 0.38], f: [PHONE[0] + 0.095, -0.10, ZB + 0.20], s: (a) => { a.unlatch(0.3); } },
 
   door21: { p: [0, 0.18, ZB], r: 1.10, d: [0.04, 0.02, 1], q: [-0.74, 0.74, GY, 1.60, ZB], s: (a) => { a.knock([0, 0.42, 0.84], 0.8); }, t: 1.9 },
   mirror: { p: MIR.c, r: 0.36, d: MIR.n, h: [[...MIR.c, 0.34]] },
   rice: { p: [-5.07, 0.62, ZB], r: 1.10, d: [0, -0.02, 1], q: [-6.36, -3.78, GY, 2.10, ZB] },
   warm: { p: [4.50, 0.55, ZB], r: 0.62, d: [0, 0, 1], q: [3.92, 5.08, 0, 1.06, ZB] },
   ac: { p: [5.44, 1.52, ZB + 0.30], r: 0.42, d: [0, -0.30, 1], q: [5.14, 5.74, 1.28, 1.82, ZB + 0.36], a: (a) => { a.plop(0.010); setTimeout(() => a.plop(0.007), 900); } },
-  gas: { p: [-7.94, -0.72, -7.67], r: 0.46, d: [0.25, 0.20, 1], h: [[-8.12, -0.72, -7.66, 0.22], [-7.76, -0.72, -7.68, 0.22]], a: (a) => { a.clink(1); setTimeout(() => a.clink(0.5), 320); } },
+  gas: { p: [-7.94, -0.72, -7.67], r: 0.46, d: [0.25, 0.20, 1], h: [[-8.12, -7.66], [-7.76, -7.68]].flatMap(([x, z]) => [[x, -0.86, z, 0.20], [x, -0.54, z, 0.19]]), a: (a) => { a.clink(1); setTimeout(() => a.clink(0.5), 320); } },
   garage: { p: [6.47, 0.12, ZB], r: 0.70, d: [0, 0.02, 1], q: [5.95, 7.00, GY, 1.26, ZB], s: (a) => { a.knock([0, 0.16], 0.6); setTimeout(() => a.knock([0], 0.25), 700); }, t: 1.3 },
   news: { gap: true, p: [-1.24, -0.90, -7.62], r: 0.27, d: [0.10, 0.95, 1], h: [[-1.24, -0.95, -7.62, 0.22]], a: (a) => { a.paper(0.8); } },
   cats: { gap: true, p: [1.57, 0.32, ZB], r: 0.27, d: [0.06, 0, 1], q: [1.42, 1.72, 0.12, 0.52, ZB] },
@@ -53,7 +54,7 @@ const L = {
 const TOUCH = {
   cat: { h: [[CAT[0], CAT[1] + 0.13, CAT[2], 0.145]] },
   lamp: { h: [[3.6, 3.54, -5.4, 0.30]] }, lamp2: { gap: true, h: [[0, 3.54, -5.4, 0.30]] },
-  awning: { q: [-7.0, -3.9, 1.20, 1.66, -2.45] }, fern: { h: [[-7.22, -0.62, -2.18, 0.30]] },
+  awning: { q: [-7.0, -3.9, 1.20, 1.66, -2.45] }, fern: { h: [[-7.22, -0.62, -2.18, 0.32], [-7.56, -0.46, -2.18, 0.19], [-6.88, -0.46, -2.18, 0.19]] },
   iron: { gap: true, q: [-4.70, -2.30, GY, 1.25, ZW] }, iron2: { gap: true, q: [1.70, 4.50, GY, 1.30, ZW] }, iron3: { gap: true, q: [2.50, 4.90, GY, 1.28, ZB] }, iron4: { gap: true, q: [-3.45, -2.60, GY, 1.05, ZB] },
   ...Object.fromEntries([[6.3, ZW, 0], [-3.0, ZW, 1], [-7.2, ZW, 3], [2.5, ZW, 2], [-5.1, ZB, 0], [0.05, ZB, 1], [4.6, ZB, 3], [-7.4, ZB, 2], [-2.3, ZB, 2], [2.4, ZB, 2], [6.6, ZB, 2]].map(([x, z, i], k) => ['up' + k, { q: [x - 0.52, x + 0.52, 2.9, 3.8, z], i }])),
 };
@@ -67,17 +68,27 @@ export function createThings(A) {
   const orgs = (t) => (t.gap ? S.blanks.map((b) => b.c) : S.mains), put = (p, o) => [p[0] + o, p[1], p[2]], next = (t, x = body.me.x) => orgs(t).reduce((a, o) => (Math.abs(o + (t.p?.[0] ?? 0) - x) < Math.abs(a + (t.p?.[0] ?? 0) - x) ? o : a), orgs(t)[0] ?? 0);
 
   /* ---------- 點到哪一樣 ---------- */
-  const cast = (t, o, e, r) => {
-    let best = null; for (const [x, y, z, R] of t.h || []) { const c = v3.sub([x + o, y, z], e), k = v3.dot(c, r); if (k > 0.1 && v3.len(v3.sub(v3.mul(r, k), c)) < R + 0.012 * k && (best == null || k < best)) best = k; }
-    if (t.q) { const [x0, x1, y0, y1, z] = t.q, k = (z - e[2]) / r[2], m = 0.010 * k; if (k > 0.1) { const x = e[0] + r[0] * k - o, y = e[1] + r[1] * k; if (x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m && (best == null || k < best)) best = k; } } return best;
+  const cast = (t, o, e, r, w = 0.012) => {
+    let best = null; for (const [x, y, z, R] of t.h || []) { const c = v3.sub([x + o, y, z], e), k = v3.dot(c, r); if (k > 0.1 && v3.len(v3.sub(v3.mul(r, k), c)) < R + w * k && (best == null || k < best)) best = k; }
+    if (t.q) { const [x0, x1, y0, y1, z] = t.q, k = (z - e[2]) / r[2], m = w * 0.8 * k; if (k > 0.1) { const x = e[0] + r[0] * k - o, y = e[1] + r[1] * k; if (x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m && (best == null || k < best)) best = k; } } return best;
   };
+  // 手指比滑鼠粗：還沒找到的東西，點在旁邊一點點也算，不會被它後面的窗戶或牆搶走
+  const LOOSE = A.phone ? 0.020 : 0.014, hidden = (k) => L[k]?.n && !found.has(L[k].n);
   function pick(r, far = 11) {
-    let best = null; const e = cam.eye; for (const set of [L, TOUCH]) for (const k in set) { const t = set[k]; for (const o of orgs(t)) { if (t.gap) { const b = S.blanks.find((q) => q.c === o), x = o + (t.p?.[0] ?? t.h?.[0][0] ?? (t.q[0] + t.q[1]) / 2); if (x < b.lo || x > b.hi) continue; } const d = cast(t, o, e, r); if (d != null && d < far && (!best || d < best.d)) best = { k, o, d, touch: set === TOUCH }; } } return best;
+    let best = null, soft = null; const e = cam.eye; for (const set of [L, TOUCH]) for (const k in set) { const t = set[k]; for (const o of orgs(t)) { if (t.gap) { const b = S.blanks.find((q) => q.c === o), x = o + (t.p?.[0] ?? t.h?.[0][0] ?? (t.q[0] + t.q[1]) / 2); if (x < b.lo || x > b.hi) continue; } const d = cast(t, o, e, r); if (d != null && d < far && (!best || d < best.d)) best = { k, o, d, touch: set === TOUCH }; if (!hidden(k)) continue; const q = cast(t, o, e, r, LOOSE); if (q != null && q < far && (!soft || q < soft.d)) soft = { k, o, d: q }; } }
+    return soft && !hidden(best?.k) && (!best || soft.d < best.d + 0.3) ? soft : best;
+  }
+  // 正在近看一樣東西：別的東西一樣點得到。點在它自己身上，或只點到它旁邊的背景，都算它（same）
+  function at(r) {
+    const hit = pick(r); if (!cur) return hit; const v = v3.sub(put(cur.at || cur.t.p, cur.o), cam.eye), k = v3.dot(v, r), beside = k > 0 && v3.len(v3.sub(v, v3.mul(r, k))) < (cur.ar || cur.t.r);
+    if (hit && hit.k !== cur.k && (!beside || hit.d < v3.len(v) - 0.06 || hidden(hit.k) || TOUCH[hit.k]?.h)) return hit; return hit || beside ? { same: true } : null;
   }
 
   /* ---------- 靠近、打開、離開 ---------- */
   async function open(k, o = next(L[k])) {
-    if (cur?.k === k) return again(); const t = L[k], keep = cur ? was : { ...body.aim }, e = A.leave(true); was = keep && Math.abs(keep.x - (t.p[0] + o)) < 9 ? keep : null; cur = { k, t, o, done: false }; A.loop?.trail(t.p, o); root.classList.add('close');
+    if (cur?.k === k) return again(); const t = L[k], hop = !!cur, x = t.p[0] + o, keep = hop ? was : { ...body.aim }, e = A.leave(true);
+    // 退回巷子的時候站回原來的地方；一樣接一樣看，走遠了，就退到眼前這一樣的前面
+    was = keep && Math.abs(keep.x - x) < (hop ? 1.4 : 9) ? keep : hop ? { x, y: EYE, z: -4.9, yaw: t.p[2] > -4.9 ? 0 : Math.PI, pitch: -0.05 } : null; cur = { k, t, o, done: false }; A.loop?.trail(t.p, o); root.classList.add('close');
     const q = body.closeup(put(t.p, o), t.d, t.r); q.self = k === 'mirror'; body.shot = q; torch(put(t.p, o), q, 0.08); if (t.n) food(t.n); if (!(await (Math.abs(q.x - body.me.x) > 13 ? body.jump(q) : body.go(q))) || e !== A.epoch) return;
     t.a?.(snd); if (t.n && found.has(t.n) && k !== 'vend') return act(true); show();
   }
@@ -88,7 +99,7 @@ export function createThings(A) {
   }
   const again = () => { if (cur && !busy && !cur.done && !body.walking) { if (cur.t.n || N().verb) act(false); } };
   async function act(seen) {
-    if (!cur || busy || cur.k === 'vend') return; const c = cur, { k, t } = c, w = N(), e = A.epoch, gone = () => e !== A.epoch; busy = c.done = true;
+    if (!cur || busy || cur.k === 'vend') return; const c = cur, { k, t } = c, w = N(), e = A.epoch, gone = () => e !== A.epoch; busy = c.done = true; body.whole();
     if (t.o || t.j) S.jig[t.j || t.o] = st.t; t.s?.(snd); buzz(10); const sec = seen ? 0.6 : t.t || 0.95;
     await Promise.all([t.o && to(S.o, t.o, 1, sec, ease.io), k === 'plate' && to(S, 'plate', 180, 0.9, ease.back), k === 'window' && to(S, 'wipe', 1, sec, ease.io), !t.o && A.wait(sec)]); if (gone()) return;
     busy = false; if (k === 'phone' && !c.hung) return talk(); if (k === 'mail' && !c.read) return note();
@@ -143,8 +154,9 @@ export function createThings(A) {
   function frame(dt) {
     if (spin && S.food) { const f = S.food, g = spin, u = g.u; g.ang += dt * (reduced ? 0 : 34); f.q = quat.mul(quat.euler(g.lean, 0, 0), quat.euler(0, g.ang, 0)); const c = v3.mix(v3.mix(g.a, g.m, u), v3.mix(g.m, g.b, u), u); c[1] += 0.004 * Math.sin(st.t * 1.5); f.p = v3.sub(c, quat.rot(f.q, [0, SIZE[g.n][0] * f.s, 0])); }
     if (S.gaze && S.food && cur?.k === 'saucer') S.gaze = null;
-    const e = cam.eye, near = []; for (const q of dots) { q.want = false; const free = body.on && !cur && !A.place && !A.modal && !(q.t.n && found.has(q.t.n)); if (!free) continue; const o = next(q.t), p = put(q.t.p, o), d = v3.len(v3.sub(p, e)); if (d > 4.3) continue; const c = m4.pt(cam.vp, p), x = (c[0] * 0.5 + 0.5) * innerWidth, y = (0.5 - c[1] * 0.5) * innerHeight; if (c[3] > 0 && x > 26 && x < innerWidth - 26 && y > 66 && y < innerHeight - 110) near.push([d, q, x, y, o]); }
-    near.sort((a, b) => a[0] - b[0]).slice(0, 5).forEach(([, q, x, y, o]) => { q.want = true; q.b.o = o; q.b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`; });
+    const e = cam.eye, near = [], close = cur || A.place, box = close && root.classList.contains('has-panel') ? A.act.getBoundingClientRect() : null;   // 近看的時候，附近的也亮著，可以直接過去；面板底下的就不用了
+    for (const q of dots) { q.want = false; const free = body.on && !A.modal && q.k !== cur?.k && !(q.t.n && found.has(q.t.n)); if (!free) continue; const o = next(q.t), p = put(q.t.g || q.t.p, o), d = v3.len(v3.sub(p, e)); if (d > 4.3) continue; const c = m4.pt(cam.vp, p), x = (c[0] * 0.5 + 0.5) * innerWidth, y = (0.5 - c[1] * 0.5) * innerHeight; if (c[3] > 0 && x > 26 && x < innerWidth - 26 && y > 66 && y < innerHeight - (close ? 26 : 110) && !(box && x > box.left - 14 && x < box.right + 14 && y > box.top - 14 && y < box.bottom + 14)) near.push([d, q, x, y, o]); }
+    near.sort((a, b) => a[0] - b[0]).slice(0, close ? 3 : 5).forEach(([, q, x, y, o]) => { q.want = true; q.b.o = o; q.b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`; });
     for (const q of dots) if (q.want !== q.on) { q.on = q.want; q.b.classList.toggle('on', q.on); q.b.tabIndex = q.on ? 0 : -1; q.b.ariaHidden = q.on ? null : 'true'; }
   }
 
@@ -155,5 +167,5 @@ export function createThings(A) {
   }
   badge.onclick = list; chip();
   const poke = () => (cur?.next ? cur.next() : again());
-  return { get cur() { return cur; }, get busy() { return busy; }, found, pick, open, touch, again: poke, close, frame, list, count, L, resize() { if (cur) { const q = body.closeup(put(cur.at || cur.t.p, cur.o), cur.ad || cur.t.d, cur.ar || cur.t.r); if (S.food) q.d = body.shot.d; body.shot = q; body.go(q, 0.5); } } };
+  return { get cur() { return cur; }, get busy() { return busy; }, found, pick, at, open, touch, again: poke, close, frame, list, count, L, resize() { if (cur) { const q = body.closeup(put(cur.at || cur.t.p, cur.o), cur.ad || cur.t.d, cur.ar || cur.t.r); if (S.food) q.d = body.shot.d; body.shot = q; body.go(q, 0.5); } } };
 }

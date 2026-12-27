@@ -61,8 +61,8 @@ async function boot() {
   const say = (t, sec = 4.2, who = '', big = false) => { hush(); const b = el('div', `line n all${big ? ' big' : ''}`); if (who) b.append(el('p', 'who', who)); b.append(lines('p', '', t)); sayBox.append(b); $('live').textContent = t; root.classList.add('has-text'); sayT = setTimeout(hush, sec * 1000); };
   new ResizeObserver(() => root.style.setProperty('--panel', act.offsetHeight + 'px')).observe(act);
   const show = (p) => { act.replaceChildren(...(p ? [p] : [])); root.classList.toggle('has-panel', !!p); }, panel = (...kids) => { const k = kids.filter(Boolean); if (!k.length) return show(null); const p = el('div', 'panel place'); p.append(...k); show(p); };
-  const offer = (label, fn) => { $('offer').replaceChildren(...(label ? [btn(label, 'call', fn)] : [])); root.classList.toggle('has-offer', !!label); };
-  let shut = () => {}; const sheet = (title, ...kids) => { const back = document.activeElement, p = el('div', 'leaf'); p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', title); p.tabIndex = -1; p.append(el('h2', '', title), ...kids); shut = () => { over.hidden = true; over.replaceChildren(); over.onclick = null; root.classList.remove('has-over'); if (back?.isConnected) back.focus({ preventScroll: true }); }; over.replaceChildren(p, btn(T.ui.close, 'call', () => shut())); over.hidden = false; over.scrollTop = 0; over.onclick = (e) => { if (e.target === over) shut(); }; root.classList.add('has-over'); snd.paper(0.8); p.focus({ preventScroll: true }); };
+  const offer = (label, fn) => { if (label) body.halt(); $('offer').replaceChildren(...(label ? [btn(label, 'call', fn)] : [])); root.classList.toggle('has-offer', !!label); };
+  let shut = () => {}; const sheet = (title, ...kids) => { body.halt(); const back = document.activeElement, p = el('div', 'leaf'); p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', title); p.tabIndex = -1; p.append(el('h2', '', title), ...kids); shut = () => { over.hidden = true; over.replaceChildren(); over.onclick = null; root.classList.remove('has-over'); if (back?.isConnected) back.focus({ preventScroll: true }); }; over.replaceChildren(p, btn(T.ui.close, 'call', () => shut())); over.hidden = false; over.scrollTop = 0; over.onclick = (e) => { if (e.target === over) shut(); }; root.classList.add('has-over'); snd.paper(0.8); p.focus({ preventScroll: true }); };
   // 同一個網站就先暗下來再走；別的網站交給瀏覽器。here：不用走近，直接暗
   const leaveTo = (a, here) => a.addEventListener('click', (e) => {
     save('sessionStorage', 'lane.at', place); if (new URL(a.href, location.href).origin !== location.origin || e.metaKey || e.ctrlKey) return; e.preventDefault(); root.classList.add('leaving'); snd.hush(0.8); if (!here) { const o = near(PX[place] ?? 0), t = place === 'second' ? [0.10, -2.5] : place === 'shop' ? [-6.45, -2.7] : [4.9, -2.6]; body.go({ x: t[0] + o, z: t[1], yaw: 0, pitch: 0 }, 1.5); } setTimeout(() => { location.href = a.href; }, reduced ? 100 : 900);
@@ -89,7 +89,7 @@ async function boot() {
   }
   // 走到某扇門前面；太遠的話，眨一下眼就到
   async function visit(k, o = near(PX[k])) { const e = leave(); place = k; body.slow = true; const s = stop(k); s.x += o; if (DOORS.includes(k)) loop.trail([PX[k], 0, ZW], o); const ok = await (Math.abs(s.x - me.x) > 13 ? body.jump(s) : body.go(s)); if (e !== epoch || !ok) return false; if (DOORS.includes(k)) arrive(k); return true; }
-  const stroll = (x, z) => { if (place) leave(); const d = [x - me.x, z - me.z], l = Math.hypot(...d) || 1, k = Math.min(1, 7.5 / l); body.go({ x: me.x + d[0] * k, z: clamp(me.z + d[1] * k, -6.7, -3.1), y: EYE }); };
+  const stroll = (x, z) => { if (place || things.cur) leave(); const d = [x - me.x, z - me.z], l = Math.hypot(...d) || 1, k = Math.min(1, 7.5 / l); body.go({ x: me.x + d[0] * k, z: clamp(me.z + d[1] * k, -6.7, -3.1), y: EYE }); };
   // 左右兩個箭頭：往那一邊的下一站。巷子是一圈，空巷也算一站
   function hop(side) {
     const d = Math.cos(me.yaw) >= 0 ? -side : side, x = body.goal, list = S.mains.flatMap((o) => DOORS.map((k) => ({ k, o, x: PX[k] + o }))).concat(S.blanks.filter((b) => b.hi - b.lo > 8).map((b) => ({ x: b.c }))), q = list.filter((s) => (s.x - x) * d > 1.2).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
@@ -104,17 +104,24 @@ async function boot() {
   const cat = () => { snd.meow(0.8); if (!reduced) try { navigator.vibrate?.([20, 40, 20, 40, 20]); } catch { /* 不支援震動就算了 */ } const k = !seen.back && !S.lit ? 'back' : !seen.second && !X.open ? 'second' : 'shop'; S.gaze = { back: [4.9, 0.2, -2.6], second: [0.1, 0.4, -2.2], shop: [-5, 0.2, -2.8] }[k]; setTimeout(() => { S.gaze = null; }, 4500); say(T.gadgets.cat.say[k]); };
 
   /* ---------- 其他檔案要用的 ---------- */
-  const A = { W, S, X, st, to, snd, body, reduced, phone, say, hush, panel, show, offer, sheet, shut: () => shut(), leave, away, visit, anchor, leaveTo, dim, wait, cat, read, save, links: LINKS, nav: $('spots'), was: null, get epoch() { return epoch; }, get place() { return place; }, get modal() { return modal; }, set modal(v) { modal = v; }, get things() { return things; }, get loop() { return loop; }, get free() { return body.on && !place && !modal && !busy && !things.cur && over.hidden && !root.classList.contains('leaving'); } };
-  things = createThings(A); loop = createLoop(A); body.leave = () => { if (!modal) leave(); };
+  const A = { act, W, S, X, st, to, snd, body, reduced, phone, say, hush, panel, show, offer, sheet, shut: () => shut(), leave, away, visit, anchor, leaveTo, dim, wait, cat, read, save, links: LINKS, nav: $('spots'), was: null, get epoch() { return epoch; }, get place() { return place; }, get modal() { return modal; }, set modal(v) { modal = body.lock = v; }, get things() { return things; }, get loop() { return loop; }, get free() { return body.on && !place && !modal && !busy && !things.cur && over.hidden && !root.classList.contains('leaving'); } };
+  things = createThings(A); loop = createLoop(A); body.leave = () => { if (!modal) leave(); }; body.back = () => { if (!modal) away(); };
 
-  /* ---------- 點一下：先看有沒有東西，再看是不是門，最後是地上 ---------- */
-  body.tap = (x, y) => {
-    if (modal) return; const r = body.ray(x, y), e = cam.eye; if (things.cur) return things.again();
-    const hit = things.pick(r); if (hit) return hit.touch ? things.touch(hit.k, hit.o) : things.open(hit.k, hit.o);
-    if (r[2] > 0.02) { const t = (ZW - e[2]) / r[2], p = v3.mad(e, r, t); if (p[1] > GY && t < 15) for (const o of S.mains) for (const k in RECTS) { const q = RECTS[k], lx = p[0] - o; if (lx > q[0] && lx < q[1] && p[1] > q[2] && p[1] < q[3]) return place === k ? act.querySelector('.btn')?.click() : visit(k, o); } }
-    if (r[1] < -0.02) { const p = v3.mad(e, r, (GY - e[1]) / r[1]), o = S.org(p[0]), lx = p[0] - o; if (((lx - PUD[0]) / PUD[2]) ** 2 + ((p[2] - PUD[1]) / PUD[3]) ** 2 < 1) return puddle(o); if (place === 'puddle') return; for (const k in MARKS) if (Math.hypot(lx - MARKS[k][0], p[2] - MARKS[k][1]) < 0.42) return visit(k, o); return stroll(p[0], p[2]); }
-    if (r[1] > 0.52 && S.lid) { snd.plop(0.004); setTimeout(() => snd.plop(0.006), 180); setTimeout(() => snd.plop(0.003), 300); say(T.touch.umbrella); }
-  };
+  /* ---------- 這一點指到什麼：先看有沒有東西，再看是不是門，最後是地上 ----------
+     go 是過去；item 是一樣東西或一扇門（兩指放大也會過去），d 是多遠；same 是正在看的那一樣，
+     near 是近看的時候沒點到別的，也當作點它 */
+  function target(x, y) {
+    const r = body.ray(x, y), e = cam.eye, c = things.cur, hit = things.at(r), self = c && { same: true, near: !hit, go: () => things.again() }; if (hit?.same) return self;
+    if (hit) return hit.touch ? { go: () => things.touch(hit.k, hit.o) } : { item: true, d: hit.d, go: () => things.open(hit.k, hit.o) };
+    if (r[2] > 0.02) { const t = (ZW - e[2]) / r[2], p = v3.mad(e, r, t); if (p[1] > GY && t < 15) for (const o of S.mains) for (const k in RECTS) { const q = RECTS[k], lx = p[0] - o; if (lx > q[0] && lx < q[1] && p[1] > q[2] && p[1] < q[3]) return place === k ? { same: true, go: () => act.querySelector('.btn')?.click() } : { item: true, d: t, go: () => visit(k, o) }; } }
+    if (r[1] < -0.02) {
+      const p = v3.mad(e, r, (GY - e[1]) / r[1]), o = S.org(p[0]), lx = p[0] - o; if (c && Math.hypot(p[0] - c.t.p[0] - c.o, p[2] - c.t.p[2]) < 1.5) return self;
+      if (((lx - PUD[0]) / PUD[2]) ** 2 + ((p[2] - PUD[1]) / PUD[3]) ** 2 < 1) return { go: () => puddle(o) }; if (place === 'puddle') return null; for (const k in MARKS) if (Math.hypot(lx - MARKS[k][0], p[2] - MARKS[k][1]) < 0.42) return { go: () => visit(k, o) }; return { floor: true, go: () => stroll(p[0], p[2]) };
+    }
+    return self || (r[1] > 0.52 && S.lid) ? self || { go: () => { snd.plop(0.004); setTimeout(() => snd.plop(0.006), 180); setTimeout(() => snd.plop(0.003), 300); say(T.touch.umbrella); } } : null;
+  }
+  body.aimed = (x, y) => (modal ? null : target(x, y)?.go ?? null);
+  body.spot = (x, y) => { const q = modal ? null : target(x, y); return q?.item && q.d < 4.6 ? q.go : null; };
 
   /* ---------- 門上浮著的名字 ---------- */
   const tags = DOORS.map((k) => { const b = el('button', 'spot tag'); b.type = 'button'; b.append(el('span', '', T.places[k].tag)); b.onclick = () => { if (!body.dragged) visit(k, b.o); }; $('spots').append(b); return { b, k, on: null }; });
@@ -128,14 +135,14 @@ async function boot() {
   }
   W.after.add((dt) => { loop.frame(dt); body.view(dt); S.step(dt); S.away = DOORS.indexOf(place) + 1; things.frame(dt); names(); const aside = body.inv && Math.abs(Math.sin(body.turn)) > 0.7; root.classList.toggle('upside', body.inv && !body.turn); root.classList.toggle('aside', aside); if (aside) root.style.setProperty('--aside', Math.round(180 - body.turn / Math.PI * 180) + 'deg'); });   // 倒著拿的時候，字幕也要讀得到
   // 滑鼠移到碰得到的東西上面，游標會變
-  if (!phone) { let at = 0; addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || !body.on || performance.now() - at < 70) return; at = performance.now(); root.classList.toggle('over', !modal && !things.cur && e.target === root && !!things.pick(body.ray(e.clientX, e.clientY))); }); }
+  if (!phone) { let at = 0; addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || !body.on || performance.now() - at < 70) return; at = performance.now(); if (modal || e.target !== root) return root.classList.remove('over'); const q = target(e.clientX, e.clientY); root.classList.toggle('over', !!q && !q.floor && !q.near && (!q.same || !things.cur?.done)); }); }
 
   /* ---------- 畫面上的按鈕、鍵盤 ---------- */
-  $('left').innerHTML = ICON.prev; $('right').innerHTML = ICON.next; for (const [id, d, t] of [['left', -1, T.ui.left], ['right', 1, T.ui.right]]) { $(id).setAttribute('aria-label', t); $(id).onclick = () => { if (!modal) hop(d); }; } body.button($('walk')); $('walk').lastChild.textContent = T.ui.walk;
+  $('left').innerHTML = ICON.prev; $('right').innerHTML = ICON.next; for (const [id, d, t] of [['left', -1, T.ui.left], ['right', 1, T.ui.right]]) { $(id).setAttribute('aria-label', t); $(id).onclick = () => { if (!modal && !body.dragged) hop(d); }; } body.button($('walk'), [T.ui.walk, T.ui.halt]); $('walk').lastChild.textContent = T.ui.walk;
   addEventListener('keydown', (e) => { if (!body.on || e.key !== 'Escape') return; if (!over.hidden) shut(); else if (!$('menuBox').hidden) menu(false); else if ((place || things.cur) && !modal) away(); });
   const sound = $('sound'), burger = $('menu'), box = $('menuBox'), name = (b, t) => { b.setAttribute('aria-label', t); b.title = t; }, paint = () => { sound.innerHTML = snd.muted ? ICON.off : ICON.on; name(sound, snd.muted ? T.ui.soundOff : T.ui.soundOn); };
   snd.mute(!!read('localStorage', 'kitchen.silent')); paint(); burger.innerHTML = ICON.menu; name(burger, T.ui.menu); sound.onclick = () => { snd.mute(!snd.muted); save('localStorage', 'kitchen.silent', snd.muted || null); paint(); };
-  const menu = (v) => { box.hidden = !v; burger.setAttribute('aria-expanded', v); if (!v) return; const item = (k) => { const a = el('a', '', T.places[k].tag); a.href = HREF[k]; return a; }, row = (t, f) => { const b = el('button', '', t); b.type = 'button'; b.onclick = () => { menu(false); f(); }; return b; }; box.replaceChildren(item('back'), item('second'), item('shop'), row(T.about.head, about), row(T.ui.bag, things.list), ...(loop.stage ? [row(T.ui.again, again)] : [])); };
+  const menu = (v) => { box.hidden = !v; burger.setAttribute('aria-expanded', v); if (!v) return; body.halt(); const item = (k) => { const a = el('a', '', T.places[k].tag); a.href = HREF[k]; return a; }, row = (t, f) => { const b = el('button', '', t); b.type = 'button'; b.onclick = () => { menu(false); f(); }; return b; }; box.replaceChildren(item('back'), item('second'), item('shop'), row(T.about.head, about), row(T.ui.bag, things.list), ...(loop.stage ? [row(T.ui.again, again)] : [])); };
   const again = () => { if (modal) return; leave(); loop.restart(); body.jump(stop('start')); };
   root.addEventListener('contextmenu', (e) => { if (!e.target.closest('a,select')) e.preventDefault(); });   // 按住是往前走，不要跳出系統的選單
   burger.onclick = () => menu(box.hidden); addEventListener('pointerdown', (e) => { if (!box.hidden && !e.target.closest('.tools')) menu(false); }, true);
@@ -151,6 +158,6 @@ async function boot() {
   addEventListener('pageshow', (e) => { if (!e.persisted) return; root.classList.remove('leaving'); if (place) { const s = stop(place); s.x += near(PX[place]); body.cut(s); } for (const [k, v] of [['rain', loop.wet ? 1 : 0], ['tone', 0.25]]) snd.set(k, v, 1); });   // 從門裡按上一頁回來
   let sized = innerWidth; addEventListener('resize', () => { if (innerWidth === sized) return; sized = innerWidth; if (place) { const s = stop(place); s.x += near(PX[place]); body.go(s, 0.6); } else things.resize(); });
   W.start(); requestAnimationFrame(() => document.body.classList.add('ready')); setTimeout(() => $('poster')?.remove(), 2500);
-  if (/[?&]dev\b/.test(location.search)) Object.assign(window, { W, S, X, A, me, aim, body, things, loop, visit, away, stop, act, puddle, hop });
+  if (/[?&]dev\b/.test(location.search)) Object.assign(window, { W, S, X, A, me, aim, body, things, loop, visit, away, stop, act, puddle, hop, target });
 }
 boot();
