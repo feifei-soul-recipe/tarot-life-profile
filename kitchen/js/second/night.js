@@ -8,20 +8,21 @@ import { Node, quat, v3, clamp, mix, smooth, lin, ease } from '../world.js';
 import { cardNote } from '../sound.js';
 import { createPaper } from './paper.js';
 
-/* 鏡頭：eye 站在哪裡、at 看哪裡。wide 是橫的畫面，low 是手機橫放（畫面很矮，按鈕佔的地方比較大） */
+/* 鏡頭：eye 站在哪裡、at 看哪裡。wide 是橫的畫面，low 是手機橫放（畫面很矮，按鈕佔的地方比較大）。
+   keep 是字幕不能蓋到的東西（門上的紙條、點菜單、菜名），room 是它下面還要再留幾個像素；螢幕太矮、放不下的時候，整個畫面會往上推 */
 const VIEW = {
   far:   { eye: [-0.95, -0.02, -7.55], at: [-0.02, -0.10, -1.9], fov: 58, focus: [0.05, 0.4, -1.9], wide: { eye: [-1.05, -0.30, -7.1], at: [0.72, 0.12, -1.9], fov: 44 } },
   lane:  { eye: [-0.93, 0.02, -7.20], at: [-0.02, -0.08, -1.9], fov: 58, focus: [0.05, 0.4, -1.9], wide: { eye: [-1.03, -0.24, -6.8], at: [0.68, 0.13, -1.9], fov: 44 } },
-  door:  { eye: [-0.50, 0.50, -3.55], at: [0.05, 0.30, -1.9], fov: 52, focus: [0.06, 0.3, -1.9], wide: { eye: [-0.50, 0.46, -3.50], at: [0.20, 0.20, -1.9], fov: 48 } },
+  door:  { eye: [-0.50, 0.50, -3.55], at: [0.05, 0.30, -1.9], fov: 52, focus: [0.06, 0.3, -1.9], keep: [0.06, -0.255, -1.824], wide: { eye: [-0.50, 0.46, -3.50], at: [0.20, 0.20, -1.9], fov: 48 } },
   knob:  { eye: [-0.12, 0.40, -3.00], at: [0.16, 0.16, -1.9], fov: 50, lift: 0.28, focus: [0.40, 0.05, -1.9], wide: { eye: [-0.10, 0.40, -3.05], at: [0.37, 0.17, -1.9], fov: 44, lift: 0.3 }, low: { at: [0.53, 0.16, -1.9] } },          // 門上的紙條要讓開字幕和按鈕
   open:  { eye: [-0.02, 0.55, -3.62], at: [0.16, 0.06, -1.0], fov: 56, focus: [0.4, 0.3, -0.5], wide: { at: [0.22, 0.12, -1.0], fov: 48 } },
   enter: { eye: [0.08, 0.55, -1.95], at: [0.36, 0.05, -0.2], fov: 60, focus: [0.5, 0.3, -0.5], wide: { eye: [0.06, 0.55, -1.95], at: [0.24, 0.10, -0.2], fov: 54 } },
   cook:  { eye: [-0.06, 0.54, -1.52], at: [0.447, 0.21, -0.432], fov: 57, focus: [0.5, 0.35, -0.5], wide: { eye: [-0.10, 0.50, -1.36], at: [0.26, 0.20, -0.20], fov: 50 } },
-  near:  { eye: [0.08, 0.72, -0.84], at: [0.445, 0.12, -0.03], fov: 46, lift: 0.22, focus: [0.46, 0.2, -0.03], ap: 0.2, wide: { eye: [0.04, 0.68, -0.90], at: [0.40, 0.11, -0.04], fov: 40, lift: 0.2 }, low: { lift: 0.5 } },          // 湯勺和點菜單要同時看得到
+  near:  { eye: [0.08, 0.72, -0.84], at: [0.445, 0.12, -0.03], fov: 46, lift: 0.22, focus: [0.46, 0.2, -0.03], ap: 0.2, keep: [0.287, 0.018, -0.273], wide: { eye: [0.04, 0.68, -0.90], at: [0.40, 0.11, -0.04], fov: 40, lift: 0.2 }, low: { lift: 0.5 } },          // 湯勺和點菜單要同時看得到
   gap:   { eye: [-0.10, 0.66, -1.02], at: [0.64, 0.20, 0.50], fov: 56, lift: 0.12, focus: [0.545, 0.2, 0.35], wide: { eye: [-0.20, 0.60, -1.05], at: [0.42, 0.20, 0.40], fov: 44, lift: 0.2 } },          // 爐子後面空著的位置
-  seat:  { eye: [0.02, 0.53, -0.93], at: [0.02, 0.0, 0.07], fov: 56, lift: 0.14, focus: [0.02, 0.05, 0.16], wide: { eye: [-0.02, 0.46, -0.98], at: [-0.02, 0.04, 0.10], fov: 48 } },
+  seat:  { eye: [0.02, 0.53, -0.93], at: [0.02, 0.0, 0.07], fov: 56, lift: 0.14, focus: [0.02, 0.05, 0.16], keep: [0.0, 0.018, -0.182], wide: { eye: [-0.02, 0.46, -0.98], at: [-0.02, 0.04, 0.10], fov: 48 } },
   slip:  { eye: [0.0, 0.46, -0.50], at: [0.0, 0.0, -0.11], fov: 38, lift: 0.1, focus: [0.0, 0.0, -0.10], wide: { eye: [0.0, 0.44, -0.50], at: [0.0, 0.0, -0.10], fov: 34 } },
-  table: { eye: [0.0, 0.76, -0.68], at: [0.0, 0.0, 0.05], fov: 52, lift: 0.16, focus: [0.0, 0.02, -0.03], ap: 0.12, wide: { eye: [0.0, 0.66, -0.60], at: [0.0, 0.0, 0.05], fov: 42 } },
+  table: { eye: [0.0, 0.76, -0.68], at: [0.0, 0.0, 0.05], fov: 52, lift: 0.16, focus: [0.0, 0.02, -0.03], ap: 0.12, keep: [0.0, 0.011, -0.206], room: 42, wide: { eye: [0.0, 0.66, -0.60], at: [0.0, 0.0, 0.05], fov: 42 }, low: { fov: 50 } },
   cover: { eye: [0.02, 0.44, -0.46], at: [0.02, 0.05, 0.25], fov: 46, lift: 0.14, focus: [0.02, 0.08, 0.20], ap: 0.3, wide: { eye: [0.02, 0.40, -0.42], at: [0.02, 0.05, 0.25], fov: 42 } },
   under: { eye: [0.02, 0.71, -0.12], at: [0.02, 0.0, 0.235], fov: 43, lift: 0.18, focus: [0.02, 0.03, 0.28], ap: 0.2, wide: { eye: [0.02, 0.58, 0.02], at: [0.02, 0.0, 0.232], fov: 40 } },
   book:  { eye: [-0.385, 0.68, -0.60], at: [-0.415, 0.222, -0.20], fov: 43, lift: 0.1, focus: [-0.41, 0.23, -0.2], ap: 0.3, wide: { eye: [-0.375, 0.62, -0.58], at: [-0.405, 0.222, -0.19], fov: 38 } },
@@ -38,7 +39,11 @@ const BARE = new Set([2, 4, 8, 16, 18, 22]), SMALL = { 5: 0.92, 7: 0.90, 11: 0.8
 export function createNight(W, ui, snd, { X, cook, panels: P, reduced = false, known = false, onAct = () => {} }) {
   const { st, nodes, to } = W, paper = createPaper(W, P.HAND); let S = {}; W.plug.occ = 12;            // 碟子比第一夜多，接觸的影子也要多算幾個
   const wait = (sec) => new Promise((ok) => { let t = 0; const h = (dt) => { t += dt; if (t >= sec) { W.hooks.delete(h); ok(); } }; W.hooks.add(h); });
-  const shoot = (s, d = 2.4, e) => { let v = typeof s === 'string' ? VIEW[s] : s; if (v.low && innerHeight < 480 && innerWidth > innerHeight) v = { ...v, wide: { ...v.wide, ...v.low } }; return W.shoot({ lift: 0, ap: 0.25, ...v }, reduced ? Math.min(d, 0.9) : d, e); };
+  // 字幕佔掉畫面最下面多少：留白、按鈕的位置，再加上名字和一行字（很窄的手機會變兩行）
+  const stage = document.querySelector('.stage'), act = document.getElementById('act'), caption = () => { const a = getComputedStyle(stage), b = getComputedStyle(act); return parseFloat(a.paddingBottom) + parseFloat(a.rowGap) + parseFloat(b.minHeight) + (innerWidth < 350 ? 118 : 84); };
+  // keep 那一點本來會落在畫面多高；不到字幕上面的話，就把畫面往上推（lift）。橫的畫面 lift 只算一半，見 world.js
+  const above = (v) => { const c = W.aspect > 1 ? { ...v, ...v.wide } : v, z = v3.norm(v3.sub(c.at, c.eye)), x = v3.norm(v3.cross(z, [0, 1, 0])), p = v3.sub(v.keep, c.eye), y = v3.dot(p, v3.cross(x, z)) / (v3.dot(p, z) * Math.tan(c.fov * Math.PI / 360)), low = 2 * (caption() + (v.room || 0)) / (stage.clientHeight || innerHeight) - 1, lift = Math.max(c.lift || 0, (low - y) / (W.aspect < 0.8 ? 1 : 0.5)); return { ...v, lift, wide: { ...v.wide, lift } }; };
+  const shoot = (s, d = 2.4, e) => { let v = typeof s === 'string' ? VIEW[s] : s; if (v.low && innerHeight < 480 && innerWidth > innerHeight) v = { ...v, wide: { ...v.wide, ...v.low } }; if (v.keep) v = above(v); return W.shoot({ lift: 0, ap: 0.25, ...v }, reduced ? Math.min(d, 0.9) : d, e); };
   const say = (text, o) => ui.say(text, o);
   const she = async (text, o) => { cook.nod(); await ui.say(text, { who: 'c', ...o }); };          // 煮湯的人說話
   const rattle = () => { nodes.door.q = quat.euler(0, 0.18, 0); to(nodes.door, 'q', quat.id(), 0.18, ease.out); };        // 敲門時，門跟著震一下
@@ -107,7 +112,8 @@ export function createNight(W, ui, snd, { X, cook, panels: P, reduced = false, k
   async function fill() { await ready; const h = facts().hidden, at = UNDER[h.length] || UNDER[3], next = await Promise.all(h.map((c, i) => W.load('f' + c.n))); gone(under); under = await Promise.all(h.map((c, i) => dish(c.n, [at[i][0], TOP, at[i][1]], i + 2, 0.88))); return next; }
 
   /* ---------- 三、六碟上桌，再看菜罩底下 ---------- */
-  const at = (p) => ({ eye: [p[0] * 0.8, p[1] + 0.29, p[2] - 0.35], at: [p[0], p[1] + 0.026, p[2]], fov: 40, lift: 0.52, focus: [p[0], p[1] + 0.03, p[2] - 0.01], ap: 0.55, wide: { lift: 0.0, fov: 36 } });
+  // 一碟的近照。橫的畫面卡片在右邊，介面會把畫面往左讓；窄的橫放手機（不到 720）介面不會讓，這裡自己往左讓。平板直拿的 lift 只算一半，所以寫大一點，碟子才不會被卡片蓋到
+  const at = (p) => { const s = W.aspect > 1.1 && innerWidth < 720 ? 0.1 : 0; return { eye: [p[0] * 0.8, p[1] + 0.29, p[2] - 0.35], at: [p[0], p[1] + 0.026, p[2]], fov: 40, lift: W.aspect < 0.8 ? 0.52 : 0.98, focus: [p[0], p[1] + 0.03, p[2] - 0.01], ap: 0.55, wide: { eye: [p[0] * 0.8 - s, p[1] + 0.29, p[2] - 0.35], at: [p[0] - s, p[1] + 0.026, p[2]], lift: 0.0, fov: 36 } }; };
   async function serve(i, quick) { const c = table()[i], p = SPOT(i), d = await dish(c.n, [0.40, TOP, p[2]], i); six[i] = d; if (quick) { d.pos = p; } else { snd.slide?.(0.8); await to(d, 'pos', p, 0.85, ease.out); snd.clink(0.32); ui.haptic(5); } P.tag(d, i, c); }
   async function dishScene() {
     ui.clear(); const L = table(); shoot('cook', 1.6); snd.clink(0.4); wait(0.5).then(() => snd.clink(0.3)); await she(T.dishes); shoot('table', 2.4); take(); await wait(1.0);
@@ -117,7 +123,7 @@ export function createNight(W, ui, snd, { X, cook, panels: P, reduced = false, k
   }
   async function taste(d, c) { P.quiet(true); shoot(at(d.pos), 1.7); snd.note(cardNote(c.n), 0.4, 0.05, 2.6); await wait(0.9); await P.reading(c); if (!S.read.includes(c.n)) S.read.push(c.n); onAct(S); }
   // 點哪一碟，就看哪一碟；看夠了再往下
-  async function choose(list, L, q, next, back) { for (;;) { shoot(back, 1.5); P.quiet(false); const i = await P.pick(q, next, (x, y) => { const h = W.hit(x, y, list); return h ? list.indexOf(h) : null; }, L.map((c) => S.read.includes(c.n))); if (i === 'next') { P.quiet(true); return; } await taste(list[i], L[i]); } }
+  async function choose(list, L, q, next, back) { const v = VIEW[back]; for (;;) { shoot(W.aspect > 1 ? { ...v, keep: null, low: null } : v, 1.5); P.quiet(false); const i = await P.pick(q, next, (x, y) => { const h = W.hit(x, y, list); return h ? list.indexOf(h) : null; }, L.map((c) => S.read.includes(c.n))); if (i === 'next') { P.quiet(true); return; } await taste(list[i], L[i]); } }
   async function coverScene() {
     ui.clear(); shoot('cover', 2.4); await wait(1.2); await she(T.cover[0]); await she(T.cover[1]); await ui.press(T.coverAsk); await lift(); apart(); P.clear(); const L = facts().hidden; under.forEach((d, i) => P.tag(d, i, L[i])); shoot('under', 2.0); await she(T.coverAfter); await choose([...under, ...six], [...L, ...table()], T.tableAsk, T.coverNext, 'under'); P.clear();          // 前排那六碟也還看得到，點了一樣打得開
   }
