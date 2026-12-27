@@ -8,7 +8,7 @@ import { T } from './story.js';
 import { ZW, ZB, GY, TOP, M0, M1, UNIT, face, blob, tube, rod } from './shape.js';
 import { paintSigns, CELL } from './signs.js';
 import { createProps } from './props.js';
-import { buildBack, buildBlank, VEND, DISPLAY, DIALC, METER, LOST, NET, PARCEL, STOOL, MIR, PHONE, RICE } from './back.js';
+import { buildBack, buildBlank, VEND, DISPLAY, DIALC, METER, LOST, NET, PARCEL, STOOL, SACK, MIR, PHONE, RICE } from './back.js';
 
 const BASE = './assets/', DX = 4.84, MAIN = M1 - M0;                                           // DX：後門是同一種門，往左搬這麼遠
 const BACK = [-0.41 + DX, 0.53 + DX, GY, 1.18], SHOPW = [-5.62, -3.98, -0.30, 1.14], SHOPD = [-6.90, -6.02, GY, 1.14];
@@ -89,7 +89,7 @@ void main(){gO=org(vW.x);vec3 P=LOC(vW),V=normalize(uEye-vW),N=normalize(vN),L;i
 // 瓶子的玻璃：只有邊緣和一點亮光
 const fsJar = (C) => C + `
 in vec3 vW,vN;in vec2 vU;out vec4 o;
-void main(){gO=org(vW.x);vec3 V=normalize(uEye-vW),N=normalize(vN);if(dot(N,V)<0.)N=-N;float F=.04+.96*pow(1.-max(dot(N,V),0.),3.5);vec3 h=uLb[3].xyz-vW;float d2=dot(h,h);h*=inversesqrt(d2);vec3 k=uLbC[3]/max(d2,.05);o=vec4(k*(ggx(N,V,h,.16,.05)+F*.10)+uSky*F*3.,.05+.42*F);}`;
+void main(){gO=org(vW.x);vec3 V=normalize(uEye-vW),N=normalize(vN);if(dot(N,V)<0.)N=-N;float F=.04+.96*pow(1.-max(dot(N,V),0.),3.5);vec3 h=uLb[3].xyz-vW;float d2=dot(h,h);h*=inversesqrt(d2);vec3 k=uLbC[3]/max(d2,.05),P=LOC(vW),L,st=street(P,L);o=vec4(k*(ggx(N,V,h,.16,.05)+F*.10)+uSky*F*2.+around(P,reflect(-V,N),.06)*F*1.4+st*ggx(N,V,L,.10,.05),.05+.42*F);}`;
 // 巷口的那片光：像很濃的晨霧，從地面往上慢慢淡掉
 const FS_EXIT = `
 in vec2 vQ;out vec4 o;uniform vec3 uCol;uniform sampler2D tNo;uniform float uT;
@@ -114,26 +114,11 @@ function pack(G, s, size = 4) {
 // 這塊在不在畫面裡
 const seen = (vp, lo, hi, x = 0) => { let o = 31; for (let i = 0; i < 8; i++) { const a = (i & 1 ? hi[0] : lo[0]) + x, b = i & 2 ? hi[1] : lo[1], c = i & 4 ? hi[2] : lo[2], w = vp[3] * a + vp[7] * b + vp[11] * c + vp[15], X = vp[0] * a + vp[4] * b + vp[8] * c + vp[12], Y = vp[1] * a + vp[5] * b + vp[9] * c + vp[13]; o &= (X < -w ? 1 : 0) | (X > w ? 2 : 0) | (Y < -w ? 4 : 0) | (Y > w ? 8 : 0) | (w < 0.05 ? 16 : 0); if (!o) return true; } return false; };
 
-function outside(s, own, { R, blade }) {
-  const WOOD = [0.36, 0.29, 0.235], ROSE = [0.42, 0.30, 0.275], CON = [0.60, 0.59, 0.56], IRON = [0.24, 0.23, 0.22], F = 0.03;
-  /* 後門：木框、門檻、壁燈 */
+function outside(s, own, { R }) {
+  const WOOD = [0.36, 0.29, 0.235], ROSE = [0.42, 0.30, 0.275], CON = [0.60, 0.59, 0.56], IRON = [0.24, 0.23, 0.22];
+  /* 後門：木框、門檻。壁燈、籃子、布告欄、信箱、水管、碟子是另外的模型（ours） */
   for (const [a, b, l] of [[[-0.425, -0.905, ZW - 0.028], [-0.338, 1.185, -1.868], 1], [[0.458, -0.905, ZW - 0.028], [0.545, 1.185, -1.868], 1], [[-0.445, 1.103, ZW - 0.034], [0.565, 1.200, -1.868], 0], [[-0.41, -0.912, ZW - 0.012], [0.53, -0.884, -1.86], 0]]) s.box([a[0] + DX, a[1], a[2]], [b[0] + DX, b[1], b[2]], WOOD, 3, { long: l });
   s.box([DX - 0.56, GY, -2.26], [DX + 0.68, -0.908, ZW], CON, 2, { long: 0 });
-  s.lathe(LAMP, [[0.030, 0.135], [0.036, 0.095], [0.070, 0.082], [0.175, 0.012], [0.182, 0], [0.172, 0.004], [0.062, 0.070], [0.001, 0.074]], [0.20, 0.33, 0.31], 8, 32);
-  tube(s, (t) => { const a = t * 1.571; return [LAMP[0], LAMP[1] + 0.13 + Math.sin(a) * 0.13, mix(LAMP[2], ZW, 1 - Math.cos(a))]; }, 0.013, IRON, 8); s.box([LAMP[0] - 0.05, LAMP[1] + 0.21, ZW - 0.02], [LAMP[0] + 0.05, LAMP[1] + 0.31, ZW], IRON, 8);
-  // 後門旁邊：一疊空籃子、掃把
-  for (let k = 0; k < 3; k++) {
-    const q0 = s; s = k === 2 ? own('crate') : s; const y = GY + k * 0.20, x = 5.98 + k * 0.012, c = [[0.62, 0.30, 0.20], [0.24, 0.42, 0.50], [0.62, 0.30, 0.20]][k];
-    for (let j = 0; j < 4; j++) { const lo = y + j * 0.046, hi = lo + 0.030; for (const z of [-2.36, -1.998]) s.box([x - 0.27, lo, z], [x + 0.27, hi, z + 0.018], c, 6); for (const q of [-0.27, 0.252]) s.box([x + q, lo, -2.342], [x + q + 0.018, hi, -1.998], c, 6); }
-    s.box([x - 0.26, y, -2.35], [x + 0.26, y + 0.012, -1.99], c, 6); for (const q of [-0.255, 0.255]) for (const z of [-2.364, -2.006]) s.box([x + q - 0.015, y, z], [x + q + 0.015, y + 0.19, z + 0.030], c, 6); s = q0;
-  }
-  /* 布告欄：木框、軟木板、小雨遮 */
-  const [bx0, bx1, by0, by1] = BOARD; s.box([bx0, by0, ZW - 0.030], [bx1, by1, ZW], [0.50, 0.39, 0.28], 6); for (const [a, b, l] of [[[bx0 - F, by0 - F, ZW - 0.05], [bx0 + 0.01, by1 + F, ZW], 1], [[bx1 - 0.01, by0 - F, ZW - 0.05], [bx1 + F, by1 + F, ZW], 1], [[bx0 - F, by0 - F, ZW - 0.052], [bx1 + F, by0 + 0.01, ZW], 0], [[bx0 - F, by1 - 0.01, ZW - 0.052], [bx1 + F, by1 + F, ZW], 0], [[bx0 - 0.10, by1 + 0.07, ZW - 0.24], [bx1 + 0.10, by1 + 0.095, ZW], 0]]) s.box(a, b, WOOD, 3, { long: l });
-  s.lathe([-2.62, by1 + 0.012, ZW - 0.185], [[0.012, 0.055], [0.020, 0.040], [0.052, 0.004], [0.050, 0], [0.001, 0.030]], IRON, 8, 18);
-  /* 信箱 */
-  const [mx, my] = MAIL; s.box([mx - 0.115, my - 0.14, ZW - 0.125], [mx + 0.115, my + 0.11, ZW], [0.58, 0.17, 0.135], 8); own('mailid').box([mx - 0.125, my + 0.105, ZW - 0.140], [mx + 0.125, my + 0.128, ZW], [0.50, 0.14, 0.115], 8); s.box([mx - 0.080, my + 0.048, ZW - 0.128], [mx + 0.080, my + 0.064, ZW - 0.120], [0.05, 0.04, 0.04], 8);
-  // 露出一角的紙條
-  s.quad([mx + 0.045, my + 0.055, ZW - 0.126], [mx - 0.045, my + 0.055, ZW - 0.126], [mx - 0.040, my + 0.018, ZW - 0.158], [mx + 0.050, my + 0.022, ZW - 0.158], v3.norm([0, 0.65, -0.75]), [[0, 0], [1, 0], [1, 1], [0, 1]], [0.93, 0.89, 0.80], 6);
   /* 書店：玫瑰木的門面、櫥窗、門、條紋布篷、燈箱招牌 */
   const [w0, w1, wy0, wy1] = SHOPW, [d0, d1, , dy1] = SHOPD, zf = ZW - 0.055;
   s.box([w0 - 0.10, GY + 0.02, zf], [w1 + 0.10, wy0, ZW + 0.02], ROSE, 3, { long: 0 }); for (let i = 0; i < 3; i++) { const a = mix(w0, w1, i / 3) + 0.05, b = mix(w0, w1, (i + 1) / 3) - 0.05; s.box([a, GY + 0.16, zf - 0.016], [b, wy0 - 0.10, zf], [0.48, 0.345, 0.31], 3, { long: 0 }); }
@@ -145,10 +130,7 @@ function outside(s, own, { R, blade }) {
   const A0 = d0 - 0.16, A1 = w1 + 0.16, st = 26, stripe = (u) => (Math.floor(clamp(u, 0, 0.9999) * st) % 2 ? [0.90, 0.84, 0.74] : [0.60, 0.42, 0.39]);
   for (let i = 0; i < st; i++) { const a = mix(A0, A1, i / st), b = mix(A0, A1, (i + 1) / st), c = stripe((i + 0.5) / st); s.quad([a, 1.60, ZW], [b, 1.60, ZW], [b, 1.33, -2.52], [a, 1.33, -2.52], v3.norm([0, 0.9, -0.4]), [[a, 0], [b, 0], [b, 0.7], [a, 0.7]], c, 7, [0.8, 0.8, 1, 1]); s.grid(6, 1, (u, v) => { const p = [mix(b, a, u), mix(1.33, 1.225 - 0.035 * Math.sin(u * 3.14159), v), -2.522]; p.uv = [p[0], v]; return p; }, c, 6); }
   s.box([-6.25, 1.68, ZW - 0.115], [-4.55, 2.06, ZW], IRON, 8);
-  // 書店門口的兩盆
-  for (const [x, z, k] of [[-3.62, -2.16, 1], [-7.22, -2.18, 1.15]]) { s.lathe([x, GY, z], [[0.001, 0.004], [0.095 * k, 0.004], [0.125 * k, 0.21], [0.138 * k, 0.215], [0.138 * k, 0.25], [0.120 * k, 0.25], [0.112 * k, 0.20], [0.001, 0.20]], [0.50, 0.42, 0.36], 6); const to = x === PLANT[0] ? own('leaves') : s; for (let i = 0; i < 30; i++) { const a = i * 2.4, r = 0.015 + 0.07 * Math.sqrt(i / 30), q = 0.75 + 0.5 * R(); blade(to, [x + Math.cos(a) * r, GY + 0.19, z + Math.sin(a) * r], (0.28 + 0.26 * R()) * k, 0.050, [Math.cos(a) * 0.5, Math.sin(a) * 0.4], [Math.cos(a) * 0.55, Math.sin(a) * 0.45], [0.34 * q, 0.50 * q, 0.28 * q], true, (R() - 0.5)); } }
-  /* 貓的小碟子；鐵捲門後面黑黑的一小塊空間 */
-  s.lathe(SAUCER, [[0.001, 0.004], [0.030, 0.004], [0.052, 0.016], [0.055, 0.017], [0.050, 0.020], [0.030, 0.010], [0.001, 0.009]], [0.80, 0.82, 0.80], 8, 24);
+  /* 鐵捲門後面黑黑的一小塊空間 */
   { const z1 = ZW + 0.62, K = [0.16, 0.14, 0.12]; s.quad([1.42, GY, z1], [3.70, GY, z1], [3.70, 1.32, z1], [1.42, 1.32, z1], [0, 0, -1], [[0, 0], [1, 0], [1, 1], [0, 1]], K, 6); s.quad([1.42, GY + 0.002, ZW], [3.70, GY + 0.002, ZW], [3.70, GY + 0.002, z1], [1.42, GY + 0.002, z1], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], K, 6); for (const x of [1.42, 3.70]) s.quad([x, GY, ZW], [x, GY, z1], [x, 1.32, z1], [x, 1.32, ZW], [x < 2 ? 1 : -1, 0, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], K, 6); }
   // 二樓幾扇沒睡的窗
   for (const [x, w, c] of [[6.3, 0.8, [0.96, 0.74, 0.46]], [-7.2, 0.9, [0.52, 0.66, 0.80]], [2.5, 0.9, [0.46, 0.58, 0.72]], [-3.0, 0.8, [0.88, 0.66, 0.42]]]) { face(s, x - w / 2, x + w / 2, 2.95, 3.75, ZW - 0.012, 13, { c, uv: CELL.pane }); for (const k of [-0.5, 0, 0.5]) s.box([x + k * w - 0.02, 2.93, ZW - 0.035], [x + k * w + 0.02, 3.77, ZW], [0.30, 0.31, 0.30], 8); s.box([x - w / 2 - 0.03, 2.90, ZW - 0.05], [x + w / 2 + 0.03, 2.95, ZW], CON, 2, { long: 0 }); s.box([x - w / 2 - 0.02, 3.75, ZW - 0.035], [x + w / 2 + 0.02, 3.79, ZW], [0.30, 0.31, 0.30], 8); }
@@ -209,13 +191,12 @@ export function createStreet(W, { HAND, reduced }) {
   }
   // 水裡的牌
   S.paintCard = (n, c) => { const t = paint(480, 840, (x, w, h) => { x.fillStyle = '#efe0c0'; x.fillRect(0, 0, w, h); x.strokeStyle = '#8f5a4f'; x.lineWidth = 7; x.strokeRect(24, 24, w - 48, h - 48); x.lineWidth = 2; x.strokeRect(38, 38, w - 76, h - 76); x.fillStyle = '#6a3a33'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `600 190px ${serif}`; x.fillText(String(n), w / 2, 330); x.lineWidth = 7; x.beginPath(); x.arc(w / 2, 325, 158, -0.55, 5.0); x.stroke(); x.font = `600 82px ${serif}`; x.fillText(c.name, w / 2, 640); }); if (tex.card) gl.deleteTexture(tex.card); tex.card = t; };
-
   /* ---------- 會動的東西：打開多少（o）、被碰到之後晃幾下（jig） ---------- */
   const O = (k) => S.o[k] || 0, J = (k, f = 11, d = 2.2) => { const t = st.t - (S.jig[k] ?? -99); return t < 4 ? Math.exp(-d * t) * Math.sin(t * f) : 0; };
   const MOVE = {
     shutter: () => at(0, 0.46 * O('shutter') + 0.012 * J('shutter', 26, 5)), pot: () => turn([0.93, GY, -2.07], ang(17 * O('pot') + 3 * J('pot'))), scallion: () => turn([-0.915, GY + 0.25, -2.13], ang(26 * O('scallion') + 5 * J('scallion'))), crate: () => turn([5.98, GY + 0.40, -1.98], ang(30 * O('crate') + 2 * J('crate'))), mailid: () => turn([MAIL[0], MAIL[1] + 0.106, ZW], ang(66 * O('mail') + 6 * J('mail'))), leaves: () => turn([PLANT[0], GY + 0.20, PLANT[2]], ang(16 * O('leaves'), 0, -30 * O('leaves') + 6 * J('leaves'))),
     net: () => m4.trs(NET, ang(0, 0, 9 * J('net', 6, 1)), 1), needle: () => m4.trs(DIALC, ang(0, 0, -62 * O('needle') - 14 * J('needle', 15, 3)), 1), lost: () => m4.trs([(LOST[0] + LOST[1]) / 2, LOST[3], ZB + 0.006], ang(-74 * O('lost') - 5 * Math.abs(J('lost'))), 1), meter: () => m4.trs([METER[0] + 0.005, METER[1] + 0.005, ZB + 0.137], ang(0, -112 * O('meter') - 3 * Math.abs(J('meter')), 0), 1),
-    flapA: () => m4.trs([PARCEL[0], PARCEL[1] + 0.25, PARCEL[2] + 0.15], ang(118 * O('parcel') + 1.5), 1), flapB: () => m4.trs([PARCEL[0], PARCEL[1] + 0.249, PARCEL[2] - 0.15], ang(-112 * O('parcel') - 1), 1), flap: () => m4.trs([(VEND[0] + VEND[1]) / 2, -0.602, VEND[2] - 0.014], ang(66 * O('vend')), 1), lid: () => m4.trs([STOOL[0] - 0.045 - 0.075 * O('lid'), GY + 0.544 + 0.05 * Math.sin(Math.min(1, O('lid')) * 3.14) - 0.083 * O('lid'), STOOL[2] + 0.055 * O('lid')], ang(0, 40 * O('lid'), 0), 1),
+    flapA: () => m4.trs([PARCEL[0], PARCEL[1] + 0.25, PARCEL[2] + 0.15], ang(118 * O('parcel') + 1.5), 1), flapB: () => m4.trs([PARCEL[0], PARCEL[1] + 0.249, PARCEL[2] - 0.15], ang(-112 * O('parcel') - 1), 1), flap: () => m4.trs([(VEND[0] + VEND[1]) / 2, -0.602, VEND[2] - 0.014], ang(66 * O('vend')), 1), lid: () => m4.trs([STOOL[0] - 0.045 - 0.075 * O('lid'), GY + 0.5575 + 0.05 * Math.sin(Math.min(1, O('lid')) * 3.14) - 0.0955 * O('lid'), STOOL[2] + 0.055 * O('lid')], ang(0, 40 * O('lid'), 0), 1),
   };
   // 話筒：先往外拿，再歪過來。線的一頭在話機底下，一頭跟著話筒走
   const phoneM = (x) => { const k = O('phone'), q = k * k; return m4.trs([x + PHONE[0] - 0.135 - 0.05 * q + 0.004 * J('ring', 60, 0.3), 0.245 + 0.05 * q, ZB + 0.125 + 0.20 * k], ang(0, -18 * q, -34 * q), 1); };
@@ -226,7 +207,6 @@ export function createStreet(W, { HAND, reduced }) {
   };
   const doorM = (x) => { const q = ang(0, S.open), h = [0, 0, -0.021]; return m4.trs(v3.add([-0.343 + DX + x, 0, -1.8], v3.sub(h, quat.rot(q, h))), q, 1); };
   const kelly = m4.trs([0.751, 0.045, -0.021], ang(0, 180), 1), hub = [CAT[0], CAT[1] + 0.262, CAT[2] - 0.030]; let blink = 3, head = quat.id(), pupil = 0.56;
-
   /* ---------- 巷子怎麼排 ---------- */
   const layout = () => {
     const { L, R } = S.ring; S.mains = [0, MAIN + L.len, -(MAIN + R.len)]; S.blanks = []; for (const [g, a, d] of [[L, M1, 1], [R, M0, -1]]) for (let k = 0; k < 9; k++) { const c = a + d * (UNIT / 2 + UNIT * k - g.ph), n = d * (c - a) - UNIT / 2; if (n >= g.len) break; const x0 = a + d * Math.max(0, n), x1 = a + d * Math.min(g.len, n + UNIT); if (Math.abs(x1 - x0) > 0.01) S.blanks.push({ c, lo: Math.min(x0, x1), hi: Math.max(x0, x1) }); }
@@ -239,8 +219,7 @@ export function createStreet(W, { HAND, reduced }) {
   // 走過空巷的一半，就換成以下一段為原點；回傳座標要搬多少
   S.wrap = (x, fresh = () => ({ len: UNIT, ph: 0 })) => { const { L, R } = S.ring; let d = 0; if (x > M1 + L.len / 2) { d = -(MAIN + L.len); S.ring = { L: fresh(1), R: { len: L.len, ph: mod(-(L.ph + L.len), UNIT) } }; } else if (x < M0 - R.len / 2) { d = MAIN + R.len; S.ring = { R: fresh(-1), L: { len: R.len, ph: mod(-(R.ph + R.len), UNIT) } }; } if (d) { layout(); S.shift(d); } return d; };
   layout();
-  const props = createProps(W, { move: { handset: phoneM, booth: (x) => at(x + PHONE[0], 0, ZB) }, seen });
-
+  const props = createProps(W, { move: { ...Object.fromEntries(Object.keys(MOVE).map((k) => [k, (x) => mul(at(x), MOVE[k]())])), handset: phoneM, booth: (x) => at(x + PHONE[0], 0, ZB) }, seen });
   /* ---------- 人和傘 ----------
      走一步是半圈：髖、膝、踝、腳尖各彎幾度，照真的走路的樣子；身體的高低是算出來的，站著的那隻腳剛好踩在地上 */
   const curve = (k) => (t) => { t = mod(t, 1); let i = 0; while (k[i + 1][0] < t) i++; const [a, p] = k[i], [b, q] = k[i + 1]; return mix(p, q, smooth(0, 1, (t - a) / (b - a))); };
@@ -255,8 +234,7 @@ export function createStreet(W, { HAND, reduced }) {
   const bones = (kit, u, m) => { if (man) { const p = use('out'); p.set({ ...u, tG: kit.lane, tP: tex.atlas, tK: tex.atlas, uM: m }); man.frame.mesh.draw(); } };
   const cloth = (u, m) => { if (man) { use('hCloth').set({ uOnly: 0, ...u, uM: m, tDr: man.drops }); man.cloth.mesh.draw(); } };
   // 自己頭上的傘：抬頭才看得到
-  const mine = () => { const f = cam.fwd || [0, 0, 1], l = Math.hypot(f[0], f[2]) || 1, yaw = Math.atan2(-f[0], f[2]); return m4.trs([cam.eye[0] + f[0] / l * 0.10, cam.eye[1] + 0.35, cam.eye[2] + f[2] / l * 0.10], quat.mul(ang(0, 180 - yaw * DEG), ang(5, 0, 2)), 0.95); };
-
+  const mine = () => { const f = cam.fwd || [0, 0, 1], l = Math.hypot(f[0], f[2]) || 1, yaw = Math.atan2(-f[0], f[2]); return m4.trs([cam.eye[0] + (f[0] * 0.06 - f[2] * 0.18) / l, cam.eye[1] + 0.35, cam.eye[2] + (f[2] * 0.06 + f[0] * 0.18) / l], quat.mul(ang(0, 180 - yaw * DEG), ang(5, 0, 2)), 0.95); };   // 傘柄在右手邊，不擋住前面
   /* 貓：身體會呼吸，頭跟著你轉，眼睛會眨。離得越近，毛疊越多層 */
   const cat = (u, v, x) => {
     if (!kitty) return; const X = at(x), br = Math.sin(st.t * 1.9), B = mul(X, m4.trs(CAT, ang(0, 14), [1 + 0.006 * br, 1 + 0.006 * br, 1 + 0.009 * br])), H = mul(X, m4.trs([hub[0], hub[1] + 0.0016 * br, hub[2]], head, 1)), d = v3.len(v3.sub(v.eye, [hub[0] + x, hub[1], hub[2]])), n = v.self ? 4 : d < 1.1 ? 20 : d < 2.2 ? 13 : d < 4.5 ? 8 : 4;
@@ -265,19 +243,18 @@ export function createStreet(W, { HAND, reduced }) {
     p = use('out'); p.set({ ...u, uM: H, uFlp: 0 }); kitty.cat_whisker.mesh.draw(); const c = Math.max(blink < 0.16 ? Math.sin((0.16 - blink) / 0.16 * 3.14159) : 0, S.doze || 0), E = kitty.info.eye;
     for (const s of [-1, 1]) for (const q of [quat.mul(ang(0, 0, 8 * s), ang(23 - 65 * c)), quat.mul(ang(0, 0, 9 * s), quat.mul(ang(-30 + 14 * c), ang(0, 0, 180)))]) { p.set({ uM: mul(H, m4.trs([E[0] * s, E[1], E[2]], q, 1)) }); kitty.cat_lid.mesh.draw(); }
   };
-
   /* ---------- 畫一次整條巷子（v：從哪裡看、要不要畫地面和自己） ---------- */
   const drawPack = (pk, x, v) => { const e = v.eye[0]; let a = -1, b = 0; for (const g of pk.list) { if (!seen(v.vp, g.lo, g.hi, x)) continue; const d = Math.max(g.lo[0] + x - e, e - g.hi[0] - x, 0), n = d < v.fine ? g.m : g.n; if (a >= 0 && g.at === b) b = g.at + n; else { if (a >= 0) pk.mesh.draw(a, b - a); a = g.at; b = g.at + n; } } if (a >= 0) pk.mesh.draw(a, b - a); };
   const scene = (kit, v) => {
     const { lane } = kit, u = { ...kit.U, ...v.u }, e = v.eye[0], A = { tG: lane, tP: tex.atlas, tK: tex.atlas, uFlp: 4 * S.flip }; let p;
     for (const x of S.mains) {
       const d = Math.max(x + M0 - e, e - x - M1, 0); if (d > 27 || !seen(v.vp, [M0, GY, ZB - 1.5], [M1, TOP + 1.8, ZW], x)) continue; const X = at(x), put = (m, k = X, o = {}) => { p.set({ uM: k, ...o }); m.draw(); }, off = (k, q = 12) => Math.abs(k + x - e) > q;
-      p = use('out'); p.set({ ...u, ...A, uM: X }); drawPack(kit.mesh, x, v); if (v.ground) mesh.ground.draw();
+      p = use('out'); p.set({ ...u, ...A, uM: X }); drawPack(kit.mesh, x, v); if (!props.ready('door22') && !off(0, 16)) kit.stand.draw(); if (v.ground) mesh.ground.draw();
       for (const k in own) { if (d > 0 && off(own[k].x, FAR[k] || 10)) continue; const f = k === 'lost'; if (f) p.set({ tK: tex.lost, uFlp: S.flip }); put(own[k].mesh, mul(X, MOVE[k]())); if (f) p.set({ tK: tex.atlas, uFlp: 4 * S.flip }); }
-      p.set({ uFlp: S.flip }); put(mesh.vend, X, { tP: tex.vend, uOn: S.vend }); put(mesh.sign, X, { tP: tex.sign, uOn: 0.35 + 0.65 * S.shop }); p.set({ uOn: 1 }); if (!off(-2.6, 16)) put(mesh.notes, X, { tK: tex.notes });
+      p.set({ uFlp: S.flip }); { const m = props.get('vendlit'); if (m) put(m, X, { tP: tex.vend, uOn: 2.2 * S.vend }); } { const m = props.get('sacklab'); if (m && !off(SACK[0], 14)) { p.set({ uFlp: 4 * S.flip }); put(m, X); p.set({ uFlp: S.flip }); } } put(mesh.sign, X, { tP: tex.sign, uOn: 0.35 + 0.65 * S.shop }); p.set({ uOn: 1 }); if (!off(-2.6, 16)) put(mesh.notes, X, { tK: tex.notes });
       if (S.lit > 0.05) put(mesh.bulb, X, { uOn: S.lit }); p.set({ uOn: 1 }); if (!off(DX)) put(mesh.cord, mul(X, at(0, S.pull)));
       if (!off(PLATE[0], 14)) { const a = S.plate, k = mul(X, m4.trs([PLATE[0], PLATE[1], ZW - 0.012 - 0.11 * Math.abs(Math.sin(a / DEG))], ang(0, a), 1)); put(mesh.front, k, { tP: tex.front }); put(mesh.rear, k, { tP: tex.rear }); }
-      if (!off(CAT[0], 12)) cat(u, v, x);
+      if (!off(CAT[0], 12)) cat(u, v, x); props.draw('main', u, v, x, lane);
       // 門：22 號、後門
       kit.leaf(x, { ...v.u, uFlp: S.flip }); const D = doorM(x), pt = use('outTex'); pt.set({ ...u, tG: lane }); const parts = (o, m) => { for (const q of o.parts) { const t = tx[q.tex]; if (t) { pt.set({ uM: m, tA: t.a, tN: t.n, uNS: 0.8, uRg: 1, uMetal: q.g.metal }); q.mesh.draw(); } } }; parts(nodes.door, D); parts(nodes.knob, mul(D, kelly));
       kit.glass(x, { ...v.u, uNear: x ? 0 : v.near }); p = use('hBack'); p.set({ ...u, tH: tx.hai, uM: D }); M.glass.draw();
@@ -290,7 +267,6 @@ export function createStreet(W, { HAND, reduced }) {
     for (const f of S.food ? [S.food, ...S.foods] : S.foods) if (f.s > 0.01 && !v.self) { p = use('outTex'); p.set({ ...u, tG: lane, uM: m4.trs(f.p, f.q, f.s) }); for (const q of f.parts) { const t = tx[q.tex]; if (!t || q.g.kind === 'glass') continue; p.set({ tA: t.a, tN: t.n, uNS: 0.9, uRg: 1, uMetal: q.g.metal }); q.mesh.draw(0, q.g.base); } }
     if (v.sky) { use('hSky').set({ ...v.sky, tNo: tx.noise, uMist: u.uMist, uZen: u.uZen, uT: st.t }); G.quad(); }
   };
-
   /* ---------- 倒影：把巷子倒過來畫一次 ---------- */
   const trash = [], alloc = (o, w, h, mips) => { if (o && o.w === w && o.h === h) return o; if (o) trash.push(o); const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, mips ? Math.min(7, Math.floor(Math.log2(Math.max(w, h))) + 1) : 1, W.info.half ? gl.RGBA16F : gl.RGBA8, w, h); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); const fb = gl.createFramebuffer(), rb = gl.createRenderbuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb); return { w, h, tex, fb, rb }; };
   let RF = null, MV = null; const mv = { vp: m4.trs([0, 0, 0], [0, 0, 0, 1], 1), x: [1, 0, 0], y: [0, 1, 0], k: 0, org: 0, n: 0 }; { mv.x = v3.norm(v3.cross([0, 1, 0], MIR.n)); mv.y = v3.cross(MIR.n, mv.x); }
@@ -315,16 +291,16 @@ export function createStreet(W, { HAND, reduced }) {
     walls: (a, b) => [[a, BACK[0], GY, TOP], [BACK[0], BACK[1], BACK[3], TOP], [BACK[1], b, GY, TOP], [SHOPW[1], -1.285, GY, TOP], [SHOPW[0], SHOPW[1], GY, SHOPW[2]], [SHOPW[0], SHOPW[1], SHOPW[3], TOP], [SHOPD[1], SHOPW[0], GY, TOP], [SHOPD[0], SHOPD[1], SHOPD[3], TOP], [M0 + 1e-4, SHOPD[0], GY, TOP]],
     programs(prog, C, VS) { C = '#define HALL 1\n' + C; prog('hBack', VS, fsBack(C)); prog('hShop', VS, fsShop(C)); prog('hGlass', VS, fsGlass(C)); prog('hCloth', VS, fsCloth(C)); prog('hJar', VS, fsJar(C)); prog('hFur', VS_FUR, fsFur(C)); prog('hMan', VS_MAN, FS_OUT, { TEX: 1, HALL: 1 }); prog('hEye', VS, fsEye(C)); prog('hMir', VS, fsMir(C)); prog('hSky', VS_SKY, FS_SKY); prog('hExit', 'uniform mat4 uVP;uniform vec3 uC,uRight;uniform vec2 uSz;out vec2 vQ;void main(){vQ=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;gl_Position=uVP*vec4(uC+uRight*vQ.x*uSz.x+vec3(0.,vQ.y*uSz.y,0.),1.);}', FS_EXIT); },
     build(s, o) {
-      const mk = (k) => (own[k] ??= new Shape()), one = (f) => { const q = new Shape(); f(q); return q.mesh(G); }; outside(s, mk, o); buildBack(s, mk, o.R, o.blade); textures(); const jar = {}; room = shopRoom(G, o.R, (k) => (jar[k] ??= new Shape())); mesh.jarlid = jar.jarlid.mesh(G);
+      const mk = (k) => (own[k] ??= new Shape()), one = (f) => { const q = new Shape(); f(q); return q.mesh(G); }; outside(s, mk, o); buildBack(s, mk, o.R); textures(); const jar = {}; room = shopRoom(G, o.R, (k) => (jar[k] ??= new Shape())); mesh.jarlid = jar.jarlid.mesh(G);
       const X = { shutter: 2.5, pot: 0.93, scallion: -0.9, crate: 5.98, mailid: MAIL[0], leaves: PLANT[0], net: NET[0], needle: DIALC[0], lost: -1.28, meter: METER[0], flapA: PARCEL[0], flapB: PARCEL[0], flap: 1.86, lid: STOOL[0] }; for (const k in own) own[k] = { mesh: own[k].mesh(G), x: X[k] ?? 0 };
       const b = new Shape(); buildBlank(b); mesh.blank = pack(G, b);
       const ground = (a, c) => one((q) => q.quad([a, GY, ZW], [c, GY, ZW], [c, GY, ZB], [a, GY, ZB], [0, 1, 0], [[a, ZW], [c, ZW], [c, ZB], [a, ZB]], [1, 1, 1], 1)); mesh.ground = ground(M0, M1); mesh.groundB = ground(-UNIT / 2, UNIT / 2);
       mesh.front = one((q) => { face(q, -0.1025, 0.1025, -0.0575, 0.0575, -0.0015, 9); }); mesh.rear = one((q) => face(q, -0.1025, 0.1025, -0.0575, 0.0575, 0.0015, 9, { d: 1 }));
-      mesh.sign = one((q) => face(q, -6.22, -4.58, 1.70, 2.04, ZW - 0.117, 13)); mesh.notes = one((q) => face(q, BOARD[0] + 0.03, BOARD[1] - 0.03, BOARD[2] + 0.03, BOARD[3] - 0.03, ZW - 0.032, 10)); mesh.vend = one((q) => face(q, ...DISPLAY, VEND[2] - 0.016, 13, { d: 1 })); mesh.shopFar = one((q) => { q.wall(SHOPW[0], SHOPW[1], SHOPW[2], SHOPW[3], ZW + 0.03, [0.86, 0.60, 0.36], 11); q.wall(SHOPD[0], SHOPD[1], -0.42, SHOPD[3], ZW + 0.03, [0.72, 0.50, 0.30], 11); });
+      mesh.sign = one((q) => face(q, -6.22, -4.58, 1.70, 2.04, ZW - 0.117, 13)); mesh.notes = one((q) => face(q, BOARD[0] + 0.03, BOARD[1] - 0.03, BOARD[2] + 0.03, BOARD[3] - 0.03, ZW - 0.032, 10)); mesh.vpane = one((q) => face(q, ...DISPLAY, VEND[2] - 0.009, 6, { d: 1 })); mesh.shopFar = one((q) => { q.wall(SHOPW[0], SHOPW[1], SHOPW[2], SHOPW[3], ZW + 0.03, [0.86, 0.60, 0.36], 11); q.wall(SHOPD[0], SHOPD[1], -0.42, SHOPD[3], ZW + 0.03, [0.72, 0.50, 0.30], 11); });
       mesh.mir = one((q) => q.grid(36, 5, (u, v) => { const a = u * 6.28318, k = v * MIR.r, c = Math.cos(a), d = Math.sin(a), p = v3.mad(v3.mad(v3.mad(MIR.c, mv.x, c * k), mv.y, d * k), MIR.n, 0.05 * (1 - v * v) - 0.018); p.uv = [c * v, d * v]; return p; }, [1, 1, 1], 6));
       mesh.bulb = one((q) => blob(q, [LAMP[0], LAMP[1] + 0.035, LAMP[2]], [0.032, 0.036, 0.032], [1, 0.80, 0.52], 11)); mesh.cord = one((q) => { tube(q, (t) => [LAMP[0] - 0.13 - 0.23 * t, mix(LAMP[1] + 0.02, LAMP[1] - 0.05, Math.sin(t * 3.14)), LAMP[2]], 0.0025, [0.75, 0.70, 0.62], 6, 10); tube(q, (t) => [CORD[0], mix(CORD[1] + 0.05, LAMP[1] + 0.02, t), CORD[2]], 0.0025, [0.80, 0.75, 0.66], 6, 4); blob(q, CORD, [0.017, 0.040, 0.017], [0.86, 0.76, 0.58], 6); });
       const wp = (r, z) => G.mesh({ P: new Float32Array([r[0], r[2], z, r[1], r[2], z, r[1], r[3], z, r[0], r[3], z]), N: new Float32Array([0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1]), U: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), I: new Uint16Array([0, 1, 2, 0, 2, 3]) }); mesh.win = wp(SHOPW, ZW + 0.005); mesh.dgl = wp([SHOPD[0] + 0.09, SHOPD[1] - 0.09, -0.42, 1.05], -1.88); S.paintCard(22, { name: T.gadgets.plate.back[1] });
-      props.add('gap', 'phone', 18);
+      props.add('main', 'door22', 30); props.add('main', 'front', 26); props.add('main', 'ours', 22); props.add('main', 'plants', 20); props.add('gap', 'phone', 18); props.add('main', 'vend', 24); props.add('main', 'shop', 20); props.add('main', 'wall', 22); props.add('main', 'win', 20); props.add('main', 'bike', 20); props.add('gap', 'gap', 22); props.add('main', 'gas', 14, { gasA: [[-8.12, GY, -7.66]], gasB: [[-7.76, GY, -7.68, 25]] }); props.add('gap', 'gas', 14, { gasA: [[-4.72, GY, -7.67]], gasB: [[-4.36, GY, -7.66, -30]] });
       Promise.all([W.load('cat'), G.loadImage(BASE + 't/fur.webp')]).then(([q, i]) => { kitty = Object.fromEntries(q.map((o) => [o.g.name, o])); kitty.fur = G.texImage(i); kitty.info = { eye: [0.0195, 0.0030, -0.0290] }; }).catch(() => {});
       Promise.all([W.load('man'), W.load('umbrella'), G.loadImage(BASE + 't/drops_n.jpg')]).then(([a, b, i]) => { man = Object.fromEntries([...a, ...b].map((o) => [o.g.name, o])); man.drops = G.texImage(i); }).catch(() => { /* 沒載到，就沒有人影 */ });
     },
@@ -350,6 +326,7 @@ export function createStreet(W, { HAND, reduced }) {
       for (const x of S.lampX || []) { const k = Math.exp(-Math.max(0, Math.abs(x - e[0]) - 6) * S.fog * 0.6) * S.lamps; haze({ uC: [x, 3.45, -5.4], uSz: [1.0, 1.0], uCol: v3.mul([0.034, 0.048, 0.056], k) }); haze({ uC: [x, 1.9, -5.4], uSz: [1.7, 2.3], uCol: v3.mul([0.0095, 0.0135, 0.016], k * smooth(1.2, 4, Math.abs(x - e[0]) + Math.abs(e[2] + 5.4))) }); }
       if (rain > 0.01) { use('rain').set({ ...set }); kit.quads(Math.round(more)); use('splash').set(set); gl.bindVertexArray(null); gl.drawArrays(gl.POINTS, 0, 1100); }
       if (S.exit.a > 0.005) { const x = S.exit.x, d = Math.abs(x - e[0]), c = v3.mul([1, 0.84, 0.62], 0.75 * S.exit.a); haze({ uC: [x, GY + 3.6, -4.9], uRight: [0, 0, 1], uSz: [3.6, 3.6], uCol: v3.mul([1, 0.88, 0.72], 0.805 * S.exit.a) }, 'hExit'); haze({ uC: [x, 0.5, -4.9], uSz: [5.2, 4.2], uCol: v3.mul(c, 0.16 * smooth(0.6, 3, d)) }); }
+      { const gv = { vp: cam.vp, eye: e }; gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); for (const x of S.mains) { if (Math.max(x + M0 - e[0], e[0] - x - M1) > 12) continue; props.glass('main', kit.U, gv, x); if (props.get('vendlit') && Math.abs(x + 1.86 - e[0]) < 10) { use('hJar').set({ ...kit.U, uM: at(x) }); mesh.vpane.draw(); } } gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); }
       for (const f of S.food ? [S.food, ...S.foods] : S.foods) if (f.s > 0.01) for (const q of f.parts) if (q.g.kind === 'glass') { gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); use('hJar').set({ ...kit.U, uM: m4.trs(f.p, f.q, f.s) }); q.mesh.draw(); gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); }
       if (S.food && S.glow > 0.01) { const c = v3.add(S.food.p, [0, 0.03, 0]); haze({ uC: c, uSz: [0.26, 0.26], uCol: v3.mul([1, 0.74, 0.46], 0.052 * S.glow) }); haze({ uC: c, uSz: [0.80, 0.75], uCol: v3.mul([1, 0.66, 0.38], 0.010 * S.glow) }); }   // 食材浮上來的那一點光
       const F = cam.fwd || [0, 0, 1]; if (S.umbrella > 0.01 && F[1] + (cam.tn || 0.5) > 0.42) { S.lid = mine(); cloths({ ...kit.U }, false); cloth(kit.U, S.lid); gl.depthMask(true); gl.disable(gl.BLEND); bones(kit, kit.U, S.lid); gl.enable(gl.BLEND); gl.depthMask(false); } else cloths({ ...kit.U }, false);

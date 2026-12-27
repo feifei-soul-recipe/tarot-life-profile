@@ -3,6 +3,7 @@
    座標和 world.js 相同：公尺，檯面 y=0。從巷子往屋裡看，+x 在左邊。 */
 import { LIT, VS } from '../shaders.js';
 import { v3, quat, m4, clamp, mix, smooth } from '../world.js';
+import { createProps } from '../lane/props.js';
 
 export const ZW = -1.905, GY = -1.02, TOP = 4.3, ZB = -7.9;                 // 牆面、巷子的地面、牆頂；ZB：對面那排房子的牆（只有配方巷大廳看得到）
 const HOLE = [-0.41, 0.53, GY, 1.18], WIN = [-1.285, -0.585, 0.185, 1.135], SHUT = [1.42, 3.7, GY, 1.32];   // 門洞、窗洞、鐵捲門
@@ -76,8 +77,9 @@ uniform float uOn;
 #ifdef TEX
 uniform sampler2D tA,tN;uniform float uNS,uRg,uMetal;
 #ifdef HALL
-uniform float uKeep,uBk;                                                             // uBk：這個東西的明暗也烘在貼圖裡，頂點記著哪裡是金屬
+uniform float uKeep;
 #endif
+uniform float uBk,uOff;                                                              // uBk：明暗也烘在貼圖裡，頂點記著哪裡是金屬；2 是會透光的葉子。uOff：剛載好的時候，一點一點出現
 #endif
 // 雨打在積水上：一圈一圈
 vec2 rings(vec2 p,float s,float sd){vec2 q=p*s,c=floor(q),a=vec2(0.);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=c+vec2(x,y);vec3 h=h3(g+sd);float T=uT*(.85+.5*h.z)+h.x*9.,n=floor(T),t=T-n;vec3 k=h3(g+n*7.13+sd);if(k.z>uRain)continue;vec2 d=(q-g-.2-.6*k.xy);float l=length(d)+1e-4,w=(l-t*1.05);a+=d/l*sin(w*34.)*exp(-w*w*70.)*(1.-t)*(1.-t);}return a;}
@@ -96,13 +98,12 @@ void main(){
  // 很細的東西，邊緣的取樣點會落在外面，頂點的顏色和明暗會被推算成很大的負數，畫面上就閃一塊白：先夾在 0 到 1
  vec4 C=clamp(vC,0.,1.);float ao=C.a,r=.6,f0=.04,tr=0.,mt=0.,rf=1.;vec3 alb=pow(C.rgb,vec3(2.2)),em=vec3(0.);int m=int(vS*255.+.5);float px=length(fwidth(P));
 #ifdef TEX
+ if(uOff>0.&&ign(gl_FragCoord.xy)<uOff)discard;
 #ifdef HALL
  if(vW.y<uKeep)discard;                                                             // 人影只借用頭：脖子以下是大衣
 #endif
  vec4 ta=texture(tA,vU);alb=ta.rgb*pow(C.rgb*2.,vec3(2.2))*.62;mt=uMetal;
-#ifdef HALL
- if(uBk>.5){ao*=ta.a;alb*=1.6;mt=vS;}
-#endif
+ if(uBk>.5){ao*=ta.a;alb*=1.6;mt=vS;if(uBk>1.5)tr=.42;}
  vec3 nr=texture(tN,vU).rgb;vec3 p1=dFdx(P),p2=dFdy(P);vec2 t1=dFdx(vU),t2=dFdy(vU);vec3 c2=cross(p2,N),c1=cross(N,p1),T=c2*t1.x+c1*t2.x,B=c2*t1.y+c1*t2.y;float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));vec2 mm=(nr.xy*2.-1.)*uNS;N=normalize(T*im*mm.x+B*im*mm.y+N*sqrt(max(.05,1.-dot(mm,mm))));r=clamp(nr.b*uRg*.80,.10,1.);f0=mix(.04,.5,mt);
 #else
  if(m==0){ // 二丁掛：小口磚，一塊一塊顏色、角度都差一點
@@ -135,6 +136,8 @@ void main(){
   alb*=mix(.7+.5*texture(tNo,vU*3.).r,.03,hole);r=mix(.34,.9,hole);f0=mix(.22,.0,hole);ao*=1.-.8*hole;}
  else if(m==13)alb=pow(texture(tP,tu(vU)).rgb*C.rgb,vec3(2.2))*.7;
  else if(m==16){r=vL.x;mt=1.-vL.y;f0=mix(.04,.5,mt);}                                  // 不用貼圖的東西：顏色、粗糙、金屬都記在頂點上
+ else if(m==18){ // 印在麻布上的字：只有墨留在線頭上，其他地方看到的是袋子
+  vec4 t=texture(tK,tu(vU));vec2 q=vU*vec2(420.,538.)*6.2832,fw=fwidth(q);float k=clamp((t.r-t.g-.085)*4.6,0.,1.),we=.5+.5*cos(q.x)*cos(q.y)*(1.-smoothstep(1.,2.6,max(fw.x,fw.y)));if(k<.30+.34*we)discard;alb=t.rgb*vec3(.86,.70,.62);r=.88;f0=.02;}
  else if(m==17){float s=abs(fract(vU.y/.0036)-.5)*2.;s=mix(s,.5,smoothstep(.0012,.0032,px));ao*=.35+.65*smoothstep(1.,.62,s);r=.30;mt=1.;f0=.5;}      // 一節一節的鎧裝線
  if(m==5&&N0.z>0.)N.z=-N.z;
  if(m==0||m==14)ao*=touch(P,N0.z>0.?2:1);if(m==10||m==11||m==13)rf=0.;
@@ -204,6 +207,9 @@ void main(){
  {vec3 sp,L;vec3 e=warm(P,N,V,r,f0,ao,sp);vec3 st=street(P,L);float nl=dot(N,L);vec3 sc=mix(vec3(1.),min(alb*1.7,1.),mt),da=alb*(1.-mt*mix(.92,.62,smoothstep(.18,.42,r)));c=da*(uSky*(.55+.45*N.y)*ao+st*max(nl,0.)+e)+(sp+st*ggx(N,V,L,r,f0)*ao)*sc;
 #ifdef HALL
   if(rf>0.&&r<.72){float nv=max(dot(N,V),0.),q=pow(1.-nv,5.);vec3 f3=mix(vec3(.04),alb,mt);f3+=(max(vec3(1.-r),f3)-f3)*q;c+=around(P,reflect(-V,N),r)*f3*ao*rf*smoothstep(.72,.45,r);}
+#endif
+#if defined(HALL)&&defined(TEX)
+  if(uBk>.5){c+=da*around(P,N,1.)*ao*.42;if(tr>0.)c+=alb*tr*around(P,-N,1.)*ao*1.5;}      // 四周的光：旁邊亮著的窗、招牌，也會染到東西上；葉子還會從背後透過來
 #endif
   if(tr>0.){vec3 s2;c+=alb*tr*(warm(P,-N,V,1.,0.,ao,s2)+st*max(-nl,0.))*1.3;}
   // 牆上那一圈：台階和濕地反射回去的暖光
@@ -351,17 +357,18 @@ export class Shape {
 export const rnd = (s) => () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
 
 function build(G, hall) {
-  const s = new Shape(), W0 = [1, 1, 1], CON = [0.60, 0.59, 0.56], WOOD = [0.36, 0.29, 0.235];
+  let s = new Shape(); const W0 = [1, 1, 1], CON = [0.60, 0.59, 0.56], WOOD = [0.36, 0.29, 0.235];
   // 牆：門洞、窗洞、鐵捲門以外的地方
   const X0 = hall ? hall.X0 : -7, X1 = hall ? hall.X1 : 7, own = (k) => (hall ? hall.own(k) : s), [dx0, dx1, , dy1] = HOLE, [wx0, wx1, wy0, wy1] = WIN, [sx0, sx1, , sy1] = SHUT;
   for (const [a, b, c, d] of [[X0, wx0, GY, TOP], [wx0, wx1, GY, wy0], [wx0, wx1, wy1, TOP], [wx1, dx0, GY, TOP], [dx0, dx1, dy1, TOP], [dx1, sx0, GY, TOP], [sx0, sx1, sy1, TOP], ...(hall ? hall.walls(sx1, X1) : [[sx1, X1, GY, TOP]])]) if (!hall || a !== X0) s.wall(a, b, c, d, ZW, W0, 0);
   // 地
   if (!hall) s.quad([X0, GY, ZW], [X1, GY, ZW], [X1, GY, -10], [X0, GY, -10], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], W0, 1);
-  // 鐵捲門（往裡面縮一點）和它的框
-  own('shutter').wall(sx0, sx1, GY, sy1, ZW + 0.022, [0.50, 0.54, 0.55], 5); s.box([sx0 - 0.03, GY, ZW - 0.02], [sx0 + 0.03, sy1 + 0.02, ZW + 0.05], [0.42, 0.44, 0.45], 8); s.box([sx1 - 0.03, GY, ZW - 0.02], [sx1 + 0.03, sy1 + 0.02, ZW + 0.05], [0.42, 0.44, 0.45], 8); s.box([sx0 - 0.06, sy1, ZW - 0.16], [sx1 + 0.06, sy1 + 0.24, ZW], [0.46, 0.48, 0.48], 8);
+  // 鐵捲門（往裡面縮一點）。框、底桿、落水管、花盆是模型（front）
+  own('shutter').wall(sx0, sx1, GY, sy1, ZW + 0.022, [0.50, 0.54, 0.55], 5);
   // 二樓的樓板線、台階、窗台
   s.box([X0, 2.28, ZW - 0.07], [X1, 2.50, ZW], CON, 2, { long: 0 });
-  s.box([-0.56, GY, -2.30], [0.68, -0.908, ZW], CON, 2, { long: 0 }); s.box([-0.41, -0.912, ZW - 0.012], [0.53, -0.884, -1.86], WOOD, 3, { long: 0 });
+  // 台階、門框、窗框、雨遮：先用簡單的頂著，模型（door22）載好就換掉
+  const all = s; s = new Shape(); s.box([-0.56, GY, -2.30], [0.68, -0.908, ZW], CON, 2, { long: 0 }); s.box([-0.41, -0.912, ZW - 0.012], [0.53, -0.884, -1.86], WOOD, 3, { long: 0 });
   s.box([-1.34, 0.135, ZW - 0.085], [-0.53, 0.187, ZW + 0.03], CON, 2, { long: 0 });
   // 門框、窗框的外側
   for (const [a, b, l] of [[[-0.425, -0.905, ZW - 0.028], [-0.338, 1.185, -1.868], 1], [[0.458, -0.905, ZW - 0.028], [0.545, 1.185, -1.868], 1], [[-0.445, 1.103, ZW - 0.034], [0.565, 1.200, -1.868], 0], [[-1.300, 0.185, ZW - 0.018], [-1.232, 1.150, -1.862], 1], [[-0.638, 0.185, ZW - 0.018], [-0.570, 1.150, -1.862], 1], [[-1.315, 1.078, ZW - 0.022], [-0.555, 1.152, -1.862], 0], [[-1.24, 0.185, ZW - 0.014], [-0.63, 0.243, -1.862], 0]]) s.box(a, b, WOOD, 3, { long: l });
@@ -369,30 +376,20 @@ function build(G, hall) {
   const { x0, x1, y0, y1, z, pitch } = EAVE, nw = Math.round((x1 - x0) / pitch);
   s.grid(nw * 8, 2, (u, v) => { const x = mix(x1, x0, u), p = [x, mix(y0, y1, v) + 0.0105 * Math.cos((x - x0) / pitch * Math.PI * 2), mix(ZW, z, v)]; p.uv = [x, v * 0.75]; return p; }, [0.34, 0.44, 0.40], 4);
   s.box([x0, y1 - 0.055, z + 0.018], [x1, y1 - 0.017, z + 0.030], [0.30, 0.27, 0.25], 8); for (const x of [x0 + 0.30, x1 - 0.30]) { s.box([x - 0.012, y0 - 0.055, z + 0.02], [x + 0.012, y0 - 0.030, ZW], [0.30, 0.27, 0.25], 8); s.grid(1, 1, (u, v) => { const p = [x + (u - 0.5) * 0.022, mix(y0 - 0.55, y0 - 0.05, v), mix(ZW - 0.012, z + 0.10, v)]; p.uv = [u, v]; return p; }, [0.30, 0.27, 0.25], 8); }
-  // 落水管、電線
-  s.lathe([-1.92, GY + 0.10, ZW - 0.06], [[0.042, 0], [0.042, 5.2]], [0.52, 0.53, 0.50], 8, 14); for (const y of [0.1, 1.5]) s.box([-1.975, y, ZW - 0.115], [-1.865, y + 0.03, ZW], [0.40, 0.41, 0.40], 8);
+  const stand = s.mesh(G); s = all;
+  // 電線
   for (const [ya, yb, sag, zz] of [[2.72, 2.95, 0.34, -2.35], [2.86, 2.70, 0.22, -2.20]]) s.grid(30, 5, (u, v) => { const x = mix(4.6, -4.6, u), a = v * Math.PI * 2, y = mix(ya, yb, u) - sag * (1 - (u * 2 - 1) ** 2); const p = [x, y + Math.cos(a) * 0.008, zz + Math.sin(a) * 0.008]; p.uv = [u * 9, v]; return p; }, [0.10, 0.10, 0.10], 8);
   // 門牌、貼在門板上的紙條（跟著門動，另外畫）
   if (!hall) s.quad([0.845, 0.70, ZW - 0.012], [0.640, 0.70, ZW - 0.012], [0.640, 0.815, ZW - 0.012], [0.845, 0.815, ZW - 0.012], [0, 0, -1], [[0, 1], [1, 1], [1, 0], [0, 0]], W0, 9); if (!hall) s.box([0.640, 0.70, ZW - 0.0115], [0.845, 0.815, ZW], [0.30, 0.34, 0.33], 8);
-  // 保麗龍箱種蔥
-  const R = rnd(77), bx = [-1.17, GY + 0.045, -2.40], by = [-0.66, GY + 0.300, -2.09]; const WH = [0.86, 0.86, 0.83], t = 0.024;
-  s.box([bx[0], bx[1], bx[2]], [by[0], by[1], bx[2] + t], WH, 6); s.box([bx[0], bx[1], by[2] - t], [by[0], by[1], by[2]], WH, 6); s.box([bx[0], bx[1], bx[2]], [bx[0] + t, by[1] - 0.0005, by[2] - 0.0005], WH, 6); s.box([by[0] - t, bx[1], bx[2] + 0.0005], [by[0] - 0.0005, by[1] - 0.0005, by[2] - 0.0005], WH, 6); s.box([bx[0] + 0.01, bx[1] + 0.01, bx[2] + 0.01], [by[0] - 0.01, by[1] - 0.045, by[2] - 0.01], [0.20, 0.15, 0.11], 6);
-  s.box([bx[0] - 0.02, GY, bx[2] + 0.05], [by[0] + 0.02, GY + 0.045, bx[2] + 0.11], WOOD, 3, { long: 0 }); s.box([bx[0] - 0.02, GY, by[2] - 0.11], [by[0] + 0.02, GY + 0.045, by[2] - 0.05], WOOD, 3, { long: 0 });
-  let into = s; const blade = (p, h, w, lean, bend, col, flat, tw = 0) => { const a0 = R() * 6.28; for (const k of flat ? [0] : [0, 1.571]) into.grid(1, 9, (u, v) => { const t1 = clamp(v, 0, 1), an = a0 + k + tw * t1, ww = w * (flat ? Math.sin(Math.min(1, t1 * 1.5 + 0.38) * 1.571) * (1 - Math.max(0, t1 - 0.72) ** 1.4 / 0.168) + 0.0015 : (1 - t1 * 0.80)), d = [lean[0] * t1 + bend[0] * t1 * t1, t1 * (1 - 0.22 * Math.hypot(...bend) * t1), lean[1] * t1 + bend[1] * t1 * t1]; const q = [p[0] + d[0] * h + Math.cos(an) * (u - 0.5) * ww, p[1] + d[1] * h, p[2] + d[2] * h + Math.sin(an) * (u - 0.5) * ww]; q.uv = [u, v * h * 4]; q.ao = 0.35 + 0.65 * smooth(0, 0.5, t1); return q; }, col, 7); };
-  into = own('scallion'); for (let i = 0; i < 54; i++) { const p = [mix(bx[0] + 0.05, by[0] - 0.05, (i % 9 + 0.5 + (R() - 0.5) * 0.7) / 9), by[1] - 0.05, mix(bx[2] + 0.06, by[2] - 0.06, (Math.floor(i / 9) + 0.5 + (R() - 0.5) * 0.6) / 6)]; const k = 0.8 + 0.4 * R(); blade(p, 0.20 + 0.20 * R(), 0.0085, [(R() - 0.5) * 0.45, (R() - 0.5) * 0.45], [(R() - 0.5) * 0.9, (R() - 0.5) * 0.7 - 0.1], [0.44 * k, 0.66 * k, 0.30 * k], false); }
-  // 虎尾蘭、另一盆矮的
-  into = own('pot'); const potA = [0.93, GY, -2.16], potB = [1.17, GY, -2.06]; into.lathe(potA, [[0.001, 0.004], [0.088, 0.004], [0.112, 0.178], [0.126, 0.180], [0.128, 0.212], [0.114, 0.213], [0.108, 0.170], [0.001, 0.168]], [0.60, 0.34, 0.23], 6); s.lathe(potB, [[0.001, 0.004], [0.070, 0.004], [0.090, 0.120], [0.098, 0.150], [0.088, 0.151], [0.082, 0.120], [0.001, 0.118]], [0.36, 0.45, 0.47], 6);
-  for (let i = 0; i < 13; i++) { const a = i * 2.4, r = 0.012 + 0.062 * Math.sqrt(i / 13), k = 0.75 + 0.5 * R(); blade([potA[0] + Math.cos(a) * r, GY + 0.165, potA[2] + Math.sin(a) * r], 0.34 + 0.34 * R(), 0.046 + 0.014 * R(), [Math.cos(a) * 0.20, Math.sin(a) * 0.16], [Math.cos(a) * 0.12, Math.sin(a) * 0.08], [0.36 * k, 0.52 * k, 0.30 * k], true, (R() - 0.5) * 1.4); }
-  into = s; for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 0.010 + 0.05 * Math.sqrt(i / 26), k = 0.75 + 0.5 * R(); blade([potB[0] + Math.cos(a) * r, GY + 0.115, potB[2] + Math.sin(a) * r], 0.13 + 0.13 * R(), 0.040, [Math.cos(a) * 0.6, Math.sin(a) * 0.5], [Math.cos(a) * 0.7, Math.sin(a) * 0.6], [0.40 * k, 0.58 * k, 0.28 * k], true, (R() - 0.5)); }
-  hall?.build(s, { X0, X1, R, blade: (q, ...a) => { into = q; blade(...a); } });
-  return hall ? hall.pack(G, s) : s.mesh(G);
+  hall?.build(s, { X0, X1, R: rnd(77) });
+  return { mesh: hall ? hall.pack(G, s) : s.mesh(G), stand };
 }
 
 /* ---------- 組起來 ---------- */
 export async function createOutside(W, { base = './assets/', plate = '配方巷', no = '22', note = '', font = '"LXGW WenKai TC","Klee One",serif', hall = null } = {}) {
   const { G, st, nodes, prog, use, plug, T, M, cam } = W, { gl } = G;
   const D = hall ? { HALL: 1 } : {}, wide = hall ? { AROUND: 1 } : {}; prog('out', VS, FS_OUT, D); prog('outTex', VS, FS_OUT, { TEX: 1, ...D }); prog('outPane', VS, FS_PANE, D); prog('outWin', VS, FS_WIN, D); prog('rain', VS_RAIN, FS_RAIN, wide); prog('drip', VS_RAIN, FS_RAIN, { DRIP: 1, ...wide }); prog('splash', VS_SPLASH, FS_SPLASH, wide); hall?.programs(prog, COMMON, VS); prog('haze', VS_HAZE, FS_HAZE);
-  const lane = G.texImage(await G.loadImage(base + 't/lane_n.jpg')), mesh = build(G, hall);
+  const lane = G.texImage(await G.loadImage(base + 't/lane_n.jpg')), { mesh, stand } = build(G, hall), props = hall ? null : createProps(W, { move: {}, seen: () => true });
   const paint = (w, h, f, o) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return G.texImage(c, { wrap: false, ...o }); };
   // 門牌：台灣巷子裡那種藍綠色的小牌子
   const sign = () => paint(512, 288, (x, w, h) => { x.fillStyle = '#12544c'; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(240,244,236,.92)'; x.lineWidth = 7; x.strokeRect(14, 14, w - 28, h - 28); x.fillStyle = '#eef1e8'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '600 58px "Noto Sans TC",sans-serif'; x.fillText(plate, w / 2, 78); x.font = '700 142px "Noto Sans TC",sans-serif'; x.fillText(no, w / 2 - 26, 188); x.font = '600 50px "Noto Sans TC",sans-serif'; x.fillText('號', w / 2 + 104, 214); for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(${i % 3 ? '30,20,14' : '190,196,186'},${0.05 + (i * 37 % 10) / 90})`; x.fillRect((i * 7919) % w, (i * 104729) % h, 2 + i % 9, 1 + i % 4); } x.fillStyle = 'rgba(70,40,22,.55)'; for (const [a, b] of [[30, 30], [w - 30, 30], [30, h - 30], [w - 30, h - 30]]) { x.beginPath(); x.arc(a, b, 9, 0, 7); x.fill(); } });
@@ -401,6 +398,7 @@ export async function createOutside(W, { base = './assets/', plate = '配方巷'
   const tSign = sign(), tSlip = await slip();
   // 紙條貼在門板上：玻璃下面，眼睛往下一點就看得到
   const noteMesh = G.mesh({ P: new Float32Array([0.545, -0.255, -0.0235, 0.265, -0.250, -0.0235, 0.267, -0.078, -0.0245, 0.547, -0.083, -0.0245]), N: new Float32Array([0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1]), U: new Float32Array([0, 1, 1, 1, 1, 0, 0, 0]), C: new Uint8Array(16).fill(255), S: new Uint8Array(4).fill(10), I: new Uint16Array([0, 1, 2, 0, 2, 3]) });
+  props?.add('main', 'door22', 99); props?.add('main', 'front', 99);
   const knob = nodes.knob, door = nodes.door, DOOR = [...door.pos];
   const X = { on: true, rain: 1, open: 0, glow: 1, street: 1, haze: 1, wet: 1, back: 7.5 };                 // open：門開了幾度；back：隔著玻璃看，屋裡的牆亮多少倍
   // 屋裡的小圖：一半大小、有好幾層模糊
@@ -437,11 +435,11 @@ export async function createOutside(W, { base = './assets/', plate = '配方巷'
     gl.bindFramebuffer(gl.FRAMEBUFFER, TI.fb); gl.viewport(0, 0, TI.w, TI.h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); common((c) => ({ uEL: c.uEL * X.back })); solids(); common(); [door.on, nodes.grille.on] = keep;
     gl.bindTexture(gl.TEXTURE_2D, TI.tex); gl.generateMipmap(gl.TEXTURE_2D);
   };
-  const kit = hall && { get U() { return U; }, X, mesh, lane, tSign, tSlip, leaf, glass, haze, quads }, near = () => !hall || hall.near() > 0;
+  const kit = hall && { get U() { return U; }, X, mesh, stand, lane, tSign, tSlip, leaf, glass, haze, quads }, near = () => !hall || hall.near() > 0;
   const extras = {
     before(solids, common) { if (!X.on) return; target(); setup(); if (near()) room(solids, common); hall?.mirror(kit, common); },
     shut: () => X.on && (X.open === 0 || !near()),                            // 門關著，玻璃裡的廚房已經畫在小圖上，就不用再畫一遍
-    first() { if (!X.on) return; if (hall) return hall.scene(kit); const p = use('out'); p.set({ ...U, uM: m4.trs([0, 0, 0], [0, 0, 0, 1], 1), tG: lane, tP: tSign, tK: tSlip }); mesh.draw(); leaf(); },
+    first() { if (!X.on) return; if (hall) return hall.scene(kit); const p = use('out'); p.set({ ...U, uM: m4.trs([0, 0, 0], [0, 0, 0, 1], 1), tG: lane, tP: tSign, tK: tSlip }); mesh.draw(); if (!props.ready('door22')) stand.draw(); props.draw('main', U, { eye: cam.eye, vp: cam.vp }, 0, lane); leaf(); },
     panes() { if (!hall) glass(); },
     last() {
       if (!X.on) return; gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); const [w, h] = W.size, set = { ...U, uRes: [w, h], uPx: h }; if (hall) return hall.last(kit, set);
