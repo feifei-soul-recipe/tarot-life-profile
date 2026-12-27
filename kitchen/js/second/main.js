@@ -44,7 +44,7 @@ async function boot() {
 
   const run = (o = {}) => night.play({ ...o, again: !!seen.get() });
   const restart = async (o) => { document.body.classList.remove('ready'); W.halt(); ui.abort(); cover(); snd.hush(0.4); tonight.set(null); await new Promise((r) => setTimeout(r, reduced ? 50 : 700)); run(o); requestAnimationFrame(() => document.body.classList.add('ready')); };
-  panels.restart = restart; tools({ ui, snd, restart });
+  panels.restart = restart; tools({ ui, snd, restart }); rescue();
   const data = await carried; W.start(); run({ saved: usable(tonight.get()) || usable(data?.night) }); requestAnimationFrame(() => document.body.classList.add('ready')); setTimeout(() => $('poster')?.remove(), 2500);
   if (/[?&]dev\b/.test(location.search)) Object.assign(window, { W, ui, snd, night, X, cook, panels });
 }
@@ -62,6 +62,20 @@ function tools({ ui, snd, restart }) {
   menu.onclick = () => open(box.hidden);
   addEventListener('pointerdown', (e) => { if (box.hidden || e.target.closest('.tools')) return; open(false); if (!e.target.closest('button,a,select,textarea,input')) e.stopPropagation(); }, true);
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !box.hidden) { open(false); menu.focus(); } });
+}
+
+/* 很快地滑一下（翻頁、擦水氣、寫名字）之後，有些手機瀏覽器會把下一次的點按吃掉：有按下、有放開，就是沒有 click。
+   所以滑過之後的第一次點按多看一眼：等一下還沒有 click，就替它按；晚到的那一次不再算 */
+function rescue() {
+  let from = null, slid = false, wait = 0, done = null;
+  addEventListener('pointerdown', (e) => { done = null; from = e.pointerType === 'mouse' || !e.isPrimary ? null : { x: e.clientX, y: e.clientY, far: 0, b: slid && e.target.closest?.('button,a') }; slid = false; }, true);
+  addEventListener('pointermove', (e) => { if (from && e.isPrimary) from.far = Math.max(from.far, Math.hypot(e.clientX - from.x, e.clientY - from.y)); }, true);
+  addEventListener('pointercancel', () => { from = null; }, true);                 // 上下捲動：捲到一半點一下是要它停，不用補
+  addEventListener('pointerup', () => {
+    const f = from; from = null; if (!f) return; slid = f.far > 40; if (!f.b || f.far > 12) return;
+    clearTimeout(wait); wait = setTimeout(() => { if (!f.b.isConnected || f.b.disabled) return; if (!from) done = [f.b, performance.now() + 600]; f.b.click(); }, 120);
+  }, true);
+  addEventListener('click', (e) => { if (!e.isTrusted) return; clearTimeout(wait); if (done && done[0].contains(e.target) && performance.now() < done[1]) { e.stopImmediatePropagation(); e.preventDefault(); } done = null; }, true);
 }
 
 boot();
