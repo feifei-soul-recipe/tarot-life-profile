@@ -8,7 +8,7 @@ import { T } from './story.js';
 import { ZW, ZB, GY, TOP, M0, M1, UNIT, face, blob, tube, rod } from './shape.js';
 import { paintSigns, CELL } from './signs.js';
 import { createProps } from './props.js';
-import { buildBack, buildBlank, VEND, DISPLAY, DIALC, METER, LOST, NET, PARCEL, STOOL, SACK, MIR, PHONE, RICE } from './back.js';
+import { buildBack, buildBlank, upper, UPS, HIGH, VEND, DISPLAY, DIALC, METER, LOST, NET, PARCEL, STOOL, SACK, MIR, PHONE, RICE } from './back.js';
 
 const BASE = './assets/', DX = 4.84, MAIN = M1 - M0;                                           // DX：後門是同一種門，往左搬這麼遠
 const BACK = [-0.41 + DX, 0.53 + DX, GY, 1.18], SHOPW = [-5.62, -3.98, -0.30, 1.14], SHOPD = [-6.90, -6.02, GY, 1.14];
@@ -30,17 +30,22 @@ vec3 room(vec2 q){float g=exp(-dot((q-vec2(-.22,.78))*vec2(1.,.8),(q-vec2(-.22,.
 void main(){gO=org(vW.x);vec3 W0=LOC(vW),D0=normalize(vW-uEye),V=-D0;vec3 h=texture(tH,vU/.150).rgb;vec2 n=h.xy*2.-1.;float t=.95/max(abs(D0.z),.25);vec2 q=(W0+D0*t).xy-vec2(${DX.toFixed(2)},0.);float a=ign(gl_FragCoord.xy+uFr*2.7)*6.2832;vec3 c=vec3(0.);
  for(int i=0;i<5;i++){float an=a+float(i)*2.4;c+=room(q+vec2(-n.x,n.y)*.16+vec2(cos(an),sin(an))*.05*sqrt((float(i)+.5)/5.))*.2;}c*=mix(.75,1.2,h.b);
  vec3 N=normalize(mat3(uM)*vec3(n*.80,-1.)),L;vec3 st=street(W0,L);if(dot(N,V)<0.)N=-N;float F=.04+.96*pow(1.-max(dot(N,V),0.),5.);c=c*(1.-F)+uSky*F*2.+st*(ggx(N,V,L,.16,.05)*1.2+.012);o=vec4(fogged(c),coc(vW));}`;
-// 書店裡面：一盞燈泡，暖的
+// 書店裡面：書架、書、罐子的光和影子都先算好在貼圖裡，這裡只加一點跟著眼睛動的亮。透明度放的是有多光滑
+const fsRoom = (C) => C + `
+in vec3 vW,vN;in vec2 vU;out vec4 o;${FOGGED}uniform sampler2D tA;uniform vec3 uSl;uniform float uSk;
+void main(){gO=org(vW.x);vec4 a=texture(tA,vU);vec3 N=normalize(vN),V=normalize(uEye-vW),l=uSl-LOC(vW);if(dot(N,V)<0.)N=-N;float d2=dot(l,l);l*=inversesqrt(d2);vec3 c=a.rgb*uSk*ROOM+vec3(1.,.66,.36)*uSk*.55/(d2+.10)*ggx(N,V,l,mix(.62,.14,a.a),.04)*a.a*a.a;o=vec4(fogged(c),coc(vW));}`.replace('ROOM', '1.15');
+// 翻開的手冊（字會換）和燈泡
 const fsShop = (C) => C + `
 in vec3 vW,vN;in vec2 vU;in vec4 vC;in float vS;out vec4 o;${FOGGED}uniform sampler2D tP;uniform vec3 uSl;uniform float uSk;
 void main(){gO=org(vW.x);vec3 N=normalize(vN),V=normalize(uEye-vW),Ng=cross(dFdx(vW),dFdy(vW));if(dot(Ng,V)<0.)Ng=-Ng;if(dot(N,Ng)<0.)N=-N;int m=int(vS*255.+.5);vec4 C=clamp(vC,0.,1.);vec3 alb=pow(C.rgb,vec3(2.2));if(m==9)alb=pow(texture(tP,tu(vU)).rgb,vec3(2.2))*.9;
- if(m==3){vec3 g=texture(tNo,vU*vec2(9.,.55)).rgb;alb*=.6+.8*g.r;}if(m==12){float s=fract(vU.y*5.);alb*=.75+.5*step(.12,s)*step(s,.88);alb=mix(alb,vec3(.55,.38,.16),step(.70,s)*step(s,.76)*step(.4,fract(vU.x*3.7))*.8);}
  vec3 l=uSl-LOC(vW);float d2=dot(l,l);l*=inversesqrt(d2);vec3 k=vec3(1.,.66,.36)*uSk/(d2+.10);vec3 c=alb*(k*(max(dot(N,l),0.)*.85+.15)+vec3(.050,.030,.016)*uSk)*C.a+k*ggx(N,V,l,.42,.04)*.6;if(m==11)c=alb*7.*uSk;o=vec4(fogged(c),coc(vW));}`;
-// 櫥窗的玻璃：很乾淨，只看得到一點反光和雨珠
+// 櫥窗的玻璃：很乾淨，只有一點反光和雨珠。雨珠裡看到的是顛倒的店裡：下半亮、上半暗，邊邊一圈黑，左上角一點路燈
 const fsGlass = (C) => C + `
 in vec3 vW,vN;in vec2 vU;out vec4 o;
-void main(){gO=org(vW.x);vec3 W0=LOC(vW),V=normalize(uEye-vW),L;vec3 c=vec3(0.);vec2 u=W0.xy*30.,g=floor(u);vec3 h=h3(g);vec2 d=fract(u)-.5-(h.xy-.5)*.5;float R=.05+.15*h.x,l=length(d);vec3 N=vec3(0.,0.,-1.);if(l<R&&h.z<.5){N=normalize(vec3(d/R*.8,-1.));c+=uGs[1]*.10*max(0.,-d.y/R);}
- vec3 st=street(W0,L);float F=.04+.96*pow(1.-max(dot(vec3(0.,0.,-1.),V),0.),5.);c+=mix(uMist.rgb,uSky,.35)*F*1.4+st*ggx(N,V,L,.10,.05);o=vec4(c*exp(-max(0.,length(vW-uEye)-5.5)*uMist.w),0.);}`;
+void main(){gO=org(vW.x);vec3 W0=LOC(vW),V=normalize(uEye-vW),L;vec3 c=vec3(0.),N=vec3(0.,0.,-1.);float al=0.,px=length(fwidth(W0.xy));
+ for(int k=0;k<2;k++){float s=k==0?26.:61.;vec2 u=W0.xy*s+float(k)*7.3,g=floor(u);vec3 h=h3(g+float(k)*31.);vec2 d=fract(u)-.5-(h.xy-.5)*.55;d.x+=.05*sin(d.y*9.+h.x*20.);d.y*=d.y>0.?.80:1.12;float R=(k==0?.05+.17*h.x*h.x:.06+.13*h.y),l=length(d)/R,e=px*s/R;if(h.z>(k==0?.42:.55)||e>1.4)continue;float m=smoothstep(1.+e*.5,1.-e*.5,l);if(m<=0.)continue;
+  vec2 q=d/R;float z=sqrt(max(0.,1.-min(dot(q,q),1.)));vec3 in_=uGs[1]*mix(.010,.085,smoothstep(.55,-.85,q.y))*mix(.25,1.,z);in_+=(uGs[1]*.10+uSky*3.)*smoothstep(.34,.10,length(q-vec2(-.32,.42)));c=mix(c,in_,m);al=mix(al,.62+.25*(1.-z),m);N=normalize(vec3(q*.75*m,-1.));}
+ vec3 st=street(W0,L);float F=.04+.96*pow(1.-max(dot(vec3(0.,0.,-1.),V),0.),5.);c+=mix(uMist.rgb,uSky,.35)*F*1.4+st*ggx(N,V,L,.10,.05);float fg=exp(-max(0.,length(vW-uEye)-5.5)*uMist.w);o=vec4(c*fg,al*fg);}`;
 // 天空：雲的底下有一點城市的光。霧的顏色跟它接得起來
 const FS_SKY = `
 in vec2 vU;out vec4 o;uniform vec3 uF,uX,uY,uZen;uniform sampler2D tNo;uniform vec4 uMist;uniform float uT;
@@ -119,44 +124,24 @@ function outside(s, own, { R }) {
   /* 後門：木框、門檻。壁燈、籃子、布告欄、信箱、水管、碟子是另外的模型（ours） */
   for (const [a, b, l] of [[[-0.425, -0.905, ZW - 0.028], [-0.338, 1.185, -1.868], 1], [[0.458, -0.905, ZW - 0.028], [0.545, 1.185, -1.868], 1], [[-0.445, 1.103, ZW - 0.034], [0.565, 1.200, -1.868], 0], [[-0.41, -0.912, ZW - 0.012], [0.53, -0.884, -1.86], 0]]) s.box([a[0] + DX, a[1], a[2]], [b[0] + DX, b[1], b[2]], WOOD, 3, { long: l });
   s.box([DX - 0.56, GY, -2.26], [DX + 0.68, -0.908, ZW], CON, 2, { long: 0 });
-  /* 書店：玫瑰木的門面、櫥窗、門、條紋布篷、燈箱招牌 */
-  const [w0, w1, wy0, wy1] = SHOPW, [d0, d1, , dy1] = SHOPD, zf = ZW - 0.055;
-  s.box([w0 - 0.10, GY + 0.02, zf], [w1 + 0.10, wy0, ZW + 0.02], ROSE, 3, { long: 0 }); for (let i = 0; i < 3; i++) { const a = mix(w0, w1, i / 3) + 0.05, b = mix(w0, w1, (i + 1) / 3) - 0.05; s.box([a, GY + 0.16, zf - 0.016], [b, wy0 - 0.10, zf], [0.48, 0.345, 0.31], 3, { long: 0 }); }
-  for (const x of [d0 - 0.11, d1, w1]) s.box([x, GY, zf - 0.012], [x + (x === d1 ? w0 - d1 : 0.11), wy1 + 0.02, ZW + 0.04], ROSE, 3);
-  s.box([d0 - 0.13, wy1, zf - 0.02], [w1 + 0.13, wy1 + 0.13, ZW + 0.04], ROSE, 3, { long: 0 }); s.box([w0, wy0 - 0.02, zf - 0.05], [w1, wy0 + 0.025, ZW + 0.05], [0.48, 0.345, 0.31], 3, { long: 0 });
-  s.box([(w0 + w1) / 2 - 0.018, wy0, ZW - 0.02], [(w0 + w1) / 2 + 0.018, wy1, ZW + 0.02], ROSE, 3); s.box([w0, 0.83, ZW - 0.02], [w1, 0.862, ZW + 0.02], ROSE, 3, { long: 0 });
-  for (const [a, b, l] of [[[d0, GY + 0.10, -1.90], [d0 + 0.09, dy1, -1.86], 1], [[d1 - 0.09, GY + 0.10, -1.90], [d1, dy1, -1.86], 1], [[d0, GY + 0.10, -1.90], [d1, -0.42, -1.86], 0], [[d0, 1.05, -1.90], [d1, dy1, -1.86], 0]]) s.box(a, b, [0.48, 0.345, 0.31], 3, { long: l });
-  tube(s, (t) => [d1 - 0.125, mix(-0.12, 0.22, t), -1.935 - 0.018 * Math.sin(t * 3.14)], 0.010, [0.78, 0.62, 0.36], 8, 10); s.box([d0 - 0.15, GY, -2.22], [d1 + 0.10, GY + 0.10, ZW + 0.02], CON, 2, { long: 0 });
-  const A0 = d0 - 0.16, A1 = w1 + 0.16, st = 26, stripe = (u) => (Math.floor(clamp(u, 0, 0.9999) * st) % 2 ? [0.90, 0.84, 0.74] : [0.60, 0.42, 0.39]);
-  for (let i = 0; i < st; i++) { const a = mix(A0, A1, i / st), b = mix(A0, A1, (i + 1) / st), c = stripe((i + 0.5) / st); s.quad([a, 1.60, ZW], [b, 1.60, ZW], [b, 1.33, -2.52], [a, 1.33, -2.52], v3.norm([0, 0.9, -0.4]), [[a, 0], [b, 0], [b, 0.7], [a, 0.7]], c, 7, [0.8, 0.8, 1, 1]); s.grid(6, 1, (u, v) => { const p = [mix(b, a, u), mix(1.33, 1.225 - 0.035 * Math.sin(u * 3.14159), v), -2.522]; p.uv = [p[0], v]; return p; }, c, 6); }
-  s.box([-6.25, 1.68, ZW - 0.115], [-4.55, 2.06, ZW], IRON, 8);
   /* 鐵捲門後面黑黑的一小塊空間 */
   { const z1 = ZW + 0.62, K = [0.16, 0.14, 0.12]; s.quad([1.42, GY, z1], [3.70, GY, z1], [3.70, 1.32, z1], [1.42, 1.32, z1], [0, 0, -1], [[0, 0], [1, 0], [1, 1], [0, 1]], K, 6); s.quad([1.42, GY + 0.002, ZW], [3.70, GY + 0.002, ZW], [3.70, GY + 0.002, z1], [1.42, GY + 0.002, z1], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], K, 6); for (const x of [1.42, 3.70]) s.quad([x, GY, ZW], [x, GY, z1], [x, 1.32, z1], [x, 1.32, ZW], [x < 2 ? 1 : -1, 0, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], K, 6); }
-  // 二樓幾扇沒睡的窗
-  for (const [x, w, c] of [[6.3, 0.8, [0.96, 0.74, 0.46]], [-7.2, 0.9, [0.52, 0.66, 0.80]], [2.5, 0.9, [0.46, 0.58, 0.72]], [-3.0, 0.8, [0.88, 0.66, 0.42]]]) { face(s, x - w / 2, x + w / 2, 2.95, 3.75, ZW - 0.012, 13, { c, uv: CELL.pane }); for (const k of [-0.5, 0, 0.5]) s.box([x + k * w - 0.02, 2.93, ZW - 0.035], [x + k * w + 0.02, 3.77, ZW], [0.30, 0.31, 0.30], 8); s.box([x - w / 2 - 0.03, 2.90, ZW - 0.05], [x + w / 2 + 0.03, 2.95, ZW], CON, 2, { long: 0 }); s.box([x - w / 2 - 0.02, 3.75, ZW - 0.035], [x + w / 2 + 0.02, 3.79, ZW], [0.30, 0.31, 0.30], 8); }
+  for (const w of UPS.main) if (w[2] < 0) upper(s, w);      // 二樓幾扇沒睡的窗
 }
 
-function shopRoom(G, R, own) {
-  const s = new Shape(), WD = [0.52, 0.36, 0.25], x0 = -7.0, x1 = -3.85, z0 = -1.86, z1 = -0.25, y1 = 1.75;
-  s.quad([x0, GY, z0], [x1, GY, z0], [x1, GY, z1], [x0, GY, z1], [0, 1, 0], [[0, 0], [3, 0], [3, 1], [0, 1]], [0.42, 0.30, 0.22], 3); s.quad([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], [0.60, 0.52, 0.44], 6);
-  s.quad([x0, GY, z1], [x1, GY, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, -1], [[0, 0], [1, 0], [1, 1], [0, 1]], [0.50, 0.38, 0.32], 6); for (const [x, n] of [[x0, 1], [x1, -1]]) s.quad([x, GY, z0], [x, GY, z1], [x, y1, z1], [x, y1, z0], [n, 0, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], [0.56, 0.42, 0.35], 6);
-  // 書架和書
-  const pal = [[0.62, 0.30, 0.27], [0.80, 0.70, 0.54], [0.30, 0.40, 0.42], [0.66, 0.52, 0.28], [0.44, 0.24, 0.24], [0.42, 0.46, 0.36], [0.78, 0.58, 0.52], [0.26, 0.24, 0.30]];
-  for (let k = 0; k < 6; k++) { const y = GY + 0.08 + k * 0.43; s.box([x0 + 0.1, y - 0.03, z1 - 0.30], [x1 - 0.1, y, z1], WD, 3, { long: 0 }); if (k === 5) break; for (let x = x0 + 0.15; x < x1 - 0.2;) { const w = 0.030 + 0.035 * R(), h = 0.24 + 0.13 * R(); if (R() < 0.07) { x += 0.16; continue; } const c = pal[Math.floor(R() * pal.length)], z = z1 - 0.27 + 0.03 * R(); s.box([x, y, z], [x + w, y + h, z1 - 0.03], c, 12, { ao: 0.72 + 0.28 * R() }); x += w + 0.003; } }
-  for (let x = x0 + 0.1; x < x1; x += 0.735) s.box([x - 0.02, GY, z1 - 0.31], [x + 0.02, y1, z1], WD, 3);
-  // 櫥窗平台：布、翻開的手冊、幾本疊著的書、三罐材料
-  const Y = -0.285; s.box([-5.66, Y - 0.03, z0], [-3.94, Y, -1.30], WD, 3, { long: 0 });
-  const bk = [-4.86, Y + 0.035, -1.60], tilt = 0.95, up = [0, Math.sin(tilt), Math.cos(tilt)], nn = [0, Math.cos(tilt), -Math.sin(tilt)], H = 0.46, Wd = 0.34; s.box([bk[0] - 0.30, Y, -1.66], [bk[0] + 0.30, Y + 0.03, -1.34], [0.40, 0.25, 0.20], 3, { long: 0 });
-  for (const q of [1, -1]) s.grid(8, 1, (u, v) => { const a = u * Wd, lift = 0.028 * Math.sin(Math.min(1, u * 1.15) * 3.14159) + 0.004; const p = v3.mad(v3.mad([bk[0] + q * a, bk[1], bk[2]], up, v * H), nn, lift); p.uv = [0.5 - q * u * 0.5, 1 - v]; return p; }, [1, 1, 1], 9);
-  { const c0 = v3.mad(bk, nn, -0.006); s.grid(1, 1, (u, v) => { const p = v3.mad([c0[0] + (u - 0.5) * 2 * (Wd + 0.018), c0[1], c0[2]], up, mix(-0.012, H + 0.012, v)); p.uv = [u, v]; return p; }, [0.50, 0.24, 0.22], 6); }
-  let y = Y; for (let i = 0; i < 4; i++) { const h = 0.035 + 0.018 * R(), a = 0.17 + 0.03 * R(); s.box([-5.36 - a, y, -1.70 + 0.02 * R()], [-5.36 + a, y + h, -1.44], pal[(i * 3 + 1) % 8], 12); y += h; }
-  for (const [x, c, h] of [[-4.24, [0.70, 0.48, 0.20], 0.17], [-4.10, [0.62, 0.26, 0.20], 0.13], [-4.36, [0.46, 0.50, 0.34], 0.12]]) { s.lathe([x, Y, -1.58], [[0.001, 0.001], [0.050, 0.001], [0.052, h - 0.02], [0.040, h], [0.001, h]], c, 6, 20); (x === JAR[0] ? own('jarlid') : s).lathe([x, Y + h, -1.58], [[0.043, 0], [0.043, 0.022], [0.001, 0.023]], [0.44, 0.30, 0.20], 3, 20); }
-  // 燈
-  const L = [-4.86, 0.80, -1.28]; tube(s, (t) => [L[0], mix(L[1] + 0.05, y1, t), L[2]], 0.004, [0.1, 0.1, 0.1], 6, 4); s.lathe([L[0], L[1], L[2]], [[0.020, 0.13], [0.040, 0.11], [0.150, 0.03], [0.148, 0.026], [0.03, 0.10]], [0.60, 0.33, 0.30], 6, 28); blob(s, L, [0.032, 0.040, 0.032], [1, 0.78, 0.48], 11);
+/* 書店的門面和裡面是模型（shopf、shopr）。載好以前，先用幾塊木板把門面擋起來 */
+function shopStand(s) {
+  const ROSE = [0.42, 0.30, 0.275], [w0, w1, wy0, wy1] = SHOPW, [d0, d1, , dy1] = SHOPD, zf = ZW - 0.055, b = (x0, x1, y0, y1, z, l = 0, z1 = ZW + 0.02) => s.box([x0, y0, z], [x1, y1, z1], ROSE, 3, { long: l });
+  b(w0, w1, GY, wy0, zf); for (const x of [d0 - 0.11, d1, w1]) b(x, x + (x === d1 ? w0 - d1 : 0.11), GY, wy1, zf - 0.012, 1); b(d0 - 0.13, w1 + 0.13, wy1, wy1 + 0.13, zf - 0.02); b(w0, w1, 0.83, 0.862, ZW - 0.02); b((w0 + w1) / 2 - 0.018, (w0 + w1) / 2 + 0.018, wy0, wy1, ZW - 0.02, 1);
+  for (const [x0, x1, y0, y1, l] of [[d0, d0 + 0.09, GY, dy1, 1], [d1 - 0.09, d1, GY, dy1, 1], [d0, d1, GY, -0.42, 0], [d0, d1, 1.05, dy1, 0]]) b(x0, x1, y0, y1, -1.90, l, -1.86);
+}
+// 會換字的那兩頁（翻開的手冊），還有燈泡
+function shopRoom(G) {
+  const s = new Shape(), bk = [-4.86, -0.25, -1.60], tilt = 0.95, up = [0, Math.sin(tilt), Math.cos(tilt)], nn = [0, Math.cos(tilt), -Math.sin(tilt)], H = 0.46, Wd = 0.34, L = [-4.86, 0.80, -1.28];
+  for (const q of [1, -1]) s.grid(18, 6, (u, v) => { const a = u * Wd, lift = 0.026 * Math.sin(Math.min(1, u * 1.15) * 3.14159) ** 0.8 + 0.005 + 0.004 * u * u * Math.sin(v * 3.1 + q); const p = v3.mad(v3.mad([bk[0] + q * a, bk[1], bk[2]], up, v * H), nn, lift); p.uv = [0.5 - q * u * 0.5, 1 - v]; return p; }, [1, 1, 1], 9);
+  blob(s, [L[0], L[1] + 0.012, L[2]], [0.028, 0.040, 0.028], [1, 0.78, 0.48], 11);
   return { mesh: s.mesh(G), light: [L[0], L[1] - 0.03, L[2]] };
 }
-
-
 
 /* ---------- 組起來 ---------- */
 const at = (x, y = 0, z = 0) => m4.trs([x, y, z], [0, 0, 0, 1], 1), mul = m4.mul, ang = (x = 0, y = 0, z = 0) => quat.euler(x, y, z), mod = (a, b) => ((a % b) + b) % b, DEG = 180 / Math.PI;
@@ -258,7 +243,8 @@ export function createStreet(W, { HAND, reduced }) {
       // 門：22 號、後門
       kit.leaf(x, { ...v.u, uFlp: S.flip }); const D = doorM(x), pt = use('outTex'); pt.set({ ...u, tG: lane }); const parts = (o, m) => { for (const q of o.parts) { const t = tx[q.tex]; if (t) { pt.set({ uM: m, tA: t.a, tN: t.n, uNS: 0.8, uRg: 1, uMetal: q.g.metal }); q.mesh.draw(); } } }; parts(nodes.door, D); parts(nodes.knob, mul(D, kelly));
       kit.glass(x, { ...v.u, uNear: x ? 0 : v.near }); p = use('hBack'); p.set({ ...u, tH: tx.hai, uM: D }); M.glass.draw();
-      if (!off(-5.3, 17)) { p = use('hShop'); p.set({ ...u, uM: X, tP: tex.book, uFlp: S.flip, uSl: room.light, uSk: 0.62 * S.shop }); room.mesh.draw(); p.set({ uM: mul(X, at(-0.09 * O('jar'), -0.155 * O('jar') + 0.09 * Math.sin(3.14 * O('jar')), -0.02 * O('jar'))) }); mesh.jarlid.draw(); } else { p = use('out'); p.set({ ...u, ...A, uM: X, uOn: 0.5 * S.shop }); mesh.shopFar.draw(); }
+      if (d < 27 && !props.ready('shopf')) { p = use('out'); p.set({ ...u, ...A, uM: X }); mesh.shopStand.draw(); }
+      if (mesh.shopr && !off(-5.3, 17)) { p = use('hShop'); p.set({ ...u, uM: X, tP: tex.book, uFlp: S.flip, uSl: room.light, uSk: 0.62 * S.shop }); room.mesh.draw(); p = use('hRoom'); p.set({ ...u, uM: X, tA: tx.shopr.a, uSl: room.light, uSk: S.shop }); mesh.shopr.draw(); const a = O('jar'); p.set({ uM: mul(X, at(-0.09 * a, -0.155 * a + 0.09 * Math.sin(3.14 * a), -0.02 * a)) }); mesh.jarlid.draw(); } else { p = use('out'); p.set({ ...u, ...A, uM: X, uOn: 0.5 * S.shop }); mesh.shopFar.draw(); }
       if (v.mir) { p = use('hMir'); p.set({ ...u, uM: X, tMv: MV ? MV.tex : tx.noise, uVm: mv.vp, uMc: v3.add(MIR.c, [x, 0, 0]), uMn: MIR.n, uMx: mv.x, uMy: mv.y, uMk2: x === mv.org ? mv.k : 0 }); mesh.mir.draw(); }
     }
     p = use('out'); p.set({ ...u, ...A }); for (const b of S.blanks) { if (Math.max(b.lo - e, e - b.hi) > 27 || !seen(v.vp, [b.lo - b.c, GY, ZB - 0.2], [b.hi - b.c, TOP, ZW], b.c)) continue; p.set({ uM: at(b.c), uCut: [b.lo, b.hi], uSe: [-UNIT / 2, 1 / UNIT, 1, 0] }); drawPack(mesh.blank, b.c, v); if (v.ground) mesh.groundB.draw(); if (Math.abs(b.c - e) < 14) { p.set({ uM: at(b.c) }); cable().draw(); } }
@@ -289,18 +275,18 @@ export function createStreet(W, { HAND, reduced }) {
   S.hall = {
     X0: M0, X1: M1, own: (k) => (own[k] ??= new Shape()), pack,
     walls: (a, b) => [[a, BACK[0], GY, TOP], [BACK[0], BACK[1], BACK[3], TOP], [BACK[1], b, GY, TOP], [SHOPW[1], -1.285, GY, TOP], [SHOPW[0], SHOPW[1], GY, SHOPW[2]], [SHOPW[0], SHOPW[1], SHOPW[3], TOP], [SHOPD[1], SHOPW[0], GY, TOP], [SHOPD[0], SHOPD[1], SHOPD[3], TOP], [M0 + 1e-4, SHOPD[0], GY, TOP]],
-    programs(prog, C, VS) { C = '#define HALL 1\n' + C; prog('hBack', VS, fsBack(C)); prog('hShop', VS, fsShop(C)); prog('hGlass', VS, fsGlass(C)); prog('hCloth', VS, fsCloth(C)); prog('hJar', VS, fsJar(C)); prog('hFur', VS_FUR, fsFur(C)); prog('hMan', VS_MAN, FS_OUT, { TEX: 1, HALL: 1 }); prog('hEye', VS, fsEye(C)); prog('hMir', VS, fsMir(C)); prog('hSky', VS_SKY, FS_SKY); prog('hExit', 'uniform mat4 uVP;uniform vec3 uC,uRight;uniform vec2 uSz;out vec2 vQ;void main(){vQ=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;gl_Position=uVP*vec4(uC+uRight*vQ.x*uSz.x+vec3(0.,vQ.y*uSz.y,0.),1.);}', FS_EXIT); },
+    programs(prog, C, VS) { C = '#define HALL 1\n' + C; prog('hBack', VS, fsBack(C)); prog('hShop', VS, fsShop(C)); prog('hRoom', VS, fsRoom(C)); prog('hGlass', VS, fsGlass(C)); prog('hCloth', VS, fsCloth(C)); prog('hJar', VS, fsJar(C)); prog('hFur', VS_FUR, fsFur(C)); prog('hMan', VS_MAN, FS_OUT, { TEX: 1, HALL: 1 }); prog('hEye', VS, fsEye(C)); prog('hMir', VS, fsMir(C)); prog('hSky', VS_SKY, FS_SKY); prog('hExit', 'uniform mat4 uVP;uniform vec3 uC,uRight;uniform vec2 uSz;out vec2 vQ;void main(){vQ=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;gl_Position=uVP*vec4(uC+uRight*vQ.x*uSz.x+vec3(0.,vQ.y*uSz.y,0.),1.);}', FS_EXIT); },
     build(s, o) {
-      const mk = (k) => (own[k] ??= new Shape()), one = (f) => { const q = new Shape(); f(q); return q.mesh(G); }; outside(s, mk, o); buildBack(s, mk, o.R); textures(); const jar = {}; room = shopRoom(G, o.R, (k) => (jar[k] ??= new Shape())); mesh.jarlid = jar.jarlid.mesh(G);
+      const mk = (k) => (own[k] ??= new Shape()), one = (f) => { const q = new Shape(); f(q); return q.mesh(G); }; outside(s, mk, o); buildBack(s, mk, o.R); textures(); room = shopRoom(G); mesh.shopStand = one(shopStand);
       const X = { shutter: 2.5, pot: 0.93, scallion: -0.9, crate: 5.98, mailid: MAIL[0], leaves: PLANT[0], net: NET[0], needle: DIALC[0], lost: -1.28, meter: METER[0], flapA: PARCEL[0], flapB: PARCEL[0], flap: 1.86, lid: STOOL[0] }; for (const k in own) own[k] = { mesh: own[k].mesh(G), x: X[k] ?? 0 };
       const b = new Shape(); buildBlank(b); mesh.blank = pack(G, b);
       const ground = (a, c) => one((q) => q.quad([a, GY, ZW], [c, GY, ZW], [c, GY, ZB], [a, GY, ZB], [0, 1, 0], [[a, ZW], [c, ZW], [c, ZB], [a, ZB]], [1, 1, 1], 1)); mesh.ground = ground(M0, M1); mesh.groundB = ground(-UNIT / 2, UNIT / 2);
       mesh.front = one((q) => { face(q, -0.1025, 0.1025, -0.0575, 0.0575, -0.0015, 9); }); mesh.rear = one((q) => face(q, -0.1025, 0.1025, -0.0575, 0.0575, 0.0015, 9, { d: 1 }));
-      mesh.sign = one((q) => face(q, -6.22, -4.58, 1.70, 2.04, ZW - 0.117, 13)); mesh.notes = one((q) => face(q, BOARD[0] + 0.03, BOARD[1] - 0.03, BOARD[2] + 0.03, BOARD[3] - 0.03, ZW - 0.032, 10)); mesh.vpane = one((q) => face(q, ...DISPLAY, VEND[2] - 0.009, 6, { d: 1 })); mesh.shopFar = one((q) => { q.wall(SHOPW[0], SHOPW[1], SHOPW[2], SHOPW[3], ZW + 0.03, [0.86, 0.60, 0.36], 11); q.wall(SHOPD[0], SHOPD[1], -0.42, SHOPD[3], ZW + 0.03, [0.72, 0.50, 0.30], 11); });
+      mesh.sign = one((q) => face(q, -6.22, -4.58, 1.70, 2.04, ZW - 0.117, 13)); mesh.notes = one((q) => face(q, BOARD[0] + 0.03, BOARD[1] - 0.03, BOARD[2] + 0.03, BOARD[3] - 0.03, ZW - 0.032, 10)); mesh.vpane = one((q) => face(q, DISPLAY[0] + 0.016, DISPLAY[1] - 0.016, DISPLAY[2] + 0.016, DISPLAY[3] - 0.016, VEND[2] - 0.009, 6, { d: 1 })); mesh.shopFar = one((q) => { q.wall(SHOPW[0], SHOPW[1], SHOPW[2], SHOPW[3], ZW + 0.03, [0.86, 0.60, 0.36], 11); q.wall(SHOPD[0], SHOPD[1], -0.42, SHOPD[3], ZW + 0.03, [0.72, 0.50, 0.30], 11); });
       mesh.mir = one((q) => q.grid(36, 5, (u, v) => { const a = u * 6.28318, k = v * MIR.r, c = Math.cos(a), d = Math.sin(a), p = v3.mad(v3.mad(v3.mad(MIR.c, mv.x, c * k), mv.y, d * k), MIR.n, 0.05 * (1 - v * v) - 0.018); p.uv = [c * v, d * v]; return p; }, [1, 1, 1], 6));
       mesh.bulb = one((q) => blob(q, [LAMP[0], LAMP[1] + 0.035, LAMP[2]], [0.032, 0.036, 0.032], [1, 0.80, 0.52], 11)); mesh.cord = one((q) => { tube(q, (t) => [LAMP[0] - 0.13 - 0.23 * t, mix(LAMP[1] + 0.02, LAMP[1] - 0.05, Math.sin(t * 3.14)), LAMP[2]], 0.0025, [0.75, 0.70, 0.62], 6, 10); tube(q, (t) => [CORD[0], mix(CORD[1] + 0.05, LAMP[1] + 0.02, t), CORD[2]], 0.0025, [0.80, 0.75, 0.66], 6, 4); blob(q, CORD, [0.017, 0.040, 0.017], [0.86, 0.76, 0.58], 6); });
       const wp = (r, z) => G.mesh({ P: new Float32Array([r[0], r[2], z, r[1], r[2], z, r[1], r[3], z, r[0], r[3], z]), N: new Float32Array([0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1]), U: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), I: new Uint16Array([0, 1, 2, 0, 2, 3]) }); mesh.win = wp(SHOPW, ZW + 0.005); mesh.dgl = wp([SHOPD[0] + 0.09, SHOPD[1] - 0.09, -0.42, 1.05], -1.88); S.paintCard(22, { name: T.gadgets.plate.back[1] });
-      props.add('main', 'door22', 30); props.add('main', 'front', 26); props.add('main', 'ours', 22); props.add('main', 'plants', 20); props.add('gap', 'phone', 18); props.add('main', 'vend', 24); props.add('main', 'shop', 20); props.add('main', 'wall', 22); props.add('main', 'win', 20); props.add('main', 'bike', 20); props.add('gap', 'gap', 22); props.add('main', 'gas', 14, { gasA: [[-8.12, GY, -7.66]], gasB: [[-7.76, GY, -7.68, 25]] }); props.add('gap', 'gas', 14, { gasA: [[-4.72, GY, -7.67]], gasB: [[-4.36, GY, -7.66, -30]] });
+      props.add('main', 'door22', 30); props.add('main', 'front', 26); props.add('main', 'ours', 22); props.add('main', 'plants', 20); props.add('gap', 'phone', 18); props.add('main', 'vend', 24); props.add('main', 'shop', 20); props.add('main', 'wall', 22); props.add('main', 'win', 20); props.add('main', 'bike', 20); props.add('main', 'shopf', 26); W.load('shopr').then((parts) => { for (const q of parts) mesh[q.g.name] = q.mesh; }).catch(() => { /* 沒載到，就只看得到暖暖的光 */ }); props.add('main', 'rice', 22); props.add('main', 'high', 34, HIGH.main); props.add('gap', 'high', 34, HIGH.gap); props.add('gap', 'gap', 22); props.add('main', 'gas', 14, { gasA: [[-8.12, GY, -7.66]], gasB: [[-7.76, GY, -7.68, 25]] }); props.add('gap', 'gas', 14, { gasA: [[-4.72, GY, -7.67]], gasB: [[-4.36, GY, -7.66, -30]] });
       Promise.all([W.load('cat'), G.loadImage(BASE + 't/fur.webp')]).then(([q, i]) => { kitty = Object.fromEntries(q.map((o) => [o.g.name, o])); kitty.fur = G.texImage(i); kitty.info = { eye: [0.0195, 0.0030, -0.0290] }; }).catch(() => {});
       Promise.all([W.load('man'), W.load('umbrella'), G.loadImage(BASE + 't/drops_n.jpg')]).then(([a, b, i]) => { man = Object.fromEntries([...a, ...b].map((o) => [o.g.name, o])); man.drops = G.texImage(i); }).catch(() => { /* 沒載到，就沒有人影 */ });
     },
@@ -312,7 +298,7 @@ export function createStreet(W, { HAND, reduced }) {
       const L = [...S.mains.map((x) => x + 3.6), ...S.blanks.filter((b) => b.c > b.lo - 0.3 && b.c < b.hi + 0.3).map((b) => b.c)].sort((p, q) => Math.abs(p - e[0]) - Math.abs(q - e[0])).slice(0, 4), lamps = new Float32Array(8); L.forEach((x, i) => lamps.set([x, S.lamps * (1 - 0.5 * S.dawn)], i * 2)); S.lampX = L;
       const ph = S.blanks.map((b) => b.c + PHONE[0]).sort((p, q) => Math.abs(p - e[0]) - Math.abs(q - e[0]))[0] ?? 99, h = S.hand, ex = S.exit, man = (o, r, k) => [o.x, o.z, r, k], dw = S.dawn, col = (p, q) => v3.mix(p, q, dw), s0 = X.street * (1 + st.flash * 5);
       return { uRs: new Float32Array([DX - 0.235, DX + 0.355, 0.006, 1.002, ...SHOPW, SHOPD[0] + 0.09, SHOPD[1] - 0.09, -0.42, 1.05]), uGs: new Float32Array([...v3.add(cold, warm), ...sh, ...v3.mul(sh, 0.75)]), uRo: DISPLAY, uZo: VEND[2] - 0.014, uGo: v3.mul([0.86, 0.96, 1.0], 2.1 * S.vend),
-        uLb: new Float32Array([LAMP[0], LAMP[1] + 0.02, LAMP[2], 1, -2.62, 1.00, ZW - 0.185, 1, ph, 0.86, ZB + 0.20, 1, ...h.p, 0, ex.x, 0.75, -4.9, 0, RICE[0], RICE[1] - 0.02, RICE[2], 1]), uLbC: new Float32Array([...lb, 0.20, 0.125, 0.062, 0.115, 0.150, 0.165, ...v3.mul([1, 0.82, 0.62], h.a), ...v3.mul([1, 0.88, 0.72], ex.a * 7), 0.62, 0.40, 0.21]),
+        uLb: new Float32Array([LAMP[0], LAMP[1] + 0.02, LAMP[2], 1, -2.62, 1.00, ZW - 0.185, 1, ph, 0.86, ZB + 0.20, 1, ...h.p, 0, ex.x, 0.75, -4.9, 0, RICE[0], RICE[1] - 0.02, RICE[2], 1, -5.4, 1.89, ZW - 0.40, 0]), uLbC: new Float32Array([...lb, 0.20, 0.125, 0.062, 0.115, 0.150, 0.165, ...v3.mul([1, 0.82, 0.62], h.a), ...v3.mul([1, 0.88, 0.72], ex.a * 7), 0.62, 0.40, 0.21, ...v3.mul([1, 0.80, 0.55], 0.05 + 0.10 * S.shop)]),
         uMk: new Float32Array([...mk, ...more]), uPud: PUD, uCard: S.card, tC: tex.card, uLit: S.lit, uOr: [M0 - S.ring.R.len / 2, M1 + S.ring.L.len / 2, S.mains[1], S.mains[2]], uStL: lamps, uStP: [0, 3.5, -5.4], uRp: new Float32Array(rips.flatMap((r) => { const t = st.t - r.t; return [r.x, r.z, t, t < 1.8 ? r.a * (1 - t / 1.8) : 0]; })), uMan: new Float32Array([...man(S.me, 0.24, S.me.on ? 0.40 : 0), ...man(S.him, 0.24, S.him.on && !S.him.under ? 0.45 * S.him.a : 0), ...(S.food ? [S.food.p[0], S.food.p[2], 0.12, 0] : [0, 0, 1, 0])]), uSha: [S.me.x, S.me.z, S.exit.x > S.me.x ? -6 : 6, S.sha],
         uMist: [...col([0.0125, 0.0185, 0.0265], [0.165, 0.185, 0.225]), S.fog], uSky: v3.mul(col([0.040, 0.062, 0.088], [0.340, 0.380, 0.470]), s0), uZen: col([0.020, 0.022, 0.030], [0.230, 0.250, 0.310]), uCut: [-1e4, 1e4], uSe: [M0, 1 / MAIN, 0, 0], uBk: 0, tEv: tex.env || tex.none, tSh: tex.touch || tex.full, uFlp: 0, uMir: S.mir, uShine: S.shine, uOn: 1, uKeep: -9, uNear: 0, uX0: 0, uWipe: [-0.93, 0.60, 0.235, S.wipe], uVPr: cam.vp, tRf: RF ? RF.tex : tx.noise };
     },
@@ -320,7 +306,7 @@ export function createStreet(W, { HAND, reduced }) {
     scene: (kit) => scene(kit, { vp: cam.vp, eye: cam.eye, u: { tRf: RF ? RF.tex : tx.noise, uShine: RF ? S.shine : 0 }, near: S.near, ground: true, mir: true, fine: 13, sky: skyRays() }),
     last(kit, set) {
       const e = cam.eye, far = (x, a, z = ZW) => smooth(2.2, 5, Math.hypot(e[0] - x, e[2] - z)) * a; set = { ...set, uRight: cam.right }; const haze = (o, n = 'haze') => { use(n).set({ ...set, ...o }); G.strip(4); }, rain = kit.X.rain, more = (W.info.Q > 1 ? 1500 : 950) * W.info.scale;
-      for (const x of S.mains) { if (Math.max(x + M0 - e[0], e[0] - x - M1) > 27) continue; const f = Math.exp(-Math.max(0, Math.abs(e[0] - x) - 6) * S.fog * 0.7); if (Math.abs(x - 5 - e[0]) < 15) { const g = use('hGlass'); g.set({ ...set, uM: at(x) }); mesh.win.draw(); mesh.dgl.draw(); }
+      for (const x of S.mains) { if (Math.max(x + M0 - e[0], e[0] - x - M1) > 27) continue; const f = Math.exp(-Math.max(0, Math.abs(e[0] - x) - 6) * S.fog * 0.7); if (Math.abs(x - 5 - e[0]) < 15) { const g = use('hGlass'); g.set({ ...set, uM: at(x) }); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); mesh.win.draw(); mesh.dgl.draw(); gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); }
         kit.haze(set, x, f); let k = far(x + DX, f); if (k > 0.01) haze({ uC: [x + DX + 0.06, 0.5, -2.2], uSz: [1.2, 1.5], uCol: v3.mad(v3.mul([1, 0.62, 0.30], 0.026 * k * S.lit), [0.3, 0.55, 0.85], 0.004 * k * (1 - S.lit)) }); k = far(x - 5, S.shop * f); if (k > 0.01) haze({ uC: [x - 5.0, 0.35, -2.4], uSz: [2.0, 1.7], uCol: v3.mul([1, 0.66, 0.36], 0.020 * k) }); k = far(x + 1.86, S.vend * f, ZB); if (k > 0.01) haze({ uC: [x + 1.86, 0.1, VEND[2] + 0.25], uSz: [1.1, 1.35], uCol: v3.mul([0.72, 0.90, 1], 0.012 * k) });
         if (rain > 0.01 && Math.abs(x - e[0]) < 14) { use('drip').set({ ...set, uX0: x }); kit.quads(44); } }
       for (const x of S.lampX || []) { const k = Math.exp(-Math.max(0, Math.abs(x - e[0]) - 6) * S.fog * 0.6) * S.lamps; haze({ uC: [x, 3.45, -5.4], uSz: [1.0, 1.0], uCol: v3.mul([0.034, 0.048, 0.056], k) }); haze({ uC: [x, 1.9, -5.4], uSz: [1.7, 2.3], uCol: v3.mul([0.0095, 0.0135, 0.016], k * smooth(1.2, 4, Math.abs(x - e[0]) + Math.abs(e[2] + 5.4))) }); }

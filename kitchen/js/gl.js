@@ -115,18 +115,41 @@ export function createGL(canvas) {
 }
 
 /* 讀取 assets/m/*.json：16 位元量化的幾何 */
-export function decodeModel(j) {
-  const s = atob(j.b), n = s.length, a = new Uint8Array(n); for (let i = 0; i < n; i++) a[i] = s.charCodeAt(i);
-  return j.g.map((g) => {
-    const u16 = (r) => new Uint16Array(a.buffer, r[0], r[1]), P = new Float32Array(g.n * 3), N = new Float32Array(g.n * 3), U = new Float32Array(g.n * 2), p = u16(g.P), o = new Int16Array(a.buffer, g.N[0], g.N[1]), u = u16(g.U);
-    for (let i = 0; i < g.n; i++) {
-      for (let k = 0; k < 3; k++) P[i * 3 + k] = p[i * 3 + k] / 65535 * g.sz[k] + g.lo[k];
-      let x = o[i * 2] / 32767, y = o[i * 2 + 1] / 32767, z = 1 - Math.abs(x) - Math.abs(y); if (z < 0) { const t = x; x = (1 - Math.abs(y)) * (t >= 0 ? 1 : -1); y = (1 - Math.abs(t)) * (y >= 0 ? 1 : -1); } const l = Math.hypot(x, y, z) || 1; N[i * 3] = x / l; N[i * 3 + 1] = y / l; N[i * 3 + 2] = z / l;
-      U[i * 2] = u[i * 2] / 65535 * g.us[0] + g.ulo[0]; U[i * 2 + 1] = u[i * 2 + 1] / 65535 * g.us[1] + g.ulo[1];
+/* 模型檔（做法在 models/pack.py）：跟前一個點相減、高低位元組分開、再壓縮，下載量不到原本的一半 */
+// 瀏覽器自己會解壓縮；舊的手機不會，就用下面這一個
+function inflate(z, size) {
+  const o = new Uint8Array(size); let p = 0, b = 0, k = 0, at = 0;
+  const bits = (n) => { while (k < n) { b |= z[p++] << k; k += 8; } const v = b & ((1 << n) - 1); b >>>= n; k -= n; return v; };
+  const tree = (l) => { const c = new Uint16Array(16), f = new Uint16Array(16), s = new Uint16Array(l.length); for (const x of l) c[x]++; c[0] = 0; for (let i = 1; i < 16; i++) f[i] = f[i - 1] + c[i - 1]; l.forEach((x, i) => { if (x) s[f[x]++] = i; }); return { c, s }; };
+  const sym = (t) => { let v = 0, a = 0, m = 0; for (let l = 1; l < 16; l++) { if (!k) { b = z[p++]; k = 8; } v |= b & 1; b >>>= 1; k--; const c = t.c[l]; if (v - c < a) return t.s[m + v - a]; m += c; a = (a + c) << 1; v <<= 1; } throw new Error('模型檔壞了'); };
+  const LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258], LE = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0], DB = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577], OR = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+  for (let end = 0; !end;) {
+    end = bits(1); const type = bits(2); let L, D;
+    if (!type) { b = k = 0; const n = z[p] | z[p + 1] << 8; p += 4; o.set(z.subarray(p, p + n), at); p += n; at += n; continue; }
+    if (type === 1) { const l = new Uint8Array(288).fill(8, 0, 144).fill(9, 144, 256).fill(7, 256, 280).fill(8, 280); L = tree(l); D = tree(new Uint8Array(30).fill(5)); } else {
+      const nl = bits(5) + 257, nd = bits(5) + 1, nc = bits(4) + 4, c = new Uint8Array(19), l = new Uint8Array(nl + nd); for (let i = 0; i < nc; i++) c[OR[i]] = bits(3); const t = tree(c);
+      for (let i = 0; i < nl + nd;) { const s = sym(t); if (s < 16) l[i++] = s; else { const v = s === 16 ? l[i - 1] : 0, n = s === 16 ? 3 + bits(2) : s === 17 ? 3 + bits(3) : 11 + bits(7); l.fill(v, i, i + n); i += n; } } L = tree(l.subarray(0, nl)); D = tree(l.subarray(nl));
     }
-    const I = g.w === 2 ? u16(g.I) : new Uint32Array(a.buffer, g.I[0], g.I[1]);
+    for (;;) { const s = sym(L); if (s < 256) o[at++] = s; else if (s === 256) break; else { const n = LB[s - 257] + bits(LE[s - 257]), q = sym(D), d = DB[q] + bits(q < 2 ? 0 : (q >> 1) - 1); for (let i = 0; i < n; i++, at++) o[at] = o[at - d]; } }
+  }
+  return o;
+}
+const bytes = (t) => { const s = atob(t), a = new Uint8Array(s.length); for (let i = 0; i < a.length; i++) a[i] = s.charCodeAt(i); return a; };
+const unzip = async (z, n) => { if (typeof DecompressionStream !== 'undefined') try { return new Uint8Array(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); } catch { /* 不認得這一種，自己來 */ } return inflate(z, n); };
+export async function decodeModel(j, slow = false) {
+  const a = slow ? inflate(bytes(j.b), j.n) : await unzip(bytes(j.b), j.n); let at = 0;
+  // 一欄一欄讀：w 個位元組的平面疊起來，再加回前一個點
+  const col = (n, f) => { let v = 0; for (let i = 0; i < n; i++) { const x = a[at + i] | a[at + n + i] << 8; v = (v + ((x >>> 1) ^ -(x & 1))) & 65535; f(i, v); } at += n * 2; }, byte = (n, o, s, k) => { let v = 0; for (let i = 0; i < n; i++) { v = (v + a[at + i]) & 255; o[i * s + k] = v; } at += n; };
+  return j.g.map((g) => {
+    const n = g.n, P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), C = new Uint8Array(n * 4), S = new Uint8Array(n), I = g.w === 2 ? new Uint16Array(g.ni) : new Uint32Array(g.ni); let L = null;
+    for (let k = 0; k < 3; k++) { const m = g.sz[k] / ((1 << g.pb[k]) - 1), o = g.lo[k]; col(n, (i, v) => { P[i * 3 + k] = v * m + o; }); }
+    for (let k = 0; k < 2; k++) col(n, (i, v) => { N[i * 3 + k] = (v - 511) / 511; });
+    for (let i = 0; i < n * 3; i += 3) { let x = N[i], y = N[i + 1]; const z = 1 - Math.abs(x) - Math.abs(y); if (z < 0) { const t = x; x = (1 - Math.abs(y)) * (t >= 0 ? 1 : -1); y = (1 - Math.abs(t)) * (y >= 0 ? 1 : -1); } const l = Math.hypot(x, y, z) || 1; N[i] = x / l; N[i + 1] = y / l; N[i + 2] = z / l; }
+    for (let k = 0; k < 2; k++) { const m = g.us[k] / 8191, o = g.ulo[k]; col(n, (i, v) => { U[i * 2 + k] = v * m + o; }); }
+    for (let k = 0; k < 4; k++) byte(n, C, 4, k); byte(n, S, 1, 0); if (g.L) { L = new Uint16Array(n * 2); for (let k = 0; k < 2; k++) col(n, (i, v) => { L[i * 2 + k] = v * 16.0039; }); }
+    { const m = g.ni; let hi = 0; for (let i = 0; i < m; i++) { const v = hi - (a[at + i] | a[at + m + i] << 8 | (g.w === 2 ? 0 : a[at + m * 2 + i] << 16)); I[i] = v; if (v === hi) hi++; } at += m * (g.w === 2 ? 2 : 3); }
     // 每一塊的半徑長寬高：最薄的方向朝上，掉進湯裡就會躺平浮著
-    for (const c of g.pcs) { const lo = [9, 9, 9], hi = [-9, -9, -9]; for (let i = c.start; i < c.start + c.count; i++) for (let k = 0; k < 3; k++) { const v = P[I[i] * 3 + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; } const h = lo.map((v, k) => (hi[k] - v) / 2); c.up = h[1] <= Math.min(h[0], h[2]) * 1.15 ? 1 : h[0] < h[2] ? 0 : 2; c.h = h[c.up]; c.w = (h[0] + h[1] + h[2] - c.h) / 2; }
-    return { g, P, N, U, C: new Uint8Array(a.buffer, g.C[0], g.C[1]), S: new Uint8Array(a.buffer, g.S[0], g.S[1]), L: g.L ? u16(g.L) : null, I };
+    g.pcs ??= []; for (const c of g.pcs) { const lo = [9, 9, 9], hi = [-9, -9, -9]; for (let i = c.start; i < c.start + c.count; i++) for (let k = 0; k < 3; k++) { const v = P[I[i] * 3 + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; } const h = lo.map((v, k) => (hi[k] - v) / 2); c.up = h[1] <= Math.min(h[0], h[2]) * 1.15 ? 1 : h[0] < h[2] ? 0 : 2; c.h = h[c.up]; c.w = (h[0] + h[1] + h[2] - c.h) / 2; }
+    return { g, P, N, U, C, S, L, I };
   });
 }

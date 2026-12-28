@@ -59,14 +59,14 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   const image = (f, o) => track(picture(f)).then((i) => G.texImage(i, o));
   // skip：這一頁用不到的東西，不載。flat：一開始只隔著花玻璃看得到的材質，凹凸圖先用它的平均值頂著，進去以後再一張一張補（sharpen）
   const bumps = [], dot = (c) => { const k = document.createElement('canvas'); k.width = k.height = 1; const x = k.getContext('2d'); x.fillStyle = `rgb(${c})`; x.fillRect(0, 0, 1, 1); return G.texImage(k); };
-  const tex = (n) => texP[n] ??= Promise.all([image(n + '_a.webp', { srgb: true }), flat[n] ? dot(flat[n]) : image(n + '_n.jpg')]).then(([a, nr]) => { T[n] = { a, n: nr }; if (flat[n]) bumps.push(async () => { T[n].n = G.texImage(await picture(n + '_n.jpg')); }); });
+  const tex = (n, plain) => texP[n] ??= Promise.all([image(n + '_a.webp', { srgb: true }), plain ? null : flat[n] ? dot(flat[n]) : image(n + '_n.jpg')]).then(([a, nr]) => { T[n] = { a, n: nr }; if (flat[n]) bumps.push(async () => { T[n].n = G.texImage(await picture(n + '_n.jpg')); }); });
   const sharpen = async () => { for (const f of bumps.splice(0)) await f().catch(() => { /* 沒載到，就平平的 */ }); };
   const load = (name) => models[name] ??= track(json(`m/${name}.json`)).then(async (j) => {
-    const parts = decodeModel(j).map((d) => ({ g: d.g, tex: d.g.tex === 'own' ? name : d.g.tex, mesh: G.mesh(d) }));
-    await Promise.all([...new Set(parts.map((p) => p.tex))].filter((t) => t !== 'none').map(tex)); return parts;
+    const parts = (await decodeModel(j)).map((d) => ({ g: d.g, tex: d.g.tex === 'own' ? name : d.g.tex, mesh: G.mesh(d) }));
+    await Promise.all(parts.filter((p) => p.tex !== 'none').map((p) => tex(p.tex, p.g.flat))); return parts;      // flat：光已經算好在貼圖裡，沒有凹凸圖
   });
   // 貼圖個別的調整：法線強度、粗糙度、明度
-  const TUNE = { counter: { ns: 0.6, rg: 1.05 }, cabinet: { ns: 0.8 }, plaster: { ns: 0.8 }, enamel: { ns: 0.5 }, glaze: { ns: 0.6 }, linen: { ns: 0.9 }, steel: { ns: 0.28 } };
+  const TUNE = { counter: { ns: 0.6, rg: 1.05 }, cabinet: { ns: 0.8 }, plaster: { ns: 0.8 }, enamel: { ns: 0.5 }, glaze: { ns: 0.6 }, linen: { ns: 0.9 }, steel: { ns: 0.28 }, hair: { rg: 1.9 }, knit: { rg: 1.2 } };
 
   const env = async () => {
     const [L, img] = await Promise.all([track(json('light.json')), track(picture('env.png'))]);

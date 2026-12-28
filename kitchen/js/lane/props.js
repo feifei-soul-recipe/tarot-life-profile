@@ -7,10 +7,10 @@ const IN = 700, now = () => performance.now();                               // 
 
 export function createProps(W, { move, seen }) {
   const { use, T, gl } = { ...W, gl: W.G.gl }, sets = { main: [], gap: [] }, at = (x) => m4.trs([x, 0, 0], [0, 0, 0, 1], 1);
-  // far：離多遠就不畫了。小的東西不用看到巷子底。put：{名字:[[x,y,z,轉幾度],…]}，同一個東西擺在好幾個地方
+  // far：離多遠就不畫了。小的東西不用看到巷子底。put：{名字:[[x,y,z,轉幾度,左右拉幾倍],…]}，同一個東西擺在好幾個地方
   const add = async (where, name, far = 16, put = {}) => {
     const parts = await W.load(name).catch(() => null), t = now(); if (!parts) return false;
-    for (const q of parts) { const { lo, sz, name: id } = q.g, hi = v3.add(lo, sz), c = v3.mul(v3.add(lo, hi), 0.5); if (put[id]) for (const [x, y, z, a = 0] of put[id]) { const h = v3.len(sz) / 2, m = m4.trs([x, y, z], quat.euler(0, a, 0), 1), p = m4.pt(m, c); sets[where].push({ q, far, id, t, m, lo: [p[0] - h, p[1] - h, p[2] - h], hi: [p[0] + h, p[1] + h, p[2] + h], c }); } else sets[where].push({ q, far, id, t, lo, hi, c }); } sets[where].sort((a, b) => (a.q.tex < b.q.tex ? -1 : a.q.tex > b.q.tex ? 1 : 0)); return true;
+    for (const q of parts) { const { lo, sz, name: id } = q.g, hi = v3.add(lo, sz), c = v3.mul(v3.add(lo, hi), 0.5); if (put[id]) for (const [x, y, z, a = 0, w = 1] of put[id]) { const h = v3.len(sz) / 2 * Math.max(1, w), m = m4.trs([x, y, z], quat.euler(0, a, 0), 1); for (let i = 0; i < 3; i++) m[i] *= w; const p = m4.pt(m, c); sets[where].push({ q, far, id, t, m, lo: [p[0] - h, p[1] - h, p[2] - h], hi: [p[0] + h, p[1] + h, p[2] + h], c }); } else sets[where].push({ q, far, id, t, lo, hi, c }); } sets[where].sort((a, b) => (a.q.tex < b.q.tex ? -1 : a.q.tex > b.q.tex ? 1 : 0)); return true;
   };
   const each = (where, x, v, glass, f) => {
     for (const o of sets[where]) {

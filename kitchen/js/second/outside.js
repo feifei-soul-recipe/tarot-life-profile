@@ -17,7 +17,7 @@ const float ZW=${ZW.toFixed(3)},GY=${GY.toFixed(2)};
 uniform sampler2D tTI,tNo;uniform vec4 uRa,uRb,uGap;uniform vec3 uGa,uGb,uStP,uStC,uSky;uniform float uRain,uOpen,uWet;uniform mat4 uVPx;
 #ifdef HALL
 const float ZB=${ZB.toFixed(3)},TOP=${TOP.toFixed(2)};
-uniform vec4 uOr,uRs[3],uMk[7],uPud,uMist,uRo,uRp[4],uMan[3],uLb[6],uSha;uniform vec3 uGs[3],uLbC[6],uGo;uniform vec2 uCut,uStL[4];uniform float uZo,uCard,uMir,uShine,uFlp;uniform sampler2D tC,tRf;uniform mat4 uVPr;
+uniform vec4 uOr,uRs[3],uMk[7],uPud,uMist,uRo,uRp[4],uMan[3],uLb[7],uSha;uniform vec3 uGs[3],uLbC[7],uGo;uniform vec2 uCut,uStL[4];uniform float uZo,uCard,uMir,uShine,uFlp;uniform sampler2D tC,tRf;uniform mat4 uVPr;
 // 巷子會繞回來，同一段會重複出現。gO：這一點屬於哪一段；LOC：換成那一段自己的座標
 float gO=0.;float org(float x){return x>uOr.y?uOr.z:x<uOr.x?uOr.w:0.;}
 #define LOC(p) ((p)-vec3(gO,0.,0.))
@@ -63,8 +63,8 @@ vec3 warm(vec3 P,vec3 N,vec3 V,float r,float f0,float ao,out vec3 sp){vec3 e=uGa
 #ifdef HALL
  for(int i=0;i<3;i++){vec4 R=uRs[i];if(abs(P.x-(R.x+R.y)*.5)>5.5)continue;float d=ZW-P.z,cl=smoothstep(.10,.55,d);e+=uGs[i]*rect(P,N,R)*cl;vec3 rf=reflect(-V,N);vec2 q=rf.z>.02?P.xy+rf.xy*d/rf.z:P.xy+rf.xy*9.;vec3 T=vec3(clamp(q,R.xz,R.yw),ZW)-P;float t2=dot(T,T);T*=inversesqrt(t2);float w=(R.y-R.x)*(R.w-R.z)*max(T.z,0.)/(t2+.05);sp+=uGs[i]*w*ggx(N,V,T,clamp(r+.30/sqrt(t2+.2),.05,1.),f0)*cl;}
  if(abs(P.x-(uRo.x+uRo.y)*.5)<6.){float d=P.z-uZo;e+=uGo*rectB(P,N,uRo);vec3 rf=reflect(-V,N);vec2 q=rf.z<-.02?P.xy-rf.xy*d/rf.z:P.xy+rf.xy*9.;vec3 T=vec3(clamp(q,uRo.xz,uRo.yw),uZo)-P;float t2=dot(T,T);T*=inversesqrt(t2);float w=(uRo.y-uRo.x)*(uRo.w-uRo.z)*max(-T.z,0.)/(t2+.05);sp+=uGo*w*ggx(N,V,T,clamp(r+.30/sqrt(t2+.2),.05,1.),f0)*step(.003,d);}
- // 小燈：0、1、5 釘在牆上（後門、布告欄、米行），中間三盞會動（電話亭、手邊的光、巷口）。w=1 是有燈罩的，只照下面
- for(int i=0;i<6;i++){vec3 l=uLb[i].xyz-P;if(i>1&&i<5)l.x-=gO;float d2=dot(l,l);if(d2>(i!=4?34.:520.)||uLbC[i].g<.0005)continue;l*=inversesqrt(d2);vec3 k=uLbC[i]*mix(1.,smoothstep(.10,.70,l.y),uLb[i].w)/max(d2,.05);e+=k*max(dot(N,l),0.);sp+=k*ggx(N,V,l,max(r,.12),f0);}
+ // 小燈：0、1、5 釘在牆上（後門、布告欄、米行），中間三盞會動（電話亭、手邊的光、巷口）。w=1 是有燈罩的，只照下面。6 是書店的燈箱，一整條的，布篷底下照不到
+ for(int i=0;i<7;i++){vec3 l=uLb[i].xyz-P;if(i>1&&i<5)l.x-=gO;if(i==6)l.x-=clamp(l.x,-.74,.74);float d2=dot(l,l);if(d2>(i!=4?34.:520.)||uLbC[i].g<.0005)continue;l*=inversesqrt(d2);vec3 k=uLbC[i]*mix(1.,smoothstep(.10,.70,l.y),uLb[i].w)/max(d2,.05);if(i==6){float d=ZW-P.z;k*=d<.64?smoothstep(-.07,-.035,P.y-1.60+.44*d):smoothstep(-.10,.25,P.y-1.33+(d-.62)*1.1);}e+=k*max(dot(N,l),0.);sp+=k*ggx(N,V,l,max(r,.12),f0);}
 #endif
  sp*=ao;return e*ao+b*max(dot(N,L),0.);}
 `;
