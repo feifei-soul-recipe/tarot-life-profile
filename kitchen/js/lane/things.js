@@ -9,11 +9,16 @@ import { T as FIRST } from '../story.js';
 import { ZW, ZB, GY } from './shape.js';
 import { EYE } from './body.js';
 import { CRATE, PLANT, SAUCER, JAR, PLATE, MAIL, CAT } from './street.js';
+import { COVER } from '../second/outside.js';
 import { VEND, SCALE, METER, LOST, NET, PARCEL, STOOL, SACK, TOMATO, MIR, PHONE } from './back.js';
 import { T } from './story.js';
 
 /* p 看哪裡（光點也亮在這裡，g 是另外指定的位置）；r 想看清楚的範圍；d 眼睛在哪個方向；h 點得到的球 [x,y,z,半徑]；q 點得到的牆面 [x0,x1,y0,y1,z]（要蓋住看得到的樣子，葉尖、底座都算）；
-   o 打開的是街上哪一塊（street.js 的 S.o）；f 食材藏在哪裡；s 打開的聲音 */
+   o 打開的是街上哪一塊（street.js 的 S.o）；l 靠近時手邊的光要多亮；f 食材藏在哪裡；s 打開的聲音 */
+// 水溝蓋橫過整條巷子：點哪一段都算
+const DRAIN = (x) => Array.from({ length: 13 }, (_, i) => [x, GY - 0.07, -7.42 + i * 0.42, 0.21]);
+// 人孔蓋：每一段巷子都有一個
+const LID = (gap) => ({ gap, p: [COVER[0], GY, COVER[1]], r: 0.44, l: 0.30, d: [-0.22, 1, -0.75], h: [[COVER[0], GY - 0.06, COVER[1], 0.36]], a: (a) => { a.clink(0.35); setTimeout(() => a.plop(0.010), 500); setTimeout(() => a.plop(0.007), 1300); } });
 const L = {
   crate: { n: 19, o: 'crate', p: [5.98, -0.56, -2.16], r: 0.36, d: [-0.30, 0.55, -1], h: [[CRATE[0], -0.60, CRATE[2], 0.30], [CRATE[0], -0.88, CRATE[2], 0.30]], f: [5.98, -0.60, -2.16], s: (a) => { a.unlatch(0.35); } },
   shutter: { n: 16, o: 'shutter', p: [2.52, -0.78, ZW], r: 0.50, d: [0.12, 0.30, -1], q: [1.42, 3.70, GY, 1.30, ZW], f: [2.52, -0.96, -1.66], t: 1.3, s: (a) => { for (let i = 0; i < 9; i++) setTimeout(() => a.ratchet(0.32), i * 110); } },
@@ -46,6 +51,8 @@ const L = {
   ac: { p: [5.44, 1.52, ZB + 0.30], r: 0.42, d: [0, -0.30, 1], q: [5.14, 5.74, 1.28, 1.82, ZB + 0.36], a: (a) => { a.plop(0.010); setTimeout(() => a.plop(0.007), 900); } },
   gas: { p: [-7.94, -0.72, -7.67], r: 0.46, d: [0.25, 0.20, 1], h: [[-8.12, -7.66], [-7.76, -7.68]].flatMap(([x, z]) => [[x, -0.86, z, 0.20], [x, -0.54, z, 0.19]]), a: (a) => { a.clink(1); setTimeout(() => a.clink(0.5), 320); } },
   garage: { p: [6.47, 0.12, ZB], r: 0.70, d: [0, 0.02, 1], q: [5.95, 7.00, GY, 1.26, ZB], s: (a) => { a.knock([0, 0.16], 0.6); setTimeout(() => a.knock([0], 0.25), 700); }, t: 1.3 },
+  cover: LID(false), cover2: LID(true),
+  drain: { p: [7.5, GY, -4.6], r: 0.34, l: 0.20, d: [-0.85, 1, 0.12], h: DRAIN(7.5), a: (a) => { [0, 420, 700, 1250].forEach((t, i) => setTimeout(() => a.plop(0.011 - i * 0.002), t)); } }, drain2: { p: [-8.5, GY, -4.6], r: 0.34, l: 0.14, d: [0.85, 1, -0.12], h: DRAIN(-8.5), a: (a) => { [0, 420, 700, 1250].forEach((t, i) => setTimeout(() => a.plop(0.011 - i * 0.002), t)); } },
   news: { gap: true, p: [-1.24, -0.90, -7.62], r: 0.27, d: [0.10, 0.95, 1], h: [[-1.24, -0.95, -7.62, 0.22]], a: (a) => { a.paper(0.8); } },
   cats: { gap: true, p: [1.57, 0.32, ZB], r: 0.27, d: [0.06, 0, 1], q: [1.42, 1.72, 0.12, 0.52, ZB] },
   flyer: { gap: true, p: [-1.45, 0.40, ZB], r: 0.27, d: [0.06, 0, 1], q: [-1.60, -1.30, 0.20, 0.60, ZB] },
@@ -89,7 +96,7 @@ export function createThings(A) {
     if (cur?.k === k) return again(); const t = L[k], hop = !!cur, x = t.p[0] + o, keep = hop ? was : { ...body.aim }, e = A.leave(true);
     // 退回巷子的時候站回原來的地方；一樣接一樣看，走遠了，就退到眼前這一樣的前面
     was = keep && Math.abs(keep.x - x) < (hop ? 1.4 : 9) ? keep : hop ? { x, y: EYE, z: -4.9, yaw: t.p[2] > -4.9 ? 0 : Math.PI, pitch: -0.05 } : null; cur = { k, t, o, done: false }; A.loop?.trail(t.p, o); root.classList.add('close');
-    const q = body.closeup(put(t.p, o), t.d, t.r); q.self = k === 'mirror'; body.shot = q; torch(put(t.p, o), q, 0.08); if (t.n) food(t.n); if (!(await (Math.abs(q.x - body.me.x) > 13 ? body.jump(q) : body.go(q))) || e !== A.epoch) return;
+    const q = body.closeup(put(t.p, o), t.d, t.r); q.self = k === 'mirror'; body.shot = q; torch(put(t.p, o), q, t.l || 0.08); if (t.n) food(t.n); if (!(await (Math.abs(q.x - body.me.x) > 13 ? body.jump(q) : body.go(q))) || e !== A.epoch) return;
     t.a?.(snd); if (t.n && found.has(t.n) && k !== 'vend') return act(true); show();
   }
   const root = document.getElementById('ui'), N = (k = cur.k) => T.things[k], back = () => link(T.ui.back, A.away), head = (tag, name) => [tag && el('p', 'tag', tag), el('h2', '', name)];

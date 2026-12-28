@@ -28,6 +28,7 @@ python pack.py thin ../kitchen/assets/m vend                     # 5. 壓縮，�
 ```
 node tools/dump.js geo && python tools/touch.py geo ../kitchen/assets/t/lane_touch.webp     # 接觸陰影
 node tools/env.js env && python tools/env.py env ../kitchen/assets/t/lane_env.webp          # 金屬和水面映出來的四周
+python tools/grit.py out && cp out/grit.jpg ../kitchen/assets/t/lane_grit.jpg                 # 地上的小石子、砂粒、氣孔
 ```
 
 `tools/` 裡的 `.js` 會開 `http://localhost:8000/kitchen/lane.html`，要先在專案根目錄開一個小伺服器。

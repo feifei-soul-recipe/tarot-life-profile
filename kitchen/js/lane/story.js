@@ -76,6 +76,8 @@ export const T = {
     ac: { name: '冷氣', line: '沒有開，水還在滴。' },
     gas: { name: '兩桶瓦斯', line: '一桶是滿的，一桶快空了，靠在一起。' },
     garage: { name: '車庫', line: '寫著請勿停車。', verb: '敲一下', after: '回音很長，裡面是空的。' },
+    cover: { name: '人孔蓋', line: '蓋得很緊，底下的水一直在走。' }, cover2: { name: '人孔蓋', line: '蓋得很緊，底下的水一直在走。' },
+    drain: { name: '水溝蓋', line: '該流走的，都往這裡流。' }, drain2: { name: '水溝蓋', line: '該流走的，都往這裡流。' },
     news: { name: '巷聞日報', line: '頭條寫著：昨夜又下雨。' },
     cats: { name: '尋貓', line: '黑色，很會躲。看到請幫我摸摸牠。' },
     flyer: { name: '徵人', line: '願意慢慢來，沒有經驗可，時間自己定。' },
