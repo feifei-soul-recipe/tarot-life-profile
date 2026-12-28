@@ -3,6 +3,7 @@
 帽子是一片一片縫的：六片帽身、一顆頂扣、彎的帽簷，正面繡「22」（門牌、桌號）。"""
 import sys, os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE)
 from sdf import *
+from back import field,save
 src=open(os.path.join(HERE,'cook.py'),encoding='utf8').read(); i=src.index('KNIT=('); exec(src[i:src.index('M=Model(); R0=None',i)])      # 身體的形狀：脖子附近的陰影要用
 SKIN=np.array((.62,.40,.29)); HAIR=np.array((.066,.045,.034)); HC=np.array([0,.583,.020]); LIN=np.array((.371,.325,.250))                    # LIN：布的貼圖平均顏色
 CLOTH=np.array([float(v) for v in os.environ.get('CLOTH','.150,.200,.250').split(',')]); THREAD=np.array((.80,.72,.56)); X=lambda p:np.stack([np.abs(p[...,0]),p[...,1],p[...,2]],-1)
@@ -26,29 +27,54 @@ def brimd(p):
 
 # ==================== 臉、頭髮 ====================
 def skull(p):
-    q=X(p); d=ell(p,(0,.602,.008),(.0730,.0860,.0920)); d=smin(d,ell(p,(0,.5480,.0400),(.0550,.0690,.0600)),.030)                  # 頭骨、下半臉
-    d=smin(d,cap(q,(.0340,.5180,.0260),(.0080,.4985,.0760),.0165,.0140),.024); d=smin(d,ell(p,(0,.4950,.0815),(.0130,.0110,.0120)),.018)        # 下顎線、下巴
-    d=smin(d,sph(q,(.0330,.5470,.0660),.0250),.026)                                                                                   # 臉頰
+    q=X(p); x,y=q[...,0],p[...,1]; d=ell(p,(0,.602,.008),(.0730,.0860,.0920)); d=smin(d,ell(p,(0,.5460,.0385),(.0560,.0670,.0605)),.030)                  # 頭骨、下半臉
+    d=smin(d,cap(q,(.0415,.5280,.0200),(.0145,.4985,.0745),.0160,.0140),.026); d=smin(d,ell(p,(0,.4958,.0800),(.0178,.0122,.0135)),.022)        # 下顎線、下巴
+    d=smin(d,sph(q,(.0345,.5480,.0640),.0250),.026)                                                                                   # 臉頰
     d=smax(d,-ell(q,(.0285,.5830,.1080),(.0185,.0125,.0150)),.012); d=smin(d,ell(q,(.0290,.5800,.0845),(.0150,.0100,.0115)),.006)              # 眼窩、垂下來的眼皮
-    n=smin(cap(p,(0,.5880,.0945),(0,.5570,.1120),.0062,.0088),sph(p,(0,.5520,.1150),.0092),.008); n=smin(n,sph(q,(.0095,.5490,.1040),.0066),.006); d=smin(d,n,.011)   # 鼻子
-    d=smin(d,ell(p,(0,.5270,.0935),(.0245,.0170,.0120)),.012)                                                                          # 嘴巴那一塊
-    bow=.5262+q[...,0]*.06; up=ell(q,(.0055,.5300,.1035),(.0150,.0042,.0060)); lo=ell(p,(0,.5205,.1030),(.0150,.0050,.0062)); d=smin(d,np.minimum(up,lo),.0035); d=d+.0009*np.exp(-((p[...,1]-bow)/.0016)**2)*np.clip((.0225-q[...,0])/.006,0,1)*(p[...,2]>.085)   # 嘴唇，嘴角平平的
+    n=smin(cap(p,(0,.5880,.0945),(0,.5580,.1110),.0060,.0084),sph(p,(0,.5535,.1140),.0088),.009); n=smin(n,sph(q,(.0100,.5515,.1030),.0064),.007); n=smin(n,cap(p,(0,.5490,.1090),(0,.5450,.1010),.0036,.0040),.005); n=smax(n,-ell(q,(.0058,.5462,.1070),(.0030,.0036,.0044)),.0025); d=smin(d,n,.010)   # 鼻子：鼻翼、鼻中隔、鼻孔
+    d=smin(d,ell(p,(0,.5290,.0905),(.0270,.0185,.0128)),.016); front=np.clip((p[...,2]-.070)/.016,0,1)                                                # 嘴巴那一塊
+    k=np.clip(1-(x/.0212)**2,0,1); line=.5262-.0006*k+.0006*np.exp(-(x/.0040)**2); up=np.clip((y-line)/(.0002+.0060*k**.80*(1-.12*np.exp(-(x/.0030)**2)+.06*np.exp(-((x-.0052)/.0030)**2))),0,1); lo=np.clip((line-y)/(.0002+.0078*k**.70),0,1)
+    lipd=.0015*k**1.1*np.sin(np.pi*up**.80)**.9+.0024*k**1.1*np.sin(np.pi*lo**.78)**.85; d=d-front*(lipd-.0011*np.exp(-((y-line)/.0011)**2)*k**.6)                            # 上唇、下唇、嘴巴那條線
+    d=d+front*(.0008*np.exp(-(x/.0026)**2)*np.exp(-((y-.5395)/.0050)**2)+.0013*np.exp(-((y-.5120)/.0048)**2)*np.exp(-(x/.0160)**2)+.0004*np.exp(-((x-.0225)/.0035)**2-((y-.5262)/.0040)**2))   # 人中、下唇下面的凹、嘴角旁邊
     return smin(d,cap(p,(0,.545,.004),(0,.440,.006),.0440,.0500),.020)
-def hair(p):
+def hair(p,low=.4995,open_=True):
     x,y,z=p[...,0],p[...,1],p[...,2]; q=p-HC; drop=np.clip(.600-y,0,.12); zz=z-.20*drop*np.clip((z+.02)/.06,0,1)                                    # 低頭的時候，兩側的頭髮往前垂一點
     th=np.arctan2(q[...,0],-(zz-HC[2])); a=interp(y,[.470,.500,.540,.590,.64],[.0830,.0925,.0950,.0890,.080]); b=interp(y,[.470,.500,.540,.590,.64],[.0790,.0880,.0930,.0960,.088]); r=np.sqrt((q[...,0]/a)**2+((zz-HC[2]+.004)/b)**2)+1e-9
-    d=(r-1)*np.minimum(a,b); d=smax(d,.4870+.006*np.cos(th)-.012*np.clip(np.abs(th)-1.2,0,1)-y,.018); d=smax(d,y-.640,.02)
+    d=(r-1)*np.minimum(a,b)+.0030; d=smax(d,low+.006*np.cos(th)-.012*np.clip(np.abs(th)-1.2,0,1)-y,.014); d=smax(d,y-.640,.02)
     # 帽子壓住的地方收進去，帽緣以下再蓬出來
     tf=np.arctan2(x,z-Z0); R=np.sqrt((x/A)**2+((z-Z0)/B)**2)+1e-9; lim=(R-1)*A+.0085-np.clip((rim(tf)+.001-y)*.60,0,.0165); d=smax(smax(d,lim,.005),y-(rim(tf)+.010),.004)
+    if not open_: return d
     face=smax(ell(p,(0,.550,.128),(.0665,.130,.066)),-1e3+0*x,.01); d=smax(d,-face,.012)                                                  # 臉露出來，兩側的頭髮順著臉頰
-    w=th+.10*np.sin(y*22+1)+.05*noise(p,9); s=.0013*np.sin(w*11+1.6*noise(p,6))+.0011*np.sin(w*23+2.4*noise(p,8))+.0007*np.sin(w*47+3*noise(p,10)); d=d-s-.0016*noise(p*np.array([1,.45,1]),12)
-    tip=np.exp(-((y-.494)/.018)**2); return d-tip*.0030*np.sin(w*19+3*noise(p,7))
-hv=lambda p:np.minimum(np.minimum(hair(p),skull(p)),np.minimum(capd(p),brimd(p))); H=Model()
+    return d-.0012*noise(p*np.array([1,.45,1]),14)
+hv=lambda p:np.minimum(np.minimum(hair(p),skull(p)),np.minimum(capd(p),brimd(p))); H=Model(lambda V,N:(N[:,2]<-.30)&(V[:,2]<.005))
 
 print('臉、頭髮')
-V,N,T=surface(hair,(-.13,.45,-.13),(.13,.66,.16),.0056); q=V-HC; th=np.arctan2(q[:,0],q[:,2]); uv=np.stack([(th/(2*np.pi)+.5)*3,V[:,1]/.20],-1); V,N,uv,T=wrapU(V,N,T,uv,3); H.add(V,N,T,uv,HAIR,ao(V,N,hv,(.006,.014,.03,.06)),'hair',.0)
-V,N,T=surface(skull,(-.10,.42,-.09),(.10,.71,.14),.0046); V,N,T=trim(V,N,T,lambda v:(hair(v)>-.010)&(v[:,1]>.425)&(v[:,1]<.606))
-lip=np.clip(1.25-np.sqrt((V[:,0]/.0185)**2+((V[:,1]-.5255)/.0095)**2),0,1)*(V[:,2]>.090); c=np.tile(SKIN,(len(V),1))*(1-lip[:,None]*np.array([.02,.13,.12])); shade=1-.72*sm((V[:,1]-.512)/.050)*np.clip((V[:,2]-.02)/.04,0,1); H.add(V,N,T,V[:,[0,1]]*4,c*shade[:,None]*float(os.environ.get('TONE','.74')),ao(V,N,lambda p:np.minimum(hv(p),torso(p)),(.006,.014,.03,.06)),'skin',.45)
+def strand(n=512):
+    """髮絲：細細的直線，深淺不一"""
+    a,b,c=field(n,n,120,.7,71,.45,.4),field(n,n,44,.6,72,.5,.4),field(n,n,11,.8,73,.5,.4); h=.55*a+.55*b+.35*c; col=np.array((.050,.0335,.0255))*np.clip(1+.15*b+.10*a+.16*c,.3,2.)[...,None]*(1+np.array((.05,0,-.03))*c[...,None]); g=(np.roll(h,-1,1)-np.roll(h,1,1))*.5; save('strand',np.clip(col,0,1),np.clip(-g*.34,-.5,.5),.03*field(n,n,5,3,74),np.clip(.40+.04*b-.03*c,.2,.8),(84,86))
+strand(); STR=np.array((1.,1.,1.))
+V,N,T=surface(hair,(-.13,.45,-.13),(.13,.66,.16),.0066); V,N,T=trim(V,N,T,lambda v:v[:,2]>-.085); q=V-HC; th=np.arctan2(q[:,0],q[:,2]); uv=np.stack([(th/(2*np.pi)+.5)*16,V[:,1]/.13],-1); V,N,uv,T=wrapU(V,N,T,uv,16); H.add(V,N,T,uv,STR*.55,ao(V,N,hv,(.006,.014,.03,.06)),'strand',.0)
+def outer(phi,y):                                                                                        # 頭髮的表面離中間多遠（臉那邊不挖空、下面不剪）
+    e=np.stack([np.sin(phi),0*phi,np.cos(phi)],-1); c=np.stack([0*phi,y,0*phi+HC[2]],-1); lo,hi=np.full(phi.shape,.03),np.full(phi.shape,.14)
+    for _ in range(18): m=(lo+hi)/2; k=hair(c+e*m[...,None],.40,False)<0; lo=np.where(k,m,lo); hi=np.where(k,hi,m)
+    return (lo+hi)/2
+rh=np.random.default_rng(31); LK=[]
+for sd in(-1,1):
+    LK+=[(sd*np.radians(a+rh.normal(0,1.2)),rh.uniform(.0085,.0125),rh.uniform(.0006,.0016),rh.uniform(.480,.4925),rh.normal(0,.05),rh.uniform(.80,1.02)) for a in np.linspace(41,128,21)]                            # 底下那一層：寬一點
+    LK+=[(sd*np.radians(rh.uniform(40,122)),rh.uniform(.0030,.0062),rh.uniform(.0022,.0040),rh.uniform(.474,.500),rh.normal(0,.09),rh.uniform(.90,1.18)) for _ in range(19)]                                          # 上面：細的、長短不一
+ph0,W0,OF,Y1,SW,TN=(np.array(v)[:,None] for v in zip(*LK)); tt=np.linspace(0,1,17)[None]; Y0=.6060; yy=Y0+(Y1-Y0)*tt; ph=ph0+SW*tt**2-np.sign(ph0)*.05*tt**3+.012*np.sin(tt*7+ph0*40); yc=np.maximum(yy,.5140); rr=outer(ph,yc); dy=np.maximum(.5140-yy,0); rr=rr-.0028+OF*np.clip(tt*6,0,1)*.8+.0014*np.sin(tt*np.pi)*np.sin(ph0*57)-.30*dy-7.*dy*dy
+C=np.stack([np.sin(ph)*rr,yy,HC[2]+np.cos(ph)*rr],-1); e=np.stack([np.sin(ph),0*ph,np.cos(ph)],-1); tg=np.gradient(C,axis=1); tg/=np.linalg.norm(tg,axis=-1,keepdims=True); sdv=np.cross(tg,e); sdv/=np.linalg.norm(sdv,axis=-1,keepdims=True); nn=np.cross(sdv,tg); nn=np.where((nn*e).sum(-1,keepdims=True)<0,-nn,nn)
+aa=np.linspace(-1,1,6); w=W0*(1-tt**5)**.85*(.80+.20*np.sin(tt*2.6+.3))+.0004; bul=.11*w; G=C[:,:,None]+sdv[:,:,None]*(aa[None,None,:,None]*w[...,None,None]/2)+nn[:,:,None]*((1-aa**2)[None,None,:,None]*bul[...,None,None]); Nn=nn[:,:,None]+sdv[:,:,None]*(aa[None,None,:,None]*.42); Nn/=np.linalg.norm(Nn,axis=-1,keepdims=True)
+nl=len(LK); k=6; off_=rh.random(nl); u=(off_[:,None,None]+aa[None,None]*(W0/2)[...,None]/.030); u=np.broadcast_to(u,G.shape[:3]); v=np.broadcast_to((yy/.13+off_[:,None]*3)[...,None],G.shape[:3]); i=(np.arange(16)[:,None]*k+np.arange(k-1)).ravel(); t1=np.concatenate([np.stack([i,i+1,i+k+1],-1),np.stack([i,i+k+1,i+k],-1)]); T=np.concatenate([t1+m*17*k for m in range(nl)]); V,N=G.reshape(-1,3),Nn.reshape(-1,3); f=np.cross(V[T[:,1]]-V[T[:,0]],V[T[:,2]]-V[T[:,0]]); fl=(f*N[T].sum(1)).sum(-1)<0; T[fl]=T[fl][:,::-1]
+col=np.broadcast_to((TN*(1-.30*np.exp(-(Y0-yy)/.020)))[...,None],G.shape[:3]).reshape(-1,1)*np.array((1.,1.,1.)); H.add(V,N,T,np.stack([u,v],-1).reshape(-1,2),col,ao(V,N,lambda p:np.minimum(np.minimum(capd(p),brimd(p)),skull(p)),(.008,.02,.045),.25),'strand',.0)
+# 臉：看得到的下半張做細，其餘被帽子和頭髮蓋住
+lip=lambda V:np.clip(1.10-np.sqrt((V[:,0]/.0212)**2+((V[:,1]-.5254)/.0078)**2),0,1)*sm((V[:,2]-.088)/.006); flesh_=lambda p:np.minimum(np.minimum(np.minimum(hair(p),skull(p)),np.minimum(capd(p),brimd(p))),torso(p))
+def face(V,N,T):
+    x,y=np.abs(V[:,0]),V[:,1]; l=np.clip(lip(V)*2.2,0,1); k=np.clip(1-(x/.0212)**2,0,1); line=.5262-.0006*k+.0006*np.exp(-(x/.0040)**2); ln=np.exp(-((y-line)/.0011)**2)*k**.8*(V[:,2]>.085); c=np.tile(SKIN,(len(V),1))*(1+.05*noise(V,60)+.03*noise(V,170))[:,None]; warm=np.exp(-((x-.034)/.018)**2-((y-.541)/.016)**2)*.5+np.exp(-(x/.014)**2-((y-.496)/.012)**2)*.35; c*=1-warm[:,None]*np.array((.02,.12,.14)); c*=1-l[:,None]*np.array((.04,.20,.17)); c*=1-ln[:,None]*np.array((.36,.50,.50))
+    shade=1-.72*sm((y-.512)/.050)*np.clip((V[:,2]-.02)/.04,0,1); H.add(V,N,T,V[:,[0,1]]*4,c*shade[:,None]*float(os.environ.get('TONE','.74')),ao(V,N,flesh_,(.004,.010,.022,.05)),'skin',.45)
+BX=lambda v:(v[:,1]<.5620)&(v[:,2]>.0300)
+V,N,T=surface(skull,(-.066,.470,.018),(.066,.572,.132),.0021,4); V,N,T=trim(V,N,T,lambda v:(hair(v)>-.006)&(v[:,1]<.566)&(v[:,2]>.026)); face(V,N,T)
+V,N,T=surface(skull,(-.10,.42,-.09),(.10,.71,.14),.0052); V,N,T=trim(V,N,T,lambda v:(hair(v)>-.010)&(v[:,1]>.425)&(v[:,1]<.606)&~BX(v)); face(V,N,T)
 
 # ==================== 縫帽子 ====================
 print('帽子')
@@ -90,7 +116,7 @@ tp=crown(np.array(0.),np.array(np.pi/2-.004)); btn=lambda p:ell(p,tp+np.array((0
 # 帽簷：先畫平面的形狀，再照弧度彎下去；上面一圈一圈的車線
 IN=lambda u:(A*np.sin(u*TM),Z0+B*np.cos(u*TM)); XE,ZE=A*np.sin(TM),Z0+B*np.cos(TM)
 def brim(u,v,off=0.):
-    x0,z0=IN(u); ps=np.clip(u,-1,1)*np.pi/2; x1=.0945*np.sin(ps)-(.0945-XE)*np.sign(u)*np.abs(u)**10; z1=ZE+(.1790-ZE)*np.maximum(np.cos(ps),0)**.60; x=x0*.985+(x1-x0*.985)*v; z=(z0-.0015)+(z1-z0+.0015)*v; dep=np.hypot(x1-x0,z1-z0)*np.clip(v,0,1); y=brimY(x,z,dep)+.0006*noise(np.stack([x,0*x,z],-1),24)
+    x0,z0=IN(u); ps=np.clip(u,-1,1)*np.pi/2; x1=.0945*np.sin(ps)-(.0945-XE)*np.sign(u)*np.abs(u)**10; z1=ZE+(.1790-ZE)*np.maximum(np.cos(ps),0)**.60; x=x0*.985+(x1-x0*.985)*v; tuck=.0015+.0060*np.exp(-(u/.09)**2); z=(z0-tuck)+(z1-z0+tuck)*v; dep=np.hypot(x1-x0,z1-z0)*np.clip(v,0,1); y=brimY(x,z,dep)+.0006*noise(np.stack([x,0*x,z],-1),24)
     p=np.stack([x,y+off,z],-1); return p,dep
 ROWS=(.13,.25,.37,.49,.61,.73,.85)
 def topf(u,v):

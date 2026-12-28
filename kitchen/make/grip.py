@@ -1,11 +1,10 @@
 """煮湯的人的右手，握著湯勺：python3 grip.py（輸出 cookarm.json、cookfore.json）。
-先用骨架算姿勢（湯勺、手肘、手腕、每根手指怎麼貼著柄），再照著雕。上臂一塊、前臂連手一塊，攪湯的時候手肘才會彎。
+先用骨架算姿勢（湯勺、手肘、手腕、每根手指怎麼貼著柄），再照著雕。上臂一塊、前臂連手一塊，攪湯的時候手肘才會彎。皺褶、指甲、膚色在 flesh.py。
 要改姿勢，改 getpose 那一行；跑完把印出來的數字抄到 js/second/cook.js 最上面。"""
 import hands as H; from hands import body
-from sdf import *
+from flesh import *
 
 # ==================== 姿勢 ====================
-nz=lambda v:np.array(v,float)/np.linalg.norm(v)
 def axis(ax,deg):
     ax=nz(ax); a=np.radians(deg); K=np.array([[0,-ax[2],ax[1]],[ax[2],0,-ax[0]],[-ax[1],ax[0],0]]); return np.eye(3)+np.sin(a)*K+(1-np.cos(a))*K@K
 # ---------- 湯勺（模型裡：勺頭在原點，柄往 (-.075,.25,0) 斜） ----------
@@ -116,40 +115,44 @@ class Pose:
     def info(s): W=s.O+s.k*s.g.W; E=s.O+s.k*s.g.E; return s.g.info()+f'｜世界：手腕 {np.round(W,3)} 手肘 {np.round(E,3)}'
 
 # ==================== 照著姿勢雕 ====================
-KNIT,TILE=H.KNIT,H.TILE; SKIN=H.SKIN
+KNIT,TILE=H.KNIT,H.TILE
 LINE=((.066,-.004,.044),(.100,.058,.022)); STAND=(.61,-.53)
 def getpose(**kw):
     fg=solve(Shaft(*LINE),False); return Pose(fingers=fg,**(dict(x0=STAND[0],z0=STAND[1],k=1.,base=(.558,.105,.050),azim=62,elev=46,psi=22,swivel=31,tip=.10,scale=1.22)|kw))
 P0=getpose(); G=P0.g; F,TH,tax=G.fing; R=G.R; W=G.W; loc=lambda p:(p-W)@R; glo=lambda q:W+np.array(q)@R.T
 Lp,Lq=loc(G.L.b+(G.L.b-G.L.a)*.1),loc(G.L.a-(G.L.b-G.L.a)*1.2); rS=G.L.r                               # 勺柄（手的座標）
 stick=lambda q:cap(q,Lp,Lq,rS,rS)
-def chain(q,J,Rr,k=.0024,bump=1.035):
-    d=9*np.ones(q.shape[:-1])
-    for i in range(len(J)-1): c=cap(q,J[i],J[i+1],Rr[i],Rr[i+1]); d=c if i==0 else smin(d,c,k)
-    for i in range(1,len(J)-1): d=smin(d,sph(q,J[i],Rr[i]*bump),.004)
-    return d
-BASE=(.0125,.0045,-.0042,-.0118); TR=THB['R']
-def hand(q):
+BASE=(.0125,.0045,-.0042,-.0118); TR=THB['R']; way=lambda v:R@np.array(v,float)
+RW=np.array([(.0104,.0088,.0078,.0069),(.0107,.0091,.0080,.0071),(.0101,.0086,.0077,.0067),(.0089,.0075,.0067,.0058)])                    # 手指的粗細（姿勢是用 RAD 算的，這裡細一點點）
+DG=[Digit([glo(x) for x in F[i]],RW[i],way((0,-1,0)),way(np.cross(F[i][1]-F[i][0],F[i][2]-F[i][1])),crease=.60,nail=((.0114,.0060),(.0120,.0063),(.0114,.0058),(.0096,.0049))[i],seed=23+i) for i in range(4)]
+DT=Digit([glo(x) for x in TH],(.0150,.0120,.0105,.0089),way(-np.cross(tax,nz(TH[3]-TH[2]))),way(tax),thumb=True,crease=.8,nail=(.0138,.0077),seed=31)
+def palm(q):
+    """手掌（手的座標）：掌骨、肉、虎口、指節、筋、指蹼"""
     m=9*np.ones(q.shape[:-1])
-    for i in range(4): m=smin(m,cap(q,(-.012,.0030,BASE[i]*.92),MCP[i]+np.array((-.006,.0030,0)),.0132,RAD[i][0]*1.12),.012)                       # 掌骨
+    for i in range(4): m=smin(m,cap(q,(-.012,.0030,BASE[i]*.92),MCP[i]+np.array((-.006,.0030,0)),.0132,RAD[i][0]*1.10),.011)                       # 掌骨
     m=smin(m,ell(q,(.047,.0105,-.001),(.043,.0125,.033)),.012); m=smin(m,ell(q,(.036,.0135,-.0215),(.030,.0125,.0125)),.012)               # 手掌的厚度、小指那邊的肉
-    m=smin(m,cap(q,(.010,.0130,.0120),TH[1]*.86+np.array((.010,.013,.012))*.14,.0165,.0135),.014)                                            # 大拇指根部的肉
+    m=smin(m,cap(q,(.010,.0130,.0120),TH[1]*.86+np.array((.010,.013,.012))*.14,.0165,.0132),.014)                                            # 大拇指根部的肉
     w=(TH[1]*.55+MCP[0]*.45); m=smin(m,ell(q,(w*.62+np.array((.030,.004,.018))*.38),(.026,.0085,.0165)),.014)                              # 虎口
-    for i in range(4): m=smin(m,sph(q,MCP[i]+np.array((-.0010,-.0016,0)),RAD[i][0]*1.05),.0065)                                              # 指節
-    for i in range(4): a=np.array((.008,-.0095,BASE[i]*.8)); b=MCP[i]+np.array((-.004,-.0115,0)); m=m-.0010*np.exp(-(cap(q,a,b,0,0)/.0042)**2)   # 手背上的筋
-    f=9*np.ones(q.shape[:-1])
-    for i in range(4): f=smin(f,chain(q,F[i],RAD[i]),.0040)                                                                    # 手指靠在一起的地方，讓它是一道圓圓的溝，邊緣才不會毛毛的
-    m=smin(m,f,.0050); m=smin(m,chain(q,TH,TR,.007,1.0),.0085)
-    return smax(m,-(stick(q)+.0004),.0030)                                                                                          # 肉貼著勺柄，不要穿過去
+    for i in range(4): m=smin(m,sph(q,MCP[i]+np.array((-.0010,-.0020,0)),RAD[i][0]*1.02),.0050)                                              # 指節
+    for i in range(3): a,b=(loc(np.array([np.interp(t,DG[j].st,DG[j].P[:,k]) for k in range(3)])) for j,t in((i,.34),(i+1,.34))); m=smin(m,cap(q,a,b,.0050,.0050),.0070)         # 指蹼
+    for i in range(4): a=np.array((.008,-.0098,BASE[i]*.8)); b=MCP[i]+np.array((-.002,-.0118,0)); m=m-.0012*np.exp(-(cap(q,a,b,0,0)/.0034)**2)*sm(.002,.022,q[...,0])*(1-sm(.070,.084,q[...,0]))   # 手背上的筋
+    return m
+flat=lambda d,p:smax(d,-(stick(loc(p))+.0004),.0024)                                                                                 # 肉貼著勺柄，不要穿過去
+def hand(p):
+    m=smin(palm(loc(p)),DT.sdf(p),.0085); f=9*np.ones(p.shape[:-1])
+    for D in DG: f=smin(f,D.sdf(p),.0016)
+    return flat(smin(m,f,.0050),p)
+one=lambda i:(lambda p:flat(smin(palm(loc(p)),DG[i].sdf(p),.0050),p))                                                                   # 單獨一根手指：靠在一起的手指各做各的，交界才會是乾淨的一道縫
 # 前臂：靠袖口是圓的，到手腕變扁
 Ew=nz(G.E-W); fw=lambda t:W+Ew*t
 def fore(p):
-    s=(p-W)@Ew; k=np.clip(1-s/.10,0,1)[...,None]; r=R[:,2]; o=.0085; a=cap(p,fw(.20)+r*.002,W+r*o,.0305,.0182); b=cap(p,fw(.20)-r*.002,W-r*o,.0305,.0182)
-    d=smin(a,b,.012); u=W+Ew*.012-R[:,2]*.0205-R[:,1]*.0105; return smin(d,sph(p,u,.0068),.010)                                                # 手腕外側的小骨頭
-skin=lambda p:smin(fore(p),hand(loc(p)),.024)
+    r=R[:,2]; o=.0085; a=cap(p,fw(.20)+r*.002,W+r*o,.0305,.0178); b=cap(p,fw(.20)-r*.002,W-r*o,.0305,.0178)
+    d=smin(a,b,.012); u=W+Ew*.012-R[:,2]*.0205-R[:,1]*.0105; return smin(d,sph(p,u,.0070),.010)                                                # 手腕外側的小骨頭
+skin=lambda p:smin(fore(p),hand(p),.022)
+frame=lambda p:(lambda q:np.stack([q[...,2],q[...,0]-.086,-q[...,1]],-1))(loc(p))
+VEINS=[([(.0165,-.008),(.0150,-.024),(.0090,-.040),(.0080,-.058),(.0110,-.078),(.0130,-.110),(.0100,-.150)],1.,.00135),([(-.0010,-.008),(-.0030,-.022),(.0020,-.032),(.0090,-.040)],.85,.00120),([(-.0190,-.012),(-.0160,-.028),(-.0145,-.046),(-.0165,-.066),(-.0130,-.095)],.95,.00130),([(-.0030,-.022),(-.0095,-.027),(-.0160,-.028)],.7,.00110)]
 bone,g,param=H.sleeve(G.SH,G.E,W,.74); eL=np.linalg.norm(np.diff(bone[:8],axis=0),axis=1).sum()
-def nailed(M,L,both): H.nails(M,L,skin,both)
-def build(hs=.0026):
+def build(hs=float(os.environ.get('H',.0026))):
     tone=.80
     print('上臂'); A=Model(); b=lambda p:np.minimum(g(p),body(p)); g1=lambda p:smax(g(p),param(p)[1]-(eL+.024),.004); lo=bone.min(0)-.08; hi=bone.max(0)+.08
     def knit(gg,keep):
@@ -157,13 +160,12 @@ def build(hs=.0026):
     V,N,T,uv=knit(g1,lambda v:param(v)[1]<eL+.022); A.add(V,N,T,uv,KNIT,ao(V,N,b),'knit',.10); A.save('cookarm')
     print('前臂和手'); B=Model(); thin=lambda p:(lambda s:.0016*np.clip(1-(s-(eL+.012))/.020,0,1))(param(p)[1]); g2=lambda p:smax(g(p)+thin(p),(eL-.026)-param(p)[1],.004)
     V,N,T,uv=knit(g2,lambda v:param(v)[1]>eL-.030); B.add(V,N,T,uv,KNIT,ao(V,N,b),'knit',.10)
-    pts=np.concatenate([glo(np.concatenate([np.concatenate(F),TH])),[W,fw(.13)]]); both=lambda p:np.minimum(np.minimum(skin(p),g(p)),stick(loc(p)))
-    V,N,T=surface(skin,pts.min(0)-.032,pts.max(0)+.032,hs,5); V,N,T=trim(V,N,T,lambda v:(g(v)>-.012)&((v-W)@Ew<.150)); q=loc(V); c=np.tile(SKIN,(len(V),1)); red=np.zeros(len(V))
-    for j,r in [(F[i][1],.0095) for i in range(4)]+[(MCP[i],.0115) for i in range(4)]+[(F[i][3],.0080) for i in range(4)]+[(TH[2],.0100),(TH[3],.0085)]: red=np.maximum(red,np.exp(-(np.linalg.norm(q-np.array(j),axis=1)/r)**2))
-    c=c*(1-red[:,None]*np.array([.01,.05,.055])); B.add(V,N,T,V[:,[0,1]]*4,c*tone,ao(V,N,both,(.004,.009,.018,.035)),'skin',.55)
-    L=[]
-    for i in range(4): a=nz(F[i][3]-F[i][2]); m=nz(F[i][2]-F[i][1]); up=nz(m-a*(m@a)); L.append(H.nailof([glo(x) for x in F[i]],RAD[i],R@up))                       # 指甲在彎起來的外側
-    a=nz(TH[3]-TH[2]); up=-np.cross(tax,a); L.append(H.nailof([glo(x) for x in TH],TR,R@up,.0074,.0062)); nailed(B,L,both); B.save('cookfore')
+    pts=np.concatenate([D.P for D in DG+[DT]]+[[W,fw(.10)]]); both=lambda p:np.minimum(np.minimum(np.minimum(skin(p),g(p)),stick(loc(p))),np.minimum.reduce([D.sdf(p) for D in DG])); CUT=.62; A_=[]
+    def near(v): e=np.stack([D.sdf(v) for D in DG+[DT]]); i=e.argmin(0); return np.where((e.min(0)<.0045)&(i<4),i,-1),np.stack([D.local(v)[0] for D in DG])                    # 離哪根手指最近、在第幾節
+    V,N,T=surface(skin,pts.min(0)-.032,pts.max(0)+.032,hs,4); i,st=near(V); far=(i>=0)&(st[np.maximum(i,0),np.arange(len(V))]>CUT); V,N,T=trim(V,N,T,lambda v:(g(v)>-.012)&((v-W)@Ew<.150)&~far); A_.append((V,N,T)); tag=[-np.ones(len(V),int)]
+    for k in range(4): D=DG[k]; V,N,T=surface(one(k),D.P.min(0)-.016,D.P.max(0)+.016,hs*.92,4); V,N,T=trim(V,N,T,lambda v:(D.local(v)[0]>CUT-.07)&(D.sdf(v)<.0030)); A_.append((V,N,T)); tag.append(np.full(len(V),k))
+    o=np.cumsum([0]+[len(a[0]) for a in A_]); V=np.concatenate([a[0] for a in A_]); N=np.concatenate([a[1] for a in A_]); T=np.concatenate([a[2]+k for a,k in zip(A_,o)])
+    bake(B,V,N,T,ao(V,N,both,(.003,.007,.015,.032)),skin_look(DG+[DT],frame,VEINS,[frame(glo(m)) for m in MCP],tone=tone,wrist=-.090,soft=.6),'cookfore',int(os.environ.get('SIZE',1024)),tag=np.concatenate(tag)); B.save('cookfore')
 if __name__=='__main__':
     build()
     print(P0.info()); print('抄到 js/second/cook.js：HOLD',np.round(G.L.base,4).tolist(),'LEAN',np.round(G.L.u,4).tolist(),'ELBOW',np.round(G.E,4).tolist(),'WRIST',np.round(G.W,4).tolist())

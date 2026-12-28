@@ -125,7 +125,7 @@ void main(){int id=gl_VertexID/6;vec2 k=K[gl_VertexID%6];vec3 h=h3(float(id)+1.)
  vL=vL*2.6;
 #endif
  gl_Position=c+vec4(s*k.x*mw/uRes*2.*c.w,0.,0.);if(al<=0.||A.w<.06||B.w<.06)gl_Position=vec4(2.,2.,2.,1.);}`;
-const FS_RAIN = 'in vec2 vQ;in vec3 vL;out vec4 o;void main(){float a=(1.-vQ.x*vQ.x)*smoothstep(0.,.25,vQ.y)*smoothstep(1.,.45,vQ.y);o=vec4(vL*a,0.);}';
+const FS_RAIN = 'in vec2 vQ;in vec3 vL;out vec4 o;void main(){float a=max(0.,1.-vQ.x*vQ.x)*smoothstep(0.,.25,vQ.y)*smoothstep(1.,.45,vQ.y);o=vec4(vL*a,0.);}';
 const VS_SPLASH = `
 uniform mat4 uVP;uniform vec3 uEye;uniform float uT,uRain,uPx;uniform vec4 uRa;uniform vec3 uGa,uStC;out vec3 vL;
 vec3 h3(float n){vec3 p=fract(vec3(n)*vec3(.1031,.1030,.0973)+vec3(.13,.71,.37));p+=dot(p,p.yzx+33.33);return fract((p.xxy+p.yzz)*p.zyx);}

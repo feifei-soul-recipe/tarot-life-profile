@@ -5,6 +5,7 @@ import { createUI, progress, el, lines, btn, ICON } from '../ui.js';
 import { loadFonts } from '../fonts.js';
 import { createOutside } from './outside.js';
 import { createCook } from './cook.js';
+import { createRoom } from './room.js';
 import { createNight } from './night.js';
 import { createPanels } from './panels.js';
 import * as story from './story.js';
@@ -28,16 +29,16 @@ async function boot() {
   const foods = Object.values(CARDS).map((c) => c.food), readings = Object.keys(CARDS).map((n) => official.card(n)), names = readings.map((c) => c.name); load(0);
   loadFonts({ serif: [story, foods, readings.map((c) => [c.name, c.teaser])], sans: [story, foods, names], hand: [story, foods, readings, official.GLYPHS], bold: [T.slip.head, T.slip.no, T.bill.head, T.bill.stamped, names] });          // bold：印刷的粗體標題、牌名、收據章
   const probe = document.createElement('canvas').getContext('webgl2'); if (!probe) return fail(T.ui.noGL); probe.getExtension('WEBGL_lose_context')?.loseContext();
-  const snd = createSound(); let W = null, X, cook;
+  const snd = createSound(); let W = null, X, cook, room;
   try {
     W = await createWorld($('scene'), { onProgress: (k) => load(k * 0.8), reduced }); if (!W) return fail(T.ui.noGL);
-    [X, cook] = await Promise.all([createOutside(W, { plate: T.plate, no: T.no, note: T.doorNote, font: HAND }), createCook(W, { reduced, onStir: (a) => snd.set('stir', a > 0.2 ? 0.25 + 0.25 * Math.random() : 0, 0.3) })]); load(1); up = true;                    // 菜罩、食譜本和碟子在門外看不清楚，不用等，開始以後在背景載入（night.js 的 props）
+    [X, cook, room] = await Promise.all([createOutside(W, { plate: T.plate, no: T.no, note: T.doorNote, font: HAND }), createCook(W, { reduced, onStir: (a) => snd.set('stir', a > 0.2 ? 0.25 + 0.25 * Math.random() : 0, 0.3) }), createRoom(W)]); load(1); up = true;                    // 菜罩、食譜本和碟子在門外看不清楚，不用等，開始以後在背景載入（night.js 的 props）
   } catch (e) { console.error(e); return fail(T.ui.noLoad, T.ui.retry); }
   $('scene').addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail(T.ui.lost, T.ui.lostGo); });
   addEventListener('unhandledrejection', (e) => { console.error(e.reason); if (/載入失敗/.test(e.reason?.message)) fail(T.ui.noLoad, T.ui.retry); });
 
   const ui = createUI(W, { T, reduced, onStart: () => snd.unlock() }), panels = createPanels(W, ui, snd, { reduced, HAND });
-  const night = createNight(W, ui, snd, { X, cook, panels, reduced, known: !!keep('localStorage', 'kitchen.seen').get(), onAct: (S) => { tonight.set({ ...S, at: Date.now() }); if (S.act === 6) seen.set(1); } });
+  const night = createNight(W, ui, snd, { X, cook, room, panels, reduced, known: !!keep('localStorage', 'kitchen.seen').get(), onAct: (S) => { tonight.set({ ...S, at: Date.now() }); if (S.act === 6) seen.set(1); } });
   snd.mute(!!silent.get()); ui.auto = !manual.get(); W.onSplash((r) => snd.plop(r));
   for (const k of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, () => { if (snd.on) snd.unlock(); }, true);   // 接電話回來，手機會把聲音停掉；再碰一下畫面就接回來
   hot?.snapshot?.(() => { const S = tonight.get(); return S ? { night: S } : {}; });
@@ -46,7 +47,7 @@ async function boot() {
   const restart = async (o) => { document.body.classList.remove('ready'); W.halt(); ui.abort(); cover(); snd.hush(0.4); tonight.set(null); await new Promise((r) => setTimeout(r, reduced ? 50 : 700)); run(o); requestAnimationFrame(() => document.body.classList.add('ready')); };
   panels.restart = restart; tools({ ui, snd, restart }); rescue();
   const data = await carried; W.start(); run({ saved: usable(tonight.get()) || usable(data?.night) }); requestAnimationFrame(() => document.body.classList.add('ready')); setTimeout(() => $('poster')?.remove(), 2500);
-  if (/[?&]dev\b/.test(location.search)) Object.assign(window, { W, ui, snd, night, X, cook, panels });
+  if (/[?&]dev\b/.test(location.search)) Object.assign(window, { W, ui, snd, night, X, cook, room, panels });
 }
 
 /* ---------- 右上角：聲音、選單 ---------- */

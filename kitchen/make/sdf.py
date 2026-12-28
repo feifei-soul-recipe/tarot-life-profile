@@ -75,9 +75,11 @@ def ao(V,N,f,R=(.012,.03,.07,.14),lo=.35):
     for r in R: o*=1-.33*np.clip(1-f(V+N*r)/r,0,1)
     return np.clip(o,lo,1)
 class Model:
-    def __init__(s): s.g=[]; s.b=bytearray()
+    def __init__(s,hide=None): s.g=[]; s.b=bytearray(); s.hide=hide                # hide(V,N)：哪些點客人永遠看不到（背面），整塊看不到的就不存
     def add(s,V,N,T,uv,rgb,a,tex,sss=0.):
         """rgb：顏色（線性光，乘上貼圖），可以是一個顏色或每點一個"""
+        if s.hide is not None:
+            k=s.hide(V,N); T=T[~k[T].all(1)]; m=len(V); u,i=np.unique(T,return_inverse=True); T=i.reshape(-1,3); V,N,uv,rgb,a,sss=[x[u] if np.ndim(x) and len(x)==m else x for x in(V,N,uv,rgb,a,sss)]
         n=len(V); lo=V.min(0); sz=np.maximum(V.max(0)-lo,1e-5); ulo=uv.min(0); us=np.maximum(uv.max(0)-ulo,1e-5)
         def put(x):
             while len(s.b)%4: s.b.append(0)

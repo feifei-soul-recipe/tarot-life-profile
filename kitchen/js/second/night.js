@@ -35,7 +35,7 @@ const COL = [1, 0, -1], ROW = [[0.150, 0.066], [0.137, -0.142]], TOP = 0.0065, S
 const UNDER = { 2: [[0.081, 0.270], [-0.041, 0.270]], 3: [[0.080, 0.308], [-0.040, 0.308], [0.02, 0.204]] }, APART = { 2: [[0.098, 0.300], [-0.058, 0.300]], 3: [[0.108, 0.342], [-0.068, 0.342], [0.02, 0.230]] };      // APART：菜罩拿開以後往旁邊分開，名牌才不會貼到別的碟子
 const BARE = new Set([2, 4, 8, 16, 18, 22]), SMALL = { 5: 0.92, 7: 0.90, 11: 0.84, 12: 0.78, 15: 0.92, 17: 0.86 };   // 自己就有碟子的，不再墊一層；太大的縮一點，才不會超出碟子
 
-export function createNight(W, ui, snd, { X, cook, panels: P, reduced = false, known = false, onAct = () => {} }) {
+export function createNight(W, ui, snd, { X, cook, room, panels: P, reduced = false, known = false, onAct = () => {} }) {
   const { st, nodes, to } = W, paper = createPaper(W, P.HAND); let S = {}; W.plug.occ = 12;            // 碟子比第一夜多，接觸的影子也要多算幾個
   const wait = (sec) => new Promise((ok) => { let t = 0; const h = (dt) => { t += dt; if (t >= sec) { W.hooks.delete(h); ok(); } }; W.hooks.add(h); });
   // 字幕佔掉畫面最下面多少：留白、按鈕的位置，再加上名字和一行字（很窄的手機會變兩行）
@@ -53,7 +53,7 @@ export function createNight(W, ui, snd, { X, cook, panels: P, reduced = false, k
     Object.assign(st, { run: false, sec: 0, skip: 0, lamp: 1, buzz: 0, ext: 0.35, rain: 1, slide: 1, flash: 0, exposure: 1, flip: 0, vig: 0.42, cold: 0, black: 0, fog: 0, side: 0, flame: 0.75, pivot: [0.02, 1.876, -0.06], amb: 1, dust: 1 }); st.man.a = 0;
     Object.assign(st.soup, { on: true, level: 0.0705, broth: lin('#d9a765'), swirl: lin('#e6bd80'), mix: 1, boil: 0.35, foam: 0, oil: 0.4, dome: 0, over: 0, puff: 1, push: null }); Object.assign(st.steam, { pot: 0.85, bowl: 0, spoon: 0 }); st.bowlSoup.on = st.spoon.on = false; W.stream.on = 0;
     for (const n of ['key', 'slip', 'bowl', 'figure', 'plate', 'knife', 'daikon']) nodes[n].on = false; W.slices.forEach((s) => { s.on = false; }); nodes.door.on = true; W.openDoor(0); Object.assign(nodes.lid, { pos: [0.955, 0.001, -0.085], q: quat.id() }); W.cam.shake = 0;
-    cook.stir = 1; cook.listen = 0; cook.reach = 0; cook.enter(); X.set(true); X.door(0); X.turn = 0; six = []; under = []; P.clear?.(); ready = props();
+    cook.stir = 1; cook.listen = 0; cook.reach = 0; cook.enter(); room.enter(); X.set(true); X.door(0); X.turn = 0; six = []; under = []; P.clear?.(); ready = props();
   }
 
   /* ---------- 桌上的東西 ---------- */
@@ -65,7 +65,7 @@ export function createNight(W, ui, snd, { X, cook, panels: P, reduced = false, k
   }
   const gone = (list) => { for (const d of list) for (let i = W.extras.length - 1; i >= 0; i--) if (W.extras[i] === d || W.extras[i].parent === d) W.extras.splice(i, 1); };
   async function props() {
-    const e = ++era, [c, b, f] = await Promise.all(['cover', 'book', 'bookcover'].map(W.load)); if (e !== era) return; cover = new Node({ parts: c, pos: [...COVER] }); book = new Node({ parts: b, pos: [...BOOK], q: quat.euler(0, 12, 0), occ: [0, 0.01, 0, 0.08] }); front = new Node({ parts: f, parent: book, pos: [0.070, 0.0157, 0] }); W.extras.push(cover, book, front);
+    const e = ++era, [c, b, f] = await Promise.all(['cover', 'book2', 'bookcover2'].map(W.load)); if (e !== era) return; cover = new Node({ parts: c, pos: [...COVER] }); book = new Node({ parts: b, pos: [...BOOK], q: quat.euler(0, 12, 0), occ: [0, 0.01, 0, 0.08] }); front = new Node({ parts: f, parent: book, pos: [0.070, 0.0157, 0] }); W.extras.push(cover, book, front);
     under = await Promise.all([8, 18].map((n, i) => dish(n, [UNDER[2][i][0], TOP, UNDER[2][i][1]], i, 0.88)));                          // 還不知道是誰的時候，先隨便放兩碟；隔著網子看不清楚
   }
 
@@ -161,7 +161,7 @@ export function createNight(W, ui, snd, { X, cook, panels: P, reduced = false, k
   /* 回到剛才那一刻：把桌上擺成那時候的樣子 */
   async function restore(from) {
     await ready; X.set(false); st.run = true; st.sec = S.sec || 0; snd.set('rain', 0.75, 1); snd.set('tone', 1, 2); snd.set('boil', 0.45, 1); snd.set('flame', 0.7, 1); await fill();
-    if (from > 2) { await Promise.all([0, 1, 2, 3, 4, 5].map((i) => serve(i, true))); P.quiet(true); } if (from > 3) { cover.pos = [...BOARD]; apart(true); P.clear(); } if (from > 4) await paper.paint(null, S.name); shoot(from > 2 ? 'table' : 'seat', 0);
+    if (from > 2) { await Promise.all([0, 1, 2, 3, 4, 5].map((i) => serve(i, true))); P.quiet(true); } if (from > 3) { cover.pos = [...BOARD]; apart(true); P.clear(); } await paper.paint(null, from > 4 ? S.name : undefined); shoot(from > 2 ? 'table' : 'seat', 0);
   }
 
   const acts = [laneScene, orderScene, dishScene, coverScene, bookScene, billScene, endScene];
@@ -171,5 +171,5 @@ export function createNight(W, ui, snd, { X, cook, panels: P, reduced = false, k
     for (let i = from; i <= last; i++) { S.act = i; S.sec = Math.round(st.sec); onAct(S); await acts[i](); }
     return S;
   }
-  return { play, reset, get state() { return S; }, set state(v) { S = v; }, wait, VIEW, dev: { serve, lift, fill, closeBook, dish, facts, taste, shoot, get six() { return six; }, get under() { return under; }, get cover() { return cover; }, get book() { return book; }, get front() { return front; } } };
+  return { play, reset, get state() { return S; }, set state(v) { S = v; }, wait, VIEW, dev: { paper, serve, lift, fill, closeBook, dish, facts, taste, shoot, get six() { return six; }, get under() { return under; }, get cover() { return cover; }, get book() { return book; }, get front() { return front; } } };
 }

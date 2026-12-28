@@ -1,0 +1,37 @@
+/* 屋裡第二夜才換掉的東西。廚房是兩夜共用的（world.js、assets/m/static.json），第一夜是從裡面往門口看，
+   第二夜換成從門口往裡面看：鍋子、湯勺在最前面，櫃子、罐子、碗、牆都看得到，所以換成做得比較細的一份。第一夜的檔案不動。
+   模型和貼圖：make/back.py（後面）、make/pot.py（鍋子、湯勺）、make/book.py（食譜本底下的木箱） */
+import { VS, FS_OBJ } from '../shaders.js';
+import { Node } from '../gl.js';
+import { POT } from '../world.js';
+
+/* 皮膚、布這種會透一點光的東西：很斜的面上，影子會漏出一條一條的亮線。算影子的時候，把面轉向燈一點就不會漏 */
+const LEAK = 'sh=nl>-.45?shadow(vW,N0,max(dot(N0,L),0.)):1.;', SOFT = 'sh=sss>.001?shadow(vW,normalize(N0+2.*L),max(dot(N0,L),0.)):nl>-.45?shadow(vW,N0,max(dot(N0,L),0.)):1.;';
+/* 東西的邊緣：平滑處理時會取到三角形外面一點點，明暗和顏色被算過頭，偶爾冒出一小團綠的、紅的亮點。先限制在合理的範圍 */
+const WILD = [['pow(vC.rgb*2.,', 'pow(clamp(vC.rgb,0.,1.)*2.,'], ['float ao=vC.a,sss=vS,', 'float ao=clamp(vC.a,0.,1.),sss=clamp(vS,0.,1.),']];
+/* static.json 裡要換掉的是哪幾個面：櫃子、層板和木箱、檯面；四個碗、鍋子裡面、五個罐子；鍋子外面和把手 */
+const OLD = { cabinet: [[1404, 1512], [3024, 3888], [4212, 4320]], glaze: [[3976, 5736], [8088, 13496]], enamel: [[0, 5112]] };
+const BOX = [[-1.36, -0.92, 0.99], [1.20, 0.60, 1.47]];
+
+/* 只畫留下來的那幾段 */
+function without(mesh, gone) {
+  const runs = []; let at = 0; for (const [a, b] of [...gone, [mesh.count / 3, 0]]) { if (a > at) runs.push([at * 3, (a - at) * 3]); at = b; }
+  return { ...mesh, draw() { for (const [s, n] of runs) mesh.draw(s, n); } };
+}
+/* 燈罩裡面發光的那一層只比外殼小一點點，從外面看會透出一顆一顆的亮點：背對鏡頭的那一面不畫，中間再墊一層暗的（lining） */
+function inward(gl, mesh) { return { ...mesh, draw(...a) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); mesh.draw(...a); gl.disable(gl.CULL_FACE); } }; }
+function outside(m, [lo, hi]) {                                                                   // 整個在鏡頭外面
+  const out = [0, 0, 0, 0, 0]; for (let i = 0; i < 8; i++) { const x = (i & 1 ? hi : lo)[0], y = (i & 2 ? hi : lo)[1], z = (i & 4 ? hi : lo)[2], [a, b, w] = [0, 1, 3].map((r) => m[r] * x + m[r + 4] * y + m[r + 8] * z + m[r + 12]); if (a < -w) out[0]++; if (a > w) out[1]++; if (b < -w) out[2]++; if (b > w) out[3]++; if (w <= 0) out[4]++; } return out.includes(8);
+}
+
+export async function createRoom(W) {
+  W.prog('obj', VS, WILD.reduce((s, [a, b]) => s.replace(a, b), FS_OBJ.replace(LEAK, SOFT)));
+  const { gl } = W.G, swap = async (name, to) => {                                                 // 整張貼圖換掉（牆；琺瑯：鍋子、鍋蓋、燈罩；鑄鐵：爐子）
+    const [a, n] = await Promise.all(['a.webp', 'n.jpg'].map((k) => W.G.loadImage(`./assets/t/${to}_${k}`))), old = W.T[name]; W.T[name] = { a: W.G.texImage(a, { srgb: true }), n: W.G.texImage(n) }; gl.deleteTexture(old.a); gl.deleteTexture(old.n);
+  };
+  const [stat, far, pan, ladle, box] = await Promise.all([...['static', 'back', 'pot2', 'ladle2', 'chest'].map(W.load), swap('plaster', 'wall'), swap('enamel', 'enam'), swap('iron', 'cast')]);
+  for (const p of stat) if (OLD[p.tex]) p.mesh = without(p.mesh, OLD[p.tex]); W.nodes.ladle.parts = ladle;
+  for (const p of W.nodes.lamp.parts) if (p.g.glow && p.tex === 'glaze') p.mesh = inward(gl, p.mesh);
+  const back = new Node({ parts: far, amb: 0.8 }), pot = new Node({ parts: pan, pos: [POT[0], 0, POT[2]] }), chest = new Node({ parts: box, amb: 0.8 }), lining = new Node({ parts: W.nodes.lamp.parts.filter((p) => p.tex === 'enamel'), parent: W.nodes.lamp, s: 0.9935, cast: false }), see = () => { back.on = !outside(W.cam.vp, BOX); };     // 看碟子、翻食譜的時候看不到後面，就不畫
+  return { back, pot, chest, enter() { W.extras.push(back, pot, chest, lining); W.after.add(see); } };
+}
