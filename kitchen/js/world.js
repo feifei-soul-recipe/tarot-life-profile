@@ -13,6 +13,18 @@ const inner = (t, y) => { for (let i = 1; i < t.length; i++) if (y <= t[i][1]) r
 const STILL = new Float32Array(24).fill(9), SOUP_R = 0.1166, ONE = [1, 1, 1], I4 = m4.trs([0, 0, 0], [0, 0, 0, 1], 1);
 const lin = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255].map((c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); };
 export const ease = { io: (t) => t * t * t * (t * (t * 6 - 15) + 10), out: (t) => 1 - (1 - t) ** 3, slow: (t) => Math.sin(t * Math.PI / 2), in: (t) => t * t * t, lin: (t) => t, back: (t) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2 };
+/* 畫質：畫得太慢就縮小一點，快了再慢慢放大。f 是最近一格平均幾秒，slow 是多慢才算慢，回傳要縮成幾倍。
+   手機省電的時候系統只給三十格，縮小也不會變快：連試三次都沒用就還原，不要白白變糊。剛剛太慢的那個大小，過一陣子才會再試。 */
+export const governor = () => {
+  let k = 1, cool = 0, tries = 0, was = 1, base = 0, cap = 0, roof = 1, hold = 0, rest = 75;
+  return (f, slow = 0.030) => {
+    cool--; if (--hold === 0) { roof = 1; rest = Math.min(400, rest * 1.8); }
+    if (f > slow && f > cap * 1.12 && k > 0.5) {
+      if (!tries || f < base * 0.93) { tries = 0; was = k; base = f; } if (tries === 3) { k = was; cap = f; tries = 0; roof = 1; } else { tries++; roof = k * 0.95; hold = rest; k = Math.max(0.5, k * 0.86); } cool = 6;
+    } else { tries = 0; if (f < 0.0175 && k < roof && cool <= 0) { k = Math.min(roof, k * 1.07); cool = 5; } }
+    return k;
+  };
+};
 export { v3, quat, m4, clamp, mix, smooth, Node, lin };
 
 /* 鏡位：看著 at，從 dir 方向拍，畫面至少容納 w×h 公尺；直式、橫式都會自動退到剛好的距離 */
@@ -330,12 +342,12 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
     st.sec = st.run ? st.sec + dt : (st.sec + dt) % 60; const sec = Math.floor(st.sec); if (sec !== beat) { beat = sec; onSecond(st.sec - sec); } const f = Math.min(1, (st.sec - sec) * 9), ss = sec - 1 + f + 0.12 * Math.sin(f * 3.14), mm = 17 + st.skip + st.sec / 60; nodes.hourhand.q = quat.axis([0, 0, 1], (2 + mm / 60) * -30); nodes.minutehand.q = quat.axis([0, 0, 1], mm * -6); nodes.sechand.q = quat.axis([0, 0, 1], (ss % 60) * -6);
     stepCam(dt); for (const f of after) f(dt);
   }
-  let run = false, last = 0, acc = 0, cnt = 0, cool = 0;
+  let run = false, last = 0, acc = 0, cnt = 0; const fit = governor();
   const loop = (now) => {
     if (!run) return; requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; const dt = clamp(raw, 0.001, 0.05); if (gl.isContextLost()) return;
     const w = canvas.width, h = canvas.height; resize(); update(dt); if (!plug.rest || canvas.width !== w || canvas.height !== h) render(); if (plug.rest) return;   // rest：整個畫面被紙蓋住的時候，時間照走、不用重畫
     // 跟不上就降一點解析度，順了再慢慢調回來
-    if (raw < 0.25) { acc += raw; cnt++; } if (acc > 1.2) { const f = acc / cnt; acc = cnt = 0; cool--; if (f > 0.030 && scale > 0.5) { scale = Math.max(0.5, scale * 0.86); cool = 6; } else if (f < 0.0175 && scale < 1 && cool <= 0) { scale = Math.min(1, scale * 1.07); cool = 5; } }
+    if (raw < 0.25) { acc += raw; cnt++; } if (acc > 1.2) { scale = fit(acc / cnt, plug.brisk); acc = cnt = 0; }
   };
   const start = () => { if (run) return; run = true; last = performance.now(); requestAnimationFrame(loop); }, stop = () => { run = false; };
   const pointer = (x, y) => { cam.tx = clamp(x, -1, 1); cam.ty = clamp(y, -1, 1); };

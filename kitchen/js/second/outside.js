@@ -17,7 +17,7 @@ const float ZW=${ZW.toFixed(3)},GY=${GY.toFixed(2)};
 uniform sampler2D tTI,tNo;uniform vec4 uRa,uRb,uGap;uniform vec3 uGa,uGb,uStP,uStC,uSky;uniform float uRain,uOpen,uWet;uniform mat4 uVPx;
 #ifdef HALL
 const float ZB=${ZB.toFixed(3)},TOP=${TOP.toFixed(2)};
-uniform vec4 uOr,uRs[3],uMk[7],uPud,uMist,uRo,uRp[4],uMan[3],uLb[7],uSha;uniform vec3 uGs[3],uLbC[7],uGo;uniform vec2 uCut,uStL[4];uniform float uZo,uCard,uMir,uShine,uFlp;uniform sampler2D tC,tRf;uniform mat4 uVPr;
+uniform vec4 uOr,uRs[3],uMk[7],uPud,uMist,uRo,uRp[6],uMan[3],uLb[7],uSha;uniform vec3 uGs[3],uLbC[7],uGo;uniform vec2 uCut,uStL[4];uniform float uZo,uCard,uMir,uShine,uFlp;uniform sampler2D tC,tRf;uniform mat4 uVPr;
 // 巷子會繞回來，同一段會重複出現。gO：這一點屬於哪一段；LOC：換成那一段自己的座標
 float gO=0.;float org(float x){return x>uOr.y?uOr.z:x<uOr.x?uOr.w:0.;}
 #define LOC(p) ((p)-vec3(gO,0.,0.))
@@ -182,7 +182,7 @@ void main(){
   vec2 mp=P.xz-vec2(${COVER.join(',')});float ml=length(mp),mo=0.;vec3 mv=vec3(0.);if(ml<.42&&uMir<.5){float ep=.0012+px*.35;vec2 mq=mp+(g1.xy-.5)*.0009;float h0=lidH(mq);vec2 mg=vec2(lidH(mq+vec2(ep,0.)),lidH(mq+vec2(0.,ep)))-h0;mo=smoothstep(.372+px*.5,.370-px*.5,ml);
    float we=smoothstep(.34,.10,h0+(d.b-.41)*.5)*smoothstep(.62,.45,no.g*.4+g1.b*.6);mv=vec3(h0,we,smoothstep(.46,.72,g1.g*.6+d.b*.5));n=mix(n,(-mg*.0052/ep+q0*.30)*(1.-we),mo);pud=mix(pud*smoothstep(.36,.40,ml),we,mo);}
   vec2 rg=(rings(gp,5.2,0.)*.55+rings(gp,8.7,31.)*.32)*(1.-cov)*(1.-.55*far);n+=rg*mix(.05,.20,pud);
-  n*=1.-.92*uMir;for(int i=0;i<4;i++)if(uRp[i].w>.001){vec2 q=vW.xz-uRp[i].xy;float l=length(q)+1e-4,w=l-uRp[i].z*.62;n+=q/l*sin(w*30.)*exp(-w*w*42.)*uRp[i].w*mix(.35,1.,pud)*.16;}   // 腳踩下去的漣漪
+  n*=1.-.92*uMir;for(int i=0;i<6;i++)if(uRp[i].w>.001){vec2 q=vW.xz-uRp[i].xy;float l=length(q)+1e-4,w=l-uRp[i].z*.62;n+=q/l*sin(w*30.)*exp(-w*w*42.)*uRp[i].w*mix(.35,1.,pud)*.16;}   // 腳踩下去的漣漪
   float pd=mix(pud,.45,.55*far),peb=smoothstep(.50,.78,d.b)*nr;vec3 sk=h3(floor(sl)+3.);
   alb=vec3(.071,.067,.060)*(.86+.28*sk.x)*(.62+.76*no.g)*(.80+.40*g1.r)*mix(vec3(1.),(.52+1.0*g1.b)*mix(vec3(1.),vec3(1.10,.98,.82),g1.g),peb)*mix(1.,.45+.55*smoothstep(.02,.30,d.b),nr);
   alb=mix(alb,vec3(.031,.031,.033)*(.62+.76*g1.g)*(.70+1.9*peb*g1.b),tc);alb*=mix(1.,.76,dm)*(1.+.42*dry)*(1.-.62*jn);alb=mix(alb,vec3(.032,.031,.029)*(.65+.70*no.g),pd);

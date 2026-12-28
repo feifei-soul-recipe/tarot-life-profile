@@ -22,7 +22,7 @@ const LID = (gap) => ({ gap, p: [COVER[0], GY, COVER[1]], r: 0.44, l: 0.30, d: [
 const L = {
   crate: { n: 19, o: 'crate', p: [5.98, -0.56, -2.16], r: 0.36, d: [-0.30, 0.55, -1], h: [[CRATE[0], -0.60, CRATE[2], 0.30], [CRATE[0], -0.88, CRATE[2], 0.30]], f: [5.98, -0.60, -2.16], s: (a) => { a.unlatch(0.35); } },
   shutter: { n: 16, o: 'shutter', p: [2.52, -0.78, ZW], r: 0.50, d: [0.12, 0.30, -1], q: [1.42, 3.70, GY, 1.30, ZW], f: [2.52, -0.96, -1.66], t: 1.3, s: (a) => { for (let i = 0; i < 9; i++) setTimeout(() => a.ratchet(0.32), i * 110); } },
-  pot: { n: 20, o: 'pot', p: [0.94, -0.82, -2.14], r: 0.34, d: [0.10, 0.45, -1], h: [[0.93, -0.80, -2.16, 0.22], [0.92, -0.46, -2.12, 0.18], [1.24, -0.84, -2.16, 0.17]], f: [0.93, -0.98, -2.22], s: (a) => { a.slide(0.9); } },
+  pot: { n: 20, o: 'pot', t: 1.25, p: [0.94, -0.82, -2.14], r: 0.34, d: [0.10, 0.45, -1], h: [[0.93, -0.80, -2.16, 0.22], [0.92, -0.46, -2.12, 0.18], [1.24, -0.84, -2.16, 0.17]], f: [0.93, -0.98, -2.16], s: (a) => { a.slide(1.2); } },
   mail: { n: 14, o: 'mail', p: [MAIL[0], MAIL[1], ZW - 0.10], r: 0.26, d: [0.12, 0.30, -1], h: [[MAIL[0], MAIL[1], ZW - 0.07, 0.17]], f: [MAIL[0], MAIL[1] + 0.03, ZW - 0.06], s: (a) => { a.clink(0.7); } },
   plate: { n: 22, p: [PLATE[0], PLATE[1], ZW], r: 0.17, d: [0.10, -0.04, -1], h: [[PLATE[0], PLATE[1], ZW, 0.13]], f: [PLATE[0], PLATE[1] - 0.02, ZW - 0.05], s: (a) => { a.ratchet(0.8); } },
   saucer: { n: 2, p: [-0.27, -0.84, -2.15], r: 0.25, d: [0.10, 0.75, -1], h: [[SAUCER[0], SAUCER[1] + 0.02, SAUCER[2], 0.085]], f: [SAUCER[0], SAUCER[1] + 0.03, SAUCER[2]], s: (a) => { a.clink(0.6); } },
@@ -41,7 +41,7 @@ const L = {
   parcel: { n: 21, o: 'parcel', p: [PARCEL[0], -0.84, PARCEL[2]], r: 0.36, d: [-0.16, 0.72, 1], h: [[PARCEL[0], -0.90, PARCEL[2], 0.24]], f: [PARCEL[0], -0.90, PARCEL[2]], s: (a) => { a.paper(1.2); } },
   vend: { n: 15, p: [(VEND[0] + VEND[1]) / 2, 0.27, VEND[2]], r: 0.56, d: [-0.04, 0.02, 1], q: [VEND[0], VEND[1], GY, 0.93, VEND[2]], h: [-0.60, -0.05, 0.50].map((y) => [1.86, y, VEND[2] - 0.38, 0.45]), f: [1.86, -0.74, VEND[2] - 0.05] },
   lid: { n: 3, o: 'lid', p: [STOOL[0], -0.48, STOOL[2]], r: 0.24, d: [-0.10, 0.50, 1], h: [[STOOL[0], -0.60, STOOL[2], 0.23], [STOOL[0], -0.88, STOOL[2], 0.21]], f: [STOOL[0] - 0.045, -0.50, STOOL[2]], s: (a) => { a.clink(0.8); } },
-  tomato: { n: 6, p: [4.47, 0.20, TOMATO[2]], g: [TOMATO[0] - 0.02, 0.22, TOMATO[2] + 0.08], r: 0.38, d: [0.02, 0.22, 1], h: [[-0.24, 0.32, 0.16], [0, 0.18, 0.21], [0.17, 0.34, 0.14], [0.34, 0.18, 0.21], [0.58, 0.32, 0.16]].map(([x, y, r]) => [TOMATO[0] + x, y, TOMATO[2], r]), f: [4.47, 0.16, TOMATO[2] + 0.02], t: 0.6, s: (a) => { a.paper(0.6); } },
+  tomato: { n: 6, o: 'tomato', p: [4.47, 0.20, TOMATO[2]], g: [TOMATO[0] - 0.02, 0.22, TOMATO[2] + 0.08], r: 0.38, d: [0.02, 0.22, 1], h: [[-0.24, 0.32, 0.16], [0, 0.18, 0.21], [0.17, 0.34, 0.14], [0.34, 0.18, 0.21], [0.58, 0.32, 0.16]].map(([x, y, r]) => [TOMATO[0] + x, y, TOMATO[2], r]), f: [4.47, 0.16, TOMATO[2] + 0.02], t: 0.9, s: (a) => { a.paper(0.6); } },
   phone: { n: 10, gap: true, o: 'phone', p: [PHONE[0], 0.20, ZB + 0.12], r: 0.42, d: [-0.22, 0.12, 1], h: [[PHONE[0], 0.24, ZB + 0.14, 0.42]], q: [PHONE[0] - 0.33, PHONE[0] + 0.33, -0.37, 0.97, ZB + 0.38], f: [PHONE[0] + 0.095, -0.10, ZB + 0.20], s: (a) => { a.unlatch(0.3); } },
 
   door21: { p: [0, 0.18, ZB], r: 1.10, d: [0.04, 0.02, 1], q: [-0.74, 0.74, GY, 1.60, ZB], s: (a) => { a.knock([0, 0.42, 0.84], 0.8); }, t: 1.9 },
@@ -71,7 +71,7 @@ export const HIDDEN = Object.keys(L).filter((k) => L[k].n).sort((a, b) => L[a].n
 
 export function createThings(A) {
   const { W, S, X, st, to, snd, body, say, panel, sheet, reduced } = A, { cam } = W, Q = T.bag, found = new Set((A.read('localStorage', 'lane.found') || []).filter((n) => n >= 1 && n <= 22));
-  let cur = null, busy = false, was = null, spin = null, cans = 0;
+  let cur = null, busy = false, was = null, spin = null;
   const orgs = (t) => (t.gap ? S.blanks.map((b) => b.c) : S.mains), put = (p, o) => [p[0] + o, p[1], p[2]], next = (t, x = body.me.x) => orgs(t).reduce((a, o) => (Math.abs(o + (t.p?.[0] ?? 0) - x) < Math.abs(a + (t.p?.[0] ?? 0) - x) ? o : a), orgs(t)[0] ?? 0);
 
   /* ---------- 點到哪一樣 ---------- */
@@ -134,23 +134,23 @@ export function createThings(A) {
   function note() { const k = FIRST.knocks, w = N(), more = () => { if (!busy) { cur.read = true; reveal(); } }; cur.done = false; cur.next = more; snd.paper(0.8); panel(el('p', 'tag', w.note), lines('p', 'hand', k[day() % k.length]), btn(w.more, 'call', more), back()); }
   // 電話：每一圈說的話不一樣（loop.js）。掛回去以後，退幣口會掉東西
   function talk() { const w = N(), hang = async () => { if (busy) return; busy = true; const e = A.epoch; snd.clink(0.9); await to(S.o, 'phone', 0, 0.5); if (e !== A.epoch) return; cur.hung = true; if (found.has(10)) { busy = false; return A.away(); } S.jig.phone = st.t; for (let i = 0; i < 3; i++) setTimeout(() => snd.clink(0.5 - i * 0.12), 200 + i * 130); await A.wait(0.75); busy = false; if (e === A.epoch) reveal(w.after); }; cur.next = hang; cur.done = false; panel(el('p', 'tag', w.name), lines('p', 'hand', A.loop?.phone() ?? T.loop.phone[0]), btn(w.hang, 'call', hang)); }
-  // 心情販賣機：選一個像今晚的，掉出來的那一罐，背面有一句話。櫥窗裡的罐子也可以直接點，下面那排熱的也是
+  // 心情販賣機：選一個像今晚的，掉出來的那一罐，背面有一句話。上排是冰的，下排是溫的，按鈕也照櫥窗排成兩排；櫥窗裡的罐子也可以直接點
   const CAN = { h: 0.131, r: 0.0465, home: [1.86, -0.7895, VEND[2] - 0.066] }, bare = (s) => s.replace(/｜/g, ''), CX = (i) => 1.43 + (110 + 170 * i) * 0.86 / 900;
-  function choose(line) {
-    const w = N(), row = el('div', 'row moods'); T.signs.feel.forEach((f, i) => { const b = el('button', 'chip', f); b.type = 'button'; b.onclick = () => drop(i); row.append(b); }); cur.done = false; cur.next = null; cur.tap = shelf; to(S.o, 'vend', 0, 0.4); hide(); to(S.hand, 'a', 0.08, 0.4); aimAt(cur.t.p, cur.t.r, cur.t.d); W.load('can').catch(() => {}); panel(el('h2', '', w.name), lines('p', '', line || w.line), row, back());
+  function choose() {
+    const w = N(), rows = [T.signs.feel, T.signs.warm].map((L, hot) => { const row = el('div', hot ? 'row moods warm' : 'row moods'); L.forEach((f, i) => { const b = el('button', 'chip', f); b.type = 'button'; b.onclick = () => drop(i, !!hot); row.append(b); }); return row; }); cur.done = false; cur.next = null; cur.tap = shelf; to(S.o, 'vend', 0, 0.4); hide(); to(S.hand, 'a', 0.08, 0.4); aimAt(cur.t.p, cur.t.r, cur.t.d); W.load('can').catch(() => {}); panel(el('h2', '', w.name), lines('p', '', w.line), ...rows, back());
   }
   // 點到櫥窗裡的哪一罐：罐子、價格條、按鈕都算
   function shelf(r) {
     const e = cam.eye, k = (VEND[2] - 0.05 - e[2]) / r[2], x = e[0] + r[0] * k - cur.o, y = e[1] + r[1] * k, i = [0, 1, 2, 3, 4].findIndex((q) => Math.abs(CX(q) - x) < 0.081), up = y > 0.215 && y < 0.62, low = y > -0.165 && y < 0.205; if (i < 0 || !(up || low)) return false;
-    const q = S.flip > 0.5 ? 4 - i : i; if (low && !N().hot[q]) { snd.ratchet(0.35); buzz(8); choose(N().sold); } else drop(q, low); return true;
+    drop(S.flip > 0.5 ? 4 - i : i, low); return true;
   }
   async function drop(i, hot = false) {
-    if (busy) return; busy = true; const w = N(), e = A.epoch, gone = () => e !== A.epoch, t = cur.t, line = (hot ? w.hot : w.cans)[i], ready = S.can(i, hot, line).catch(() => null); cur.tap = null; snd.ratchet(0.7); buzz(12); panel(); S.blink(); await A.wait(reduced ? 0.1 : 0.34); if (gone()) return;
+    if (busy) return; busy = true; const w = N(), e = A.epoch, gone = () => e !== A.epoch, t = cur.t, line = (hot ? w.warm : w.cans)[i], ready = S.can(i, hot, line).catch(() => null); cur.tap = null; snd.ratchet(0.7); buzz(12); panel(); S.blink(); await A.wait(reduced ? 0.1 : 0.34); if (gone()) return;
     aimAt([1.86, -0.60, VEND[2]], 0.36, [-0.10, 0.18, 1]); await A.wait(0.55); if (gone()) return; snd.unlatch(0.8); buzz([20, 40, 30]); to(S.o, 'vend', 0.10, 0.07).then(() => !gone() && to(S.o, 'vend', 0, 0.12)); const [parts] = await Promise.all([ready, A.wait(0.42)]); if (gone()) return;
     // 門往裡掀開，罐子從後面滾到前面，晃一下才停
     if (parts) { spin = { can: true, a: put(CAN.home, cur.o), m: null, b: null, z: -0.125, u: 0, ang: 0, face: 0, yaw: 0, lean: 15 }; S.food = { parts, p: spin.a, q: quat.id(), s: 1, h: CAN.h }; S.glow = 0; const g = spin; A.wait(0.20).then(() => { snd.slide(0.35); to(g, 'z', 0, reduced ? 0.2 : 0.8, ease.back).then(() => !gone() && snd.clink(0.45)); }); }
     await to(S.o, 'vend', 1, 0.5, ease.out); if (gone()) return; if (parts) { await A.wait(0.75); if (gone()) return; lift(); await A.wait(reduced ? 0.3 : 1.75); if (gone()) return; spin.face = 180; cur.tap = turn; }
-    busy = false; if (!hot) cans++; const more = !hot && !found.has(t.n); cur.next = () => (more ? reveal() : choose()); document.getElementById('live').textContent = bare(line);
+    busy = false; if (hot) snd.chord([62, 66, 69, 74], 0.15, 0.11); const more = !found.has(t.n); cur.next = () => (more ? reveal() : choose()); document.getElementById('live').textContent = bare(line);
     panel(el('p', 'tag', (hot ? T.signs.warm : T.signs.feel)[i]), lines('p', 'hand', bare(line)), btn(more ? T.things.mail.more : w.other, 'call', () => cur.next()), back());
   }
   // 罐子浮到眼前，站直，正面朝你

@@ -2,22 +2,22 @@
    手指、滑鼠、鍵盤、手機的方向，都在這裡換成同一件事：aim 是要去的樣子，me 慢慢跟上。
    往前走有好幾種：兩指放大、按住畫面、「往前走」、滾輪、鍵盤，走起來都算同一種走路。
    單位是公尺和弧度。yaw 往右轉是正的，沒有上限，可以一直轉圈；面向 22 號是 0。 */
-import { v3, m4, clamp, mix, ease } from '../world.js';
+import { v3, m4, clamp, mix, smooth, ease } from '../world.js';
 import { ZW, ZB, GY } from './shape.js';
 
 export const EYE = 0.50;
-const TAU = Math.PI * 2, D2R = Math.PI / 180, UP = [0, 1, 0], LOW = -1.22, HIGH = 0.98, PACE = 1.95, RUSH = 3.2, STEP = 0.70, NEAR = [-6.85, -2.95];
+const TAU = Math.PI * 2, D2R = Math.PI / 180, UP = [0, 1, 0], LOW = -1.22, HIGH = 0.98, PACE = 1.95, RUSH = 3.2, NEAR = [-6.85, -2.95];
 const wrapPi = (a) => a - Math.round(a / TAU) * TAU;
 
 export function createBody(W, S, { snd, reduced, phone, root, act }) {
   const { cam, st } = W, me = { x: 0, y: EYE, z: -6.7, yaw: 0, pitch: 0 }, aim = { ...me }, keys = new Set(), mouse = { x: 0, y: 0 }, nod = { yaw: 0, pitch: 0 }, gyro = { yaw: 0, pitch: 0, h: null, p: 0, q: 0 };
-  let walk = null, drag = null, legs = 0, pace = 0, amp = 0, foot = 0, spin = 0, side = 0, lift = 0, fov = 0, neck = 1, tn = 0.5, fwd = [0, 0, 1], wheel = 0, jumps = 0, turned = 0, focus = 4, ap = 0.10;
+  let walk = null, drag = null, legs = 0, pace = 0, surge = 0, torso = me.yaw, twist = 0, spin = 0, side = 0, lift = 0, fov = 0, neck = 1, tn = 0.5, fwd = [0, 0, 1], wheel = 0, jumps = 0, turned = 0, focus = 4, ap = 0.10;
   // 兩指放大。reach：還要往前幾公尺；veer：往畫面中間的哪一邊；zoom：放大幾倍（zm 慢慢跟上），pin：放大的時候哪一點不動；G：這一次的手勢，from：手勢開始的時候看著哪裡；home：這樣東西本來是從哪個方向看的；back：正要轉回那個方向。auto：按一下「往前走」，就一直走
   let reach = 0, veer = 0, zoom = 1, zm = 1, pin = null, zy = 0, G = null, from = null, home = null, back = null, seen = null, auto = false, stuck = 0, hurry = 1;
   /* on：可以操作了；shot：正在靠近看一樣東西；slow：站在門前（手機轉得多，畫面只動一點）；ride：巷子自己在動，腳先不算；
      heavy：腳有多重；still：停了幾秒；far：一共走了幾公尺；roll：世界轉了多少，是 over（按鈕轉的）加上 turn（手機倒過來、系統又自己轉了畫面，補回去的）；inv：手機倒過來拿；keep：從哪個方向算起；lock：有事情要先回答，手勢先不算；
      aimed、spot、back、leave 由 main.js 接：這一點按下去會做什麼、兩指放大會過去哪裡、退回巷子、離開 */
-  const B = { me, aim, on: false, shot: null, slow: false, ride: false, heavy: 0, still: 0, far: 0, stride: 0, push: 0, over: 0, turn: 0, roll: 0, inv: false, focus: 0, keep: null, felt: false, lock: false, aimed() {}, spot() {}, back() {}, leave() {}, halt() {}, moved: new Set() };
+  const B = { me, aim, on: false, shot: null, slow: false, ride: false, heavy: 0, still: 0, far: 0, push: 0, over: 0, turn: 0, roll: 0, inv: false, focus: 0, keep: null, felt: false, lock: false, aimed() {}, spot() {}, back() {}, leave() {}, halt() {}, moved: new Set() };
   const angle = () => (((screen.orientation?.angle ?? window.orientation ?? 0) % 360) + 360) % 360, wide = () => innerWidth >= 720 && innerWidth > innerHeight * 1.1, tall = () => W.aspect < 0.8;
 
   /* ---------- 走到某個地方、直接換到某個地方 ---------- */
@@ -42,7 +42,7 @@ export function createBody(W, S, { snd, reduced, phone, root, act }) {
   // 把畫面往右推 x、往上推 y（k 是一格轉多少）：東西跟著手指走，所以看的方向相反
   const slide = (x, y, k) => { const c = Math.cos(B.roll), s = Math.sin(B.roll); swing(-(x * c + y * s) * k, -(y * c - x * s) * k); };
   const swing = (y, p) => { for (const o of walk ? [aim, me, walk.a, walk.b] : [aim, me]) { o.yaw += y; o.pitch = clamp(o.pitch + p, LOW, HIGH); } };
-  B.slideBy = (d) => { me.x += d; aim.x += d; };                                                          // 巷子自己靠過來：人沒有走，位置在動
+  B.slideBy = (d) => { me.x += d; aim.x += d; S.me.w.shift(d); };                                                          // 巷子自己靠過來：人沒有走，位置在動
 
   /* ---------- 每一格畫面 ---------- */
   const span = (r) => { const e = cam.eye; let t = 9; if (r[2] > 0.05) t = Math.min(t, (ZW - e[2]) / r[2]); if (r[2] < -0.05) t = Math.min(t, (ZB - e[2]) / r[2]); if (r[1] < -0.05) t = Math.min(t, (GY - e[1]) / r[1]); return clamp(t, 0.6, 9); }, hit = () => (B.shot ? B.shot.d : B.focus || span(fwd));   // 往這個方向看，多遠會碰到牆或地
@@ -53,13 +53,12 @@ export function createBody(W, S, { snd, reduced, phone, root, act }) {
       walk.t = Math.min(1, walk.t + dt / walk.dur); const { a, b, run } = walk, k = run(walk.t), r = run(clamp(walk.t * 1.12)); for (const q of ['x', 'y', 'z']) aim[q] = mix(a[q], b[q], k); for (const q of ['yaw', 'pitch']) aim[q] = mix(a[q], b[q], r);
       if (walk.t >= 1) { const w = walk; walk = null; w.ok(true); }
     } else {
-      pace += (want * (1 - 0.34 * B.heavy) - pace) * (1 - Math.exp(-dt * (glide ? 14 : 7)));
+      const to = want * (1 - 0.34 * B.heavy); if (glide) { pace += (to - pace) * (1 - Math.exp(-dt * 14)); surge = 0; } else { surge += ((to - pace) * 64 - 16 * surge) * dt; pace += surge * dt; }   // 起步、停下都慢慢來，像真的有體重
       if (Math.abs(pace) > 0.015) { const y = me.yaw + nod.yaw + veer; aim.x -= Math.sin(y) * pace * dt; aim.z = clamp(aim.z + Math.cos(y) * pace * dt, Math.min(NEAR[0], z), Math.max(NEAR[1], z)); aim.y += (EYE - aim.y) * (1 - Math.exp(-dt * 4)); me.x += aim.x - x; me.z += aim.z - z; }
     }
-    const dist = Math.hypot(aim.x - x, aim.z - z); B.far += dist; B.stride += dist / (glide ? 1.15 : STEP); B.still = want || walk ? 0 : B.still + dt; amp += ((dist / Math.max(dt, 1e-3) > 0.35 ? (glide ? 0.55 : 1) : 0) - amp) * (1 - Math.exp(-dt * 6));
+    const dist = Math.hypot(aim.x - x, aim.z - z); B.far += dist; B.still = want || walk ? 0 : B.still + dt;
     if (glide && !walk) { reach -= pace * dt; if (Math.abs(reach) < 0.03 || dist < Math.abs(pace) * dt * 0.2) reach = 0; }   // 走到了，或前面是牆
     if (auto) { stuck = B.ride || walk || dist > 0.2 * dt ? 0 : stuck + dt; if (stuck > 1.2 || B.lock) B.halt(); }
-    if (Math.floor(B.stride) !== foot) { foot = Math.floor(B.stride); if (!B.ride) { snd.step((0.5 + 0.35 * B.heavy) * (reduced ? 0.6 : 1)); S.splash(me.x + Math.cos(me.yaw) * (foot % 2 ? 0.1 : -0.1), me.z, 0.8); } }
     // 看：拖曳放手後會滑一下；鍵盤可以轉；手機轉多少，畫面就轉多少
     const turn = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0); if (turn && B.on) aim.yaw += turn * dt * 1.7; if (spin) { aim.yaw += spin * dt; spin *= Math.exp(-dt * 4.2); if (Math.abs(spin) < 0.02) spin = 0; }
     aim.pitch = clamp(aim.pitch, LOW, HIGH); { const k = 1 - Math.exp(-dt * 12); for (const q in me) me[q] += (aim[q] - me[q]) * k; }
@@ -70,15 +69,19 @@ export function createBody(W, S, { snd, reduced, phone, root, act }) {
     { const now = B.shot || B.slow; if (now !== seen) { seen = now; zoom = 1; pin = back = null; } if (!now && zoom > 1 && Math.abs(wrapPi(aim.yaw - zy)) > 0.7) { zoom = 1; pin = null; } const z0 = zm; zm += (zoom - zm) * (reduced ? 1 : 1 - Math.exp(-dt * 18)); if (Math.abs(zm - zoom) < 5e-4) zm = zoom; if (pin && zm !== z0) slide(-pin[0], -pin[1], Math.tan(fov * D2R / 2) * (1 / z0 - 1 / zm)); }
     if (back) { const k = 1 - Math.exp(-dt * 8), y = back.yaw - aim.yaw, p = back.pitch - aim.pitch; swing(y * k, p * k); if (Math.abs(y) + Math.abs(p) < 2e-3) back = null; }
 
+    /* 自己的身體：頭先轉過去，身體跟上，腳自己決定什麼時候踏出去（gait.js）。腳一著地，就有腳步聲和一圈漣漪；鏡頭跟著骨盆起伏 */
+    const yaw = me.yaw + nod.yaw, w = S.me.w, off = w.v > 0.05 ? 0.9 * Math.sin(Math.atan2(-w.vx, w.vz) - yaw) * smooth(0.3, 1.1, w.v) : 0; twist += ((yaw + off - torso) * 30 - 11 * twist) * dt; torso = clamp(torso + twist * dt, yaw - 0.95, yaw + 0.95); Object.assign(S.me, { on: !B.shot || !!B.shot.self, x: me.x, z: me.z, yaw: torso, look: yaw - torso }); w.move(dt, S.me, st.t);   // 斜著走過去的時候，身體朝走的方向轉一點
+    if (w.v > 0.35) for (const f of w.fell) { snd.step((0.5 + 0.35 * B.heavy) * (reduced ? 0.6 : 1)); S.splash(f.x, f.z, 0.8); }
+    const soft = br * mix(0.55, 0.30, clamp(w.v - 2)) * (1 + 0.5 * B.heavy) * Math.min(1, (1.25 / Math.max(w.rate, 1)) ** 2), bob = soft * w.lift;   // 步子越急，晃得越小
+
     /* 鏡頭 */
-    const yaw = me.yaw + nod.yaw, p = me.pitch + nod.pitch + br * Math.sin(st.t * 0.61) * 0.0016, cp = Math.cos(p), bob = br * amp * (0.010 + 0.010 * B.heavy) * Math.sin(B.stride * TAU), ez = 1 - Math.exp(-dt * 4.5);
-    fwd = [-Math.sin(yaw) * cp, Math.sin(p), Math.cos(yaw) * cp]; neck += ((B.shot ? 0 : 1) - neck) * ez; const rt = v3.norm(v3.cross(fwd, UP)), up0 = v3.cross(rt, fwd), sway = br * amp * 0.012 * Math.sin(B.stride * Math.PI);
+    const p = me.pitch + nod.pitch + br * Math.sin(st.t * 0.61) * 0.0016, cp = Math.cos(p), ez = 1 - Math.exp(-dt * 4.5);
+    fwd = [-Math.sin(yaw) * cp, Math.sin(p), Math.cos(yaw) * cp]; neck += ((B.shot ? 0 : 1) - neck) * ez; const rt = v3.norm(v3.cross(fwd, UP)), up0 = v3.cross(rt, fwd), sway = -soft * w.sway;
     cam.eye = v3.add([me.x, me.y + bob + br * Math.sin(st.t * 1.1) * 0.003, me.z], v3.add(v3.mul(fwd, 0.12 * neck), v3.mul(rt, sway + br * Math.sin(st.t * 0.83) * 0.004)));
     const F = B.shot ? B.shot.fov : W.aspect < 0.8 ? 62 : W.aspect < 1.3 ? 55 : 49, has = root.classList.contains('has-panel'); fov = fov ? fov + (F - fov) * ez : F; tn = Math.tan(fov * D2R / 2) / zm;
     side += ((has && wide() ? -0.36 : 0) - side) * ez; lift += ((B.shot && !wide() && has ? clamp(act.offsetHeight / innerHeight, 0, 0.44) : 0) - lift) * ez;
     const vw = m4.look(cam.eye, v3.add(cam.eye, fwd), v3.add(v3.mul(up0, Math.cos(B.roll)), v3.mul(rt, Math.sin(B.roll)))), pr = m4.persp(2 * Math.atan(tn) / D2R, W.aspect, 0.05, 40); pr[8] -= side; pr[9] -= lift; cam.vp = m4.mul(pr, vw);
     cam.right = [vw[0], vw[4], vw[8]]; cam.up = [vw[1], vw[5], vw[9]]; cam.back = [vw[2], vw[6], vw[10]]; Object.assign(cam, { fwd, tn, side, lift }); ap += ((B.shot ? 0.075 : 0.10) - ap) * ez; focus += (hit() - focus) * (1 - Math.exp(-dt * (B.shot ? 6 : 3.5))); cam.ap = ap; cam.fd = focus;   // 引擎每一格會把焦距改回廚房的，這裡再蓋過去
-    Object.assign(S.me, { on: !B.shot || !!B.shot.self, x: me.x, z: me.z, yaw, step: B.stride, amp: amp * (B.ride ? 0 : 1) });
   };
   B.ray = (x, y) => { const nx = (x / innerWidth * 2 - 1 - side) * tn * W.aspect, ny = (1 - y / innerHeight * 2 - lift) * tn; return v3.norm(v3.add(v3.add(v3.mul(cam.right, nx), v3.mul(cam.up, ny)), fwd)); };
 

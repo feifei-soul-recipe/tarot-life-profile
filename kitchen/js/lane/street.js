@@ -8,6 +8,7 @@ import { T } from './story.js';
 import { ZW, ZB, GY, TOP, M0, M1, UNIT, face, blob, tube, rod } from './shape.js';
 import { paintSigns, CELL } from './signs.js';
 import { createProps } from './props.js';
+import { walker, HIP } from './gait.js';
 import { buildBack, buildBlank, upper, UPS, HIGH, VEND, DISPLAY, DIALC, METER, LOST, NET, PARCEL, STOOL, SACK, MIR, PHONE, RICE } from './back.js';
 
 const BASE = './assets/', DX = 4.84, MAIN = M1 - M0;                                           // DX：後門是同一種門，往左搬這麼遠
@@ -53,23 +54,29 @@ void main(){vec3 d=normalize(uF+uX*(vU.x*2.-1.)+uY*(vU.y*2.-1.));float h=max(d.y
 const VS_SKY = 'out vec2 vU;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);vU=p*.5+.5;gl_Position=vec4(p,.999999,1.);}';
 // 透明的傘布：雨珠（貼圖）、一圈白邊，隔著它還看得到後面；反光是巷子的樣子
 const fsCloth = (C) => C + `
-in vec3 vW,vN;in vec2 vU;out vec4 o;uniform float uOnly;uniform mat4 uM;uniform sampler2D tDr;
+in vec3 vW,vN;in vec2 vU;out vec4 o;uniform float uOnly,uOff;uniform mat4 uM;uniform sampler2D tDr;
 void main(){if(uOnly>.5){o=vec4(0.,0.,0.,coc(vW));return;}gO=org(vW.x);vec3 P=LOC(vW),V=normalize(uEye-vW),N=normalize(vN),L;if(dot(N,V)<0.)N=-N;float rr=vU.y,an=vU.x*6.28318,t=fract(vU.x*8.),wr=sin(t*3.14159);vec3 X=normalize(uM[0].xyz),Z=normalize(uM[2].xyz);
  vec3 dr=texture(tDr,vec2(cos(an),sin(an))*rr*1.244).rgb;vec2 n=(dr.xy*2.-1.)*step(uRain,2.);n+=vec2(cos(an+1.57),sin(an+1.57))*(texture(tNo,vec2(vU.x*8.+floor(vU.x*8.)*.37,rr*.22)).r-.5)*.16*rr;vec3 M=normalize(N+(X*n.x+Z*n.y)*.85);
  vec3 st=street(P,L);if(uLbC[4].g>.0005){vec3 q=uLb[4].xyz-vW;st+=uLbC[4]*.5/max(dot(q,q),.05);}float nv=max(dot(M,V),0.),F=.05+.95*pow(1.-nv,4.5),w=dr.b,rim=smoothstep(.955,.985,rr),seam=smoothstep(.030,.012,min(t,1.-t));
  vec3 R=reflect(-V,M),k=around(P,R,.10)*F*1.5+uSky*(.30+1.2*F),tr=refract(-V,-M,.75);k+=st*(.020+.10*pow(max(dot(-V,L),0.),6.))+st*(ggx(M,V,L,.16,.05)+ggx(-M,V,L,.22,.05))*.55;k+=(st*.62*pow(max(dot(normalize(-V+M*.5),L),0.),7.)+uSky*1.6)*w*.55;
- float a=.045+.30*F+.10*w;a=mix(a,.60,rim);a=max(a,seam*.22);k+=(st*.20+uSky)*rim+(st*.05+uSky*.5)*seam;o=vec4(k,a);}`;
-// 走路的人：腿從髖、膝、踝、腳尖彎；大衣的下襬跟著腿擺，垂著的那隻手輕輕晃。原點在兩腳中間的地上，臉朝 +z
+ float a=.045+.30*F+.10*w;a=mix(a,.60,rim);a=max(a,seam*.22);k+=(st*.20+uSky)*rim+(st*.05+uSky*.5)*seam;o=vec4(k,a)*(1.-uOff);}`;
+/* 走路的人（怎麼走在 gait.js）：腿從髖、膝、踝、腳尖彎；骨盆、上半身、頭各轉各的，中間慢慢帶過去；大衣的下襬跟著腿擺，垂著的那隻手從肩膀和手肘擺。
+   原點在兩腳中間的地上，臉朝 +z。uWk：腿是（腳掌要扳平多少, 0, 0, 1）；身體是（下襬扭多少, 肩膀擺多少, 手肘彎多少, 手臂往外開多少；圍巾和頭髮是 -1）。uTw：骨盆、上半身、頭，各比下面那一節多轉多少（弧度） */
 const VS_MAN = `
-in vec3 aP;in vec3 aN;in vec2 aU;in vec4 aC;in float aS;in vec2 aL;uniform mat4 uM,uVP;uniform vec4 uLeg,uWk;out vec3 vW,vN;out vec2 vU,vL;out vec4 vC;out float vS;
+in vec3 aP;in vec3 aN;in vec2 aU;in vec4 aC;in float aS;in vec2 aL;uniform mat4 uM,uVP;uniform vec4 uLeg,uWk;uniform vec3 uTw[3];out vec3 vW,vN;out vec2 vU,vL;out vec4 vC;out float vS;
 void bend(inout vec3 p,inout vec3 n,vec2 c,float a){float s=sin(a),k=cos(a);vec2 q=p.yz-c;p.yz=c+vec2(q.x*k-q.y*s,q.x*s+q.y*k);n.yz=vec2(n.y*k-n.z*s,n.y*s+n.z*k);}
+void lean(inout vec3 p,inout vec3 n,vec2 c,float a){float s=sin(a),k=cos(a);vec2 q=p.xy-c;p.xy=c+vec2(q.x*k-q.y*s,q.x*s+q.y*k);n.xy=vec2(n.x*k-n.y*s,n.x*s+n.y*k);}
+void turn(inout vec3 p,inout vec3 n,vec3 c,vec3 r){float a=length(r);if(a<1e-5)return;vec3 k=r/a;float s=sin(a),t=1.-cos(a);p-=c;p+=cross(k,p)*s+cross(k,cross(k,p))*t+c;n+=cross(k,n)*s+cross(k,cross(k,n))*t;}
 // 大衣的下襬像門簾：從腰掛下來，被腿頂到的那一片整片盪出去，布的長度不變。a 是右後、右前、左後、左前各盪開多少；q 是還沒動之前的位置
 void swing(inout vec3 p,inout vec3 n,vec4 a,vec3 q){float d=.90-q.y;if(d<=0.||aL.x>.01)return;float t=min(d/.18,1.),h=.18*t*t*t*(1.-.5*t)+max(d-.18,0.),x=abs(q.x);vec3 r=clamp(vec3((q.x+.040)/.085,(.09-q.z)/.18,(x-.14)/.12),0.,1.),m=r*r*(3.-2.*r),g=6.*r*(1.-r)/vec3(.085,.18,.12);
  float k=mix(a.z,a.x,m.x),f=mix(a.w,a.y,m.x),e=1.-.5*m.z,o=f*(1.-m.y)-k*m.y,w=sin(o*e),c=cos(o*e),fx=h*c*(((a.y-a.w)*(1.-m.y)-(a.x-a.z)*m.y)*g.x*e-o*.5*g.z*sign(q.x)),fz=1.+h*c*(f+k)*g.y*e;
  p.z+=w*h;p.y+=(1.-c)*h;p.x*=1.-.9*(1.-c)*min(h/.3,1.);n.yz=vec2(n.y*c+n.z*w,n.z*c-n.y*w);n=normalize(vec3(n.x*fz-n.z*fx,n.y*fz,n.z));}
 void main(){vec3 p=aP,n=aN;
- if(uWk.w>.5){float th=.16*smoothstep(.36,.45,p.y);p.x*=1.-th;p.z=mix(p.z,-.016,th);bend(p,n,vec2(.055,.112),uLeg.w*smoothstep(.098,.128,p.z)*smoothstep(.09,.05,p.y));bend(p,n,vec2(.088,-.012),uLeg.z*smoothstep(.150,.085,p.y));bend(p,n,vec2(.462,-.004),uLeg.y*smoothstep(.535,.390,p.y));bend(p,n,vec2(.880,.0),uLeg.x);}
- else{float w=clamp((.93-p.y)/.56,0.,1.);w*=w;p.z+=uWk.x*p.x*w*1.6;p.x+=uWk.y*w*p.z*1.4;swing(p,n,uLeg,aP);bend(p,n,vec2(1.330,-.030),uWk.z*aL.x);}
+ if(uWk.w>.5){float th=.16*smoothstep(.36,.45,p.y);p.x*=1.-th;p.z=mix(p.z,-.016,th);bend(p,n,vec2(.055,.112),uLeg.w*smoothstep(.098,.128,p.z)*smoothstep(.09,.05,p.y));lean(p,n,vec2(0.,.088),-uWk.x*smoothstep(.150,.085,aP.y));
+  bend(p,n,vec2(.088,-.012),uLeg.z*smoothstep(.150,.085,aP.y));bend(p,n,vec2(.462,-.004),uLeg.y*smoothstep(.535,.390,aP.y));bend(p,n,vec2(.880,.0),uLeg.x);}
+ else{float w=clamp((.93-p.y)/.56,0.,1.),c=smoothstep(.95,1.28,p.y);w*=w;p.z-=uWk.x*p.x*w;p.x+=uWk.x*p.z*w;swing(p,n,uLeg,aP);bend(p,n,vec2(1.075,-.012),uWk.z*smoothstep(1.125,1.02,aP.y)*aL.x);bend(p,n,vec2(1.330,-.030),uWk.y*aL.x);lean(p,n,vec2(.165,1.330),max(uWk.w,0.)*aL.x);
+  if(uWk.w>-.5)c=max(max(c,smoothstep(0.,.5,aL.x)),max(smoothstep(.165,.180,-aP.x)*smoothstep(.97,1.01,aP.y),smoothstep(.172,.180,aP.z)*step(.9,aP.y)));     // 兩隻手都跟著肩膀走
+  turn(p,n,vec3(0.,1.45,.03),uTw[2]*smoothstep(1.42,1.50,aP.y));turn(p,n,vec3(0.,1.,0.),uTw[1]*c);turn(p,n,vec3(0.,.88,0.),uTw[0]*smoothstep(.50,.88,aP.y));}
  vec4 w=uM*vec4(p,1.);vW=w.xyz;vN=mat3(uM)*n;vU=aU;vC=aC;vS=aS;vL=vec2(0.);gl_Position=uVP*w;}`;
 // 毛：同一個形狀往外疊很多層，每一層只留下還夠長的那幾根。aS 是毛長（1 = 兩公分），aL 是毛順著哪個方向倒
 const VS_FUR = `
@@ -153,8 +160,8 @@ const FAR = { shutter: 30, crate: 22, lost: 20, leaves: 16, meter: 16, pot: 16, 
 export function createStreet(W, { HAND, reduced }) {
   const { G, use, M, T: tx, nodes, cam, st } = W, { gl } = G;
   /* 整條街現在的樣子，main.js、things.js、loop.js 改這裡的數字：
-     ring：兩頭空的巷子多長（L 是 +x 那一頭）；flip：字左右相反；mir：地面變成鏡子；o：東西打開多少；jig：被碰到的時間；him：前面那個撐傘的人；me：自己（只在倒影裡看得到） */
-  const S = { lit: 0, card: 0, mark: 1, plate: 0, open: 0, shop: 1, away: 0, pull: 0, ring: { L: { len: UNIT, ph: 0 }, R: { len: UNIT, ph: 0 } }, flip: 0, mir: 0, shine: 1, wipe: 0, fog: 0.10, dawn: 0, lamps: 1, vend: 1, o: { shutter: 0, pot: 0, scallion: 0, crate: 0, mail: 0, leaves: 0, needle: 0, lost: 0, meter: 0, parcel: 0, vend: 0, lid: 0, phone: 0, jar: 0 }, jig: {}, me: { on: true, x: 0, z: -6, yaw: 0, step: 0, amp: 0 }, him: { on: false, x: 0, z: -5, yaw: 0, step: 0, amp: 0, a: 0, under: false }, exit: { x: 0, a: 0 }, sha: 0, glow: 0, hand: { p: [0, 0, 0], a: 0 }, food: null, foods: [], spots: [], umbrella: 1, hall: null, mains: [], blanks: [], near: 0 };
+     ring：兩頭空的巷子多長（L 是 +x 那一頭）；flip：字左右相反；mir：地面變成鏡子；o：東西打開多少；jig：被碰到的時間；him：前面那個撐傘的人；me：自己（只在倒影裡看得到）。兩個人只要說站在哪裡（x、z）、朝哪裡（yaw），腳自己會走（w，在 gait.js）；look 是頭比身體多轉多少，a 是看得多清楚 */
+  const S = { lit: 0, card: 0, mark: 1, plate: 0, open: 0, shop: 1, away: 0, pull: 0, ring: { L: { len: UNIT, ph: 0 }, R: { len: UNIT, ph: 0 } }, flip: 0, mir: 0, shine: 1, wipe: 0, fog: 0.10, dawn: 0, lamps: 1, vend: 1, o: { shutter: 0, pot: 0, scallion: 0, crate: 0, mail: 0, leaves: 0, tomato: 0, needle: 0, lost: 0, meter: 0, parcel: 0, vend: 0, lid: 0, phone: 0, jar: 0 }, jig: {}, me: { on: true, x: 0, z: -6, yaw: 0, look: 0, w: walker() }, him: { on: false, x: 0, z: -5, yaw: 0, a: 0, under: false, w: walker() }, exit: { x: 0, a: 0 }, sha: 0, glow: 0, hand: { p: [0, 0, 0], a: 0 }, food: null, foods: [], spots: [], umbrella: 1, hall: null, mains: [], blanks: [], near: 0 };
   const paint = (w, h, f, o) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return G.texImage(c, { wrap: false, ...o }); };
   const serif = '"Noto Serif TC",serif', sans = '"Noto Sans TC",sans-serif'; let tex = {}, mesh = {}, own = {}, room = null, man = null, kitty = null;
 
@@ -183,7 +190,8 @@ export function createStreet(W, { HAND, reduced }) {
   /* ---------- 會動的東西：打開多少（o）、被碰到之後晃幾下（jig） ---------- */
   const O = (k) => S.o[k] || 0, J = (k, f = 11, d = 2.2) => { const t = st.t - (S.jig[k] ?? -99); return t < 4 ? Math.exp(-d * t) * Math.sin(t * f) : 0; };
   const MOVE = {
-    shutter: () => at(0, 0.46 * O('shutter') + 0.012 * J('shutter', 26, 5)), pot: () => turn([0.93, GY, -2.07], ang(17 * O('pot') + 3 * J('pot'))), scallion: () => turn([-0.915, GY + 0.25, -2.13], ang(26 * O('scallion') + 5 * J('scallion'))), crate: () => turn([5.98, GY + 0.40, -1.98], ang(30 * O('crate') + 2 * J('crate'))), mailid: () => turn([MAIL[0], MAIL[1] + 0.106, ZW], ang(66 * O('mail') + 6 * J('mail'))), leaves: () => turn([PLANT[0], GY + 0.20, PLANT[2]], ang(16 * O('leaves'), 0, -30 * O('leaves') + 6 * J('leaves'))),
+    shutter: () => at(0, 0.46 * O('shutter') + 0.012 * J('shutter', 26, 5)), pot: () => { const k = O('pot'); return mul(at(-0.10 * k, 0, -0.25 * k), turn([0.93, GY, -2.16], quat.mul(ang(5 * Math.sin(3.1416 * k) + 2 * J('pot', 9, 3)), ang(0, 38 * k)))); }, scallion: () => turn([-0.915, GY + 0.045, -2.092], ang(19 * O('scallion') + 2 * Math.abs(J('scallion')))), crate: () => turn([5.98, GY + 0.40, -1.98], ang(30 * O('crate') + 2 * J('crate'))), mailid: () => turn([MAIL[0], MAIL[1] + 0.106, ZW], ang(66 * O('mail') + 6 * J('mail'))), leavesL: () => turn([PLANT[0] - 0.012, GY + 0.20, PLANT[2]], ang(0, 0, 27 * O('leaves') + 5 * J('leaves'))), leavesR: () => turn([PLANT[0] + 0.012, GY + 0.20, PLANT[2]], ang(0, 0, -29 * O('leaves') + 5 * J('leaves', 9))),
+    tomatoL: () => turn([4.300, 0.2, -7.731], ang(0, 74 * O('tomato') + 7 * J('tomato'))), tomatoR: () => turn([4.640, 0.2, -7.731], ang(0, -74 * O('tomato') - 7 * J('tomato', 9))),
     net: () => m4.trs(NET, ang(0, 0, 9 * J('net', 6, 1)), 1), needle: () => m4.trs(DIALC, ang(0, 0, -62 * O('needle') - 14 * J('needle', 15, 3)), 1), lost: () => m4.trs([(LOST[0] + LOST[1]) / 2, LOST[3], ZB + 0.006], ang(-74 * O('lost') - 5 * Math.abs(J('lost'))), 1), meter: () => m4.trs([METER[0] + 0.005, METER[1] + 0.005, ZB + 0.137], ang(0, -112 * O('meter') - 3 * Math.abs(J('meter')), 0), 1),
     flapA: () => m4.trs([PARCEL[0], PARCEL[1] + 0.25, PARCEL[2] + 0.15], ang(118 * O('parcel') + 1.5), 1), flapB: () => m4.trs([PARCEL[0], PARCEL[1] + 0.249, PARCEL[2] - 0.15], ang(-112 * O('parcel') - 1), 1), flap: () => m4.trs([(VEND[0] + VEND[1]) / 2, -0.602, VEND[2] - 0.014], ang(66 * O('vend')), 1), lid: () => m4.trs([STOOL[0] - 0.045 - 0.075 * O('lid'), GY + 0.5575 + 0.05 * Math.sin(Math.min(1, O('lid')) * 3.14) - 0.0955 * O('lid'), STOOL[2] + 0.055 * O('lid')], ang(0, 40 * O('lid'), 0), 1),
   };
@@ -202,29 +210,28 @@ export function createStreet(W, { HAND, reduced }) {
   };
   S.org = (x) => (x > M1 + S.ring.L.len / 2 ? S.mains[1] : x < M0 - S.ring.R.len / 2 ? S.mains[2] : 0);
   // 所有「在巷子裡某個地方」的東西一起搬
-  const rips = [0, 1, 2, 3].map(() => ({ x: 0, z: 0, t: -9, a: 0 })); let ri = 0;
-  S.splash = (x, z, a = 1) => { rips[ri] = { x, z, t: st.t, a }; ri = (ri + 1) % 4; };
-  S.shift = (d) => { for (const r of rips) r.x += d; S.him.x += d; S.exit.x += d; S.hand.p = [S.hand.p[0] + d, S.hand.p[1], S.hand.p[2]]; if (S.food) S.food.p[0] += d; S.moved?.(d); };
+  const rips = [0, 1, 2, 3, 4, 5].map(() => ({ x: 0, z: 0, t: -9, a: 0 })), left = (r) => r.a * Math.max(0, 1 - (st.t - r.t) / 1.8);
+  S.splash = (x, z, a = 1) => { const r = rips.reduce((p, q) => (left(q) < left(p) ? q : p)); if (left(r) < a * 0.5) Object.assign(r, { x, z, t: st.t, a }); };          // 一次六圈，用掉快要散掉的那一圈
+  S.shift = (d) => { for (const r of rips) r.x += d; S.him.x += d; S.him.w.shift(d); S.me.w.shift(d); S.exit.x += d; S.hand.p = [S.hand.p[0] + d, S.hand.p[1], S.hand.p[2]]; if (S.food) S.food.p[0] += d; S.moved?.(d); };
   // 走過空巷的一半，就換成以下一段為原點；回傳座標要搬多少
   S.wrap = (x, fresh = () => ({ len: UNIT, ph: 0 })) => { const { L, R } = S.ring; let d = 0; if (x > M1 + L.len / 2) { d = -(MAIN + L.len); S.ring = { L: fresh(1), R: { len: L.len, ph: mod(-(L.ph + L.len), UNIT) } }; } else if (x < M0 - R.len / 2) { d = MAIN + R.len; S.ring = { R: fresh(-1), L: { len: R.len, ph: mod(-(R.ph + R.len), UNIT) } }; } if (d) { layout(); S.shift(d); } return d; };
   layout();
   const props = createProps(W, { move: { ...Object.fromEntries(Object.keys(MOVE).map((k) => [k, (x) => mul(at(x), MOVE[k]())])), handset: phoneM, booth: (x) => at(x + PHONE[0], 0, ZB) }, seen });
-  /* ---------- 人和傘 ----------
-     走一步是半圈：髖、膝、踝、腳尖各彎幾度，照真的走路的樣子；身體的高低是算出來的，站著的那隻腳剛好踩在地上 */
-  const curve = (k) => (t) => { t = mod(t, 1); let i = 0; while (k[i + 1][0] < t) i++; const [a, p] = k[i], [b, q] = k[i + 1]; return mix(p, q, smooth(0, 1, (t - a) / (b - a))); };
-  const GAIT = [curve([[0, 23], [0.12, 18], [0.32, 1], [0.52, -19], [0.62, -13], [0.78, 16], [0.90, 25], [1, 23]]), curve([[0, 4], [0.14, 15], [0.40, 4], [0.52, 10], [0.72, 56], [0.94, 4], [1, 4]]), curve([[0, 1], [0.08, -5], [0.42, 9], [0.52, 4], [0.63, -16], [0.80, 1], [1, 1]]), curve([[0, 0], [0.42, 0], [0.58, 24], [0.68, 0], [1, 0]])];
-  const legs = (o, side) => GAIT.map((f, i) => f(o.step / 2 + (side > 0 ? 0 : 0.5)) * o.amp / DEG * (i === 1 ? 1 : -1)), foot = ([h, k, a]) => { let low = 9; for (const z0 of [-0.07, 0.11, 0.17]) { let y = 0, z = z0; for (const [cy, cz, r] of [[0.088, -0.012, a], [0.462, -0.004, k], [0.880, 0, h]]) { const p = y - cy, q = z - cz, s = Math.sin(r), c = Math.cos(r); y = cy + p * c - q * s; z = cz + p * s + q * c; } low = Math.min(low, y); } return low; };
-  // 大衣被腿頂開多少：從腰往下看，布的長度以內，腿最突出的是哪一點。腿收回去以後，布照重力慢半拍才落回來，所以也看前幾刻的腿
-  const reach = ([h, k], back) => { let best = -1; const sh = Math.sin(h), ch = Math.cos(h); for (let y0 = 0.56; y0 > 0.21; y0 -= 0.02) { const w = k * smooth(0.535, 0.39, y0), s = Math.sin(w), c = Math.cos(w), a = y0 - 0.462, b = back ? -0.067 - 0.0455 * y0 : 0.068, y = a * c - b * s - 0.418, z = a * s + b * c - 0.004, dy = -0.07 - y * ch + z * sh, dz = y * sh + z * ch, q = back ? -0.101 - dz : dz - 0.138; best = Math.max(best, Math.atan2(q, Math.max(dy, 0.02)) - Math.max(0, Math.hypot(dy, q) - 0.482) * 9); } return best; };
-  const FALL = [1, 0.96, 0.87, 0.72, 0.52, 0.27], flare = (o) => [1, -1].flatMap((side) => { const L = FALL.map((w, i) => legs({ step: o.step - i * 0.08, amp: o.amp }, side)); return [true, false].map((back) => { const x = Math.max(...L.map((l, i) => { const r = reach(l, back); return r * (r > 0 ? FALL[i] : 1 + i); })) + 0.055; return (x + Math.sqrt(x * x + 0.0012)) / 2; }); });
+  /* ---------- 人和傘 ---------- */
+  // 繞著一點轉：r 是轉軸，長度是轉多少（弧度）。跟 VS_MAN 的 turn 一樣，傘要知道手在哪裡
+  const spin = (p, c, r) => { const a = v3.len(r); if (a < 1e-5) return p; const k = v3.mul(r, 1 / a), q = v3.sub(p, c), u = v3.cross(k, q); return v3.add(c, v3.add(q, v3.add(v3.mul(u, Math.sin(a)), v3.mul(v3.cross(k, u), 1 - Math.cos(a))))); };
+  const HELD = [-0.124, 1.185, 0.24];                                          // 握著傘柄的那隻手
   const person = (kit, u, o, v) => {
-    if (!man) return; const slim = v.self || v3.len(v3.sub(v.eye, [o.x, v.eye[1], o.z])) > 4, A = legs(o, 1), B = legs(o, -1), bob = -Math.min(foot(A), foot(B)), M = m4.trs([o.x, GY + bob, o.z], ang(0, -o.yaw * DEG), 1), sw = Math.sin(-A[0]) / Math.sin(0.4), t = st.t;
-    const p = use('hMan'), part = (n, m, w, l = [0, 0, 0, 0]) => { const q = man[n], k = tx[q.tex]; if (k) { p.set({ uM: m, uWk: w, uLeg: l, tA: k.a, tN: k.n, uRg: n === 'man' || n === 'leg' ? 1.25 : 1.1 }); if (slim && q.mesh.far) q.mesh.draw(...q.mesh.far); else q.mesh.draw(0, q.g.base); } }; p.set({ ...u, tG: kit.lane, uBk: 1, uNS: 1, uMetal: 0 });
-    const w = [0.10 * sw + 0.006 * Math.sin(t * 1.1), 0.05 * sw, 0.15 * sw + 0.012 * Math.sin(t * 0.9), 0]; part('man', M, w, flare(o)); part('scarf', M, [0, 0, 0, 0]); part('hair', M, [0, 0, 0, 0]); part('leg', mul(M, at(0.088)), [0, 0, 0, 1], A); part('leg', mul(M, m4.trs([-0.088, 0, 0], [0, 0, 0, 1], [-1, 1, 1])), [0, 0, 0, 1], B);
-    o.top = mul(m4.trs([o.x, bob, o.z], ang(0, 180 - o.yaw * DEG), 1), m4.trs([0.070, 0.735, -0.155], ang(11.5, 0, 3.7), 1)); bones(kit, u, o.top);
+    const g = o.w; if (!man) return; if (!g.live) g.move(0, o, st.t); const slim = v.self || v3.len(v3.sub(v.eye, [o.x, v.eye[1], o.z])) > 4, { root: r, chest: c, head: h } = g, M = m4.trs([r.x, GY + r.y - HIP, r.z], ang(0, -r.yaw * DEG), 1), off = 1 - clamp(o.a ?? 1);
+    const tw = [[r.pitch, 0, r.list], [c.pitch - r.pitch, r.yaw - c.yaw, c.roll - r.list], [h.pitch - c.pitch, c.yaw - h.yaw, h.roll - c.roll]];
+    const p = use('hMan'), part = (n, m, w, l = [0, 0, 0, 0]) => { const q = man[n], k = tx[q.tex]; if (k) { p.set({ uM: m, uWk: w, uLeg: l, tA: k.a, tN: k.n, uRg: n === 'man' || n === 'leg' ? 1.25 : 1.1 }); if (slim && q.mesh.far) q.mesh.draw(...q.mesh.far); else q.mesh.draw(0, q.g.base); } }; p.set({ ...u, tG: kit.lane, uBk: 1, uNS: 1, uMetal: 0, uTw: new Float32Array(tw.flat()), uOff: off });
+    const hem = -0.6 * (r.yaw - o.yaw) + 0.006 * Math.sin(st.t * 1.1); part('man', M, [hem, ...g.arm], g.flare()); part('scarf', M, [0, 0, 0, -1]); part('hair', M, [0, 0, 0, -1]);
+    g.feet.forEach((f, i) => part('leg', mul(m4.trs([f.h[0], GY + f.h[1], f.h[2]], quat.mul(ang(0, -f.yaw * DEG), ang(0, 0, f.roll * DEG)), 1), m4.trs([0, -HIP, 0], [0, 0, 0, 1], i ? [-1, 1, 1] : 1)), [i ? -f.roll : f.roll, 0, 0, 1], f.a));
+    // 傘：手到哪裡就到哪裡，傘面自己慢半拍
+    const at0 = m4.pt(M, spin(spin(HELD, [0, 1, 0], tw[1]), [0, 0.88, 0], tw[0])).slice(0, 3), e = g.umb; o.top = mul(m4.trs(at0, quat.mul(ang(0, -mix(o.yaw, c.yaw, 0.5) * DEG), ang(e.pitch, 0, e.roll)), 1), m4.trs([0.054, 0.570, -0.085], quat.mul(ang(0, 180), ang(11.5, 0, 3.7)), 1)); if (off < 0.5) bones(kit, u, o.top);
   };
   const bones = (kit, u, m) => { if (man) { const p = use('out'); p.set({ ...u, tG: kit.lane, tP: tex.atlas, tK: tex.atlas, uM: m }); man.frame.mesh.draw(); } };
-  const cloth = (u, m) => { if (man) { use('hCloth').set({ uOnly: 0, ...u, uM: m, tDr: man.drops }); man.cloth.mesh.draw(); } };
+  const cloth = (u, m, off = 0) => { if (man) { use('hCloth').set({ uOnly: 0, ...u, uM: m, tDr: man.drops, uOff: off }); man.cloth.mesh.draw(); } };
   // 自己頭上的傘：抬頭才看得到
   const mine = () => { const f = cam.fwd || [0, 0, 1], l = Math.hypot(f[0], f[2]) || 1, yaw = Math.atan2(-f[0], f[2]); return m4.trs([cam.eye[0] + (f[0] * 0.06 - f[2] * 0.18) / l, cam.eye[1] + 0.35, cam.eye[2] + (f[2] * 0.06 + f[0] * 0.18) / l], quat.mul(ang(0, 180 - yaw * DEG), ang(5, 0, 2)), 0.95); };   // 傘柄在右手邊，不擋住前面
   /* 貓：身體會呼吸，頭跟著你轉，眼睛會眨。離得越近，毛疊越多層 */
@@ -267,7 +274,7 @@ export function createStreet(W, { HAND, reduced }) {
   const FLIP = new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 2 * GY, 0, 1]);
   const into = (t, f) => { gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.viewport(0, 0, t.w, t.h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); f(); };
   const skyRays = (y = 1) => { const f = cam.fwd || v3.mul(cam.back, -1), n = cam.tn || 0.5, a = W.aspect, s = cam.side || 0, l = cam.lift || 0, k = (v) => [v[0], v[1] * y, v[2]]; return { uF: k(v3.mad(v3.mad(f, cam.right, -s * n * a), cam.up, -l * n)), uX: k(v3.mul(cam.right, n * a)), uY: k(v3.mul(cam.up, n)) }; };
-  const cloths = (u, self) => { gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); if (S.him.on && S.him.a > 0.02 && S.him.top && (self || !S.him.under)) { cloth(u, S.him.top); if (!self) { gl.disable(gl.BLEND); gl.colorMask(false, false, false, true); cloth({ ...u, uOnly: 1 }, S.him.top); gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); } } if (self && S.me.on && S.me.top) cloth(u, S.me.top); };
+  const cloths = (u, self) => { gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); if (S.him.on && S.him.a > 0.02 && S.him.top && (self || !S.him.under)) { cloth(u, S.him.top, 1 - clamp(S.him.a)); if (!self && S.him.a > 0.5) { gl.disable(gl.BLEND); gl.colorMask(false, false, false, true); cloth({ ...u, uOnly: 1 }, S.him.top); gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); } } if (self && S.me.on && S.me.top) cloth(u, S.me.top); };
   const mirror = (kit, common) => {
     for (const o of trash.splice(0)) { gl.deleteTexture(o.tex); gl.deleteFramebuffer(o.fb); gl.deleteRenderbuffer(o.rb); }   // 換過大小的，上一格還在用，這一格才刪
     const tn = cam.tn || 0.5, up = cam.up[1], f = (cam.fwd || [0, 0, 0])[1]; mv.n++;
@@ -316,7 +323,7 @@ export function createStreet(W, { HAND, reduced }) {
       const ph = S.blanks.map((b) => b.c + PHONE[0]).sort((p, q) => Math.abs(p - e[0]) - Math.abs(q - e[0]))[0] ?? 99, h = S.hand, ex = S.exit, man = (o, r, k) => [o.x, o.z, r, k], dw = S.dawn, col = (p, q) => v3.mix(p, q, dw), s0 = X.street * (1 + st.flash * 5);
       return { uRs: new Float32Array([DX - 0.235, DX + 0.355, 0.006, 1.002, ...SHOPW, SHOPD[0] + 0.09, SHOPD[1] - 0.09, -0.42, 1.05]), uGs: new Float32Array([...v3.add(cold, warm), ...sh, ...v3.mul(sh, 0.75)]), uRo: DISPLAY, uZo: VEND[2] - 0.014, uGo: v3.mul([0.86, 0.96, 1.0], 2.1 * S.vend),
         uLb: new Float32Array([LAMP[0], LAMP[1] + 0.02, LAMP[2], 1, -2.62, 1.00, ZW - 0.185, 1, ph, 0.86, ZB + 0.20, 1, ...h.p, 0, ex.x, 0.75, -4.9, 0, RICE[0], RICE[1] - 0.02, RICE[2], 1, -5.4, 1.89, ZW - 0.40, 0]), uLbC: new Float32Array([...lb, 0.20, 0.125, 0.062, 0.115, 0.150, 0.165, ...v3.mul([1, 0.82, 0.62], h.a), ...v3.mul([1, 0.88, 0.72], ex.a * 7), 0.62, 0.40, 0.21, ...v3.mul([1, 0.80, 0.55], 0.05 + 0.10 * S.shop)]),
-        uMk: new Float32Array([...mk, ...more]), uPud: PUD, uCard: S.card, tC: tex.card, uLit: S.lit, uOr: [M0 - S.ring.R.len / 2, M1 + S.ring.L.len / 2, S.mains[1], S.mains[2]], uStL: lamps, uStP: [0, 3.5, -5.4], uRp: new Float32Array(rips.flatMap((r) => { const t = st.t - r.t; return [r.x, r.z, t, t < 1.8 ? r.a * (1 - t / 1.8) : 0]; })), uMan: new Float32Array([...man(S.me, 0.24, S.me.on ? 0.40 : 0), ...man(S.him, 0.24, S.him.on && !S.him.under ? 0.45 * S.him.a : 0), ...(S.food ? [S.food.p[0], S.food.p[2], 0.12, 0] : [0, 0, 1, 0])]), uSha: [S.me.x, S.me.z, S.exit.x > S.me.x ? -6 : 6, S.sha],
+        uMk: new Float32Array([...mk, ...more]), uPud: PUD, uCard: S.card, tC: tex.card, uLit: S.lit, uOr: [M0 - S.ring.R.len / 2, M1 + S.ring.L.len / 2, S.mains[1], S.mains[2]], uStL: lamps, uStP: [0, 3.5, -5.4], uRp: new Float32Array(rips.flatMap((r) => { const t = st.t - r.t; return [r.x, r.z, t, t < 1.8 ? r.a * (1 - t / 1.8) : 0]; })), uMan: new Float32Array([...man(S.me, 0.24, S.me.on ? 0.40 : 0), ...man(S.him, 0.24, S.him.on && !S.him.under ? 0.45 * S.him.a : 0), 0.93 - 0.10 * O('pot') + S.org(e[0]), -2.16 - 0.25 * O('pot'), 0.15, 0.55 * smooth(0, 0.4, O('pot'))]), uSha: [S.me.x, S.me.z, S.exit.x > S.me.x ? -6 : 6, S.sha],
         uMist: [...col([0.0125, 0.0185, 0.0265], [0.165, 0.185, 0.225]), S.fog], uSky: v3.mul(col([0.040, 0.062, 0.088], [0.340, 0.380, 0.470]), s0), uZen: col([0.020, 0.022, 0.030], [0.230, 0.250, 0.310]), uCut: [-1e4, 1e4], uSe: [M0, 1 / MAIN, 0, 0], uBk: 0, tEv: tex.env || tex.none, tSh: tex.touch || tex.full, tD: tex.grit || tex.flat, uFlp: 0, uMir: S.mir, uShine: S.shine, uOn: 1, uKeep: -9, uNear: 0, uX0: 0, uWipe: [-0.93, 0.60, 0.235, S.wipe], uVPr: cam.vp, tRf: RF ? RF.tex : tx.noise };
     },
     mirror,
@@ -337,6 +344,6 @@ export function createStreet(W, { HAND, reduced }) {
     },
   };
   // 貓：頭跟著你，偶爾慢慢眨眼；被摸的時候看向牠想帶你去的那扇門
-  S.step = (dt) => { layout(); const g = S.gaze || [cam.eye[0] - S.org(cam.eye[0]), cam.eye[1], cam.eye[2]], d = v3.sub(g, hub), y = clamp(Math.atan2(-d[0], -d[2]) * DEG, -78, 78), x = clamp(Math.atan2(d[1], Math.hypot(d[0], d[2])) * DEG, -25, 28); head = quat.slerp(head, ang(x, y), reduced ? 1 : 1 - Math.exp(-dt * 2.4)); blink -= dt; if (blink < 0) blink = 3 + Math.random() * 4; };
+  S.step = (dt) => { layout(); if (S.him.on) { S.him.w.move(dt, S.him, st.t); if (!S.him.under && S.him.a > 0.5) for (const f of S.him.w.fell) S.splash(f.x, f.z, 0.55 * Math.min(1, f.k)); } const g = S.gaze || [cam.eye[0] - S.org(cam.eye[0]), cam.eye[1], cam.eye[2]], d = v3.sub(g, hub), y = clamp(Math.atan2(-d[0], -d[2]) * DEG, -78, 78), x = clamp(Math.atan2(d[1], Math.hypot(d[0], d[2])) * DEG, -25, 28); head = quat.slerp(head, ang(x, y), reduced ? 1 : 1 - Math.exp(-dt * 2.4)); blink -= dt; if (blink < 0) blink = 3 + Math.random() * 4; };
   S.debug = () => ({ RF, MV, mv }); S.cat = hub; return S;
 }

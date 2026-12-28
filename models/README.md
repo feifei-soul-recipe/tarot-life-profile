@@ -27,10 +27,16 @@ python pack.py thin ../kitchen/assets/m vend                     # 5. 壓縮，�
 
 ```
 node tools/dump.js geo && python tools/touch.py geo ../kitchen/assets/t/lane_touch.webp     # 接觸陰影
-python tools/walk.py 結果.png                                      # 撐傘的人走一圈，腿有沒有從大衣穿出來（改了大衣、腿、走法之後跑一次）
-python tools/handwalk.py ../kitchen/assets/m/man.json hand.npz     # 撐傘的人走一圈，垂著的手有沒有插進大衣
 node tools/env.js env && python tools/env.py env ../kitchen/assets/t/lane_env.webp          # 金屬和水面映出來的四周
 python tools/grit.py out && cp out/grit.jpg ../kitchen/assets/t/lane_grit.jpg                 # 地上的小石子、砂粒、氣孔
+```
+
+有三個檔案，重烤以後還要多一步。都只搬動或調色，不改形狀：
+
+```
+python warmshelf.py vend.json 新的.json                                                          # 販賣機下排是溫的，那一格的光調暖
+python boxsplit.py front.json 新的.json front scallion -1.25,-0.99,-2.45 -.60,-.69,-2.04         # 22 號門口的蔥盆拆成一組，才能整盆抬起來
+python leafsplit.py plants.json 新的.json                                                        # 葉子拆成左右兩半，才能往兩邊撥開
 ```
 
 撐傘的人從 `man.py` 重做的話，後面還要照順序補三步（每一步都從沒補過的檔案開始，不要重複跑）：
@@ -40,6 +46,20 @@ python hairfix.py man.json 1.json                                    # 頭髮
 python handfix.py 1.json man_a.webp 2.json hand.npz                  # 手、袖口
 python coatfix.py man_a.webp 新的_a.webp man_n.jpg 新的_n.jpg hand.npz  # 貼圖
 ```
+
+## 走路
+
+人怎麼走，是 `kitchen/js/lane/gait.js` 即時算的，沒有動作檔。腳踩下去就釘在地上，身體從腳上面過去，膝蓋和腳踝再從腳的位置往回算。`walk/` 裡是檢查和調整它的工具，讀的就是網站上那一份：
+
+```
+cd walk
+node check.mjs                                   # 走得順不順：腳有沒有滑、身體有沒有抖。各種速度、起步、停下、轉身、繞圈
+node tune.mjs                                    # 髖、膝、踝跟真人的步態差幾度。tune.mjs tune 45 1 會自己試四十五秒，找更接近的數字
+node curve.mjs 1.3                               # 用這個速度走一圈，角度一格一格印出來
+node poses.mjs poses.json && python coat.py poses.json ../../kitchen/assets/m/man.json 結果.png     # 腿有沒有從大衣穿出來，垂著的手有沒有插進大衣
+```
+
+最後兩個快得不像走路的（滑行、橫著走）只有自己的倒影會用到，`check.mjs` 對它們比較寬。改了大衣、腿、`gait.js` 或 `street.js` 裡的 `VS_MAN`，最後一行要重跑一次。
 
 `tools/` 裡的 `.js` 會開 `http://localhost:8000/kitchen/lane.html`，要先在專案根目錄開一個小伺服器。
 
@@ -63,6 +83,8 @@ python coatfix.py man_a.webp 新的_a.webp man_n.jpg 新的_n.jpg hand.npz  # �
 | `facade.py` `gap.py` | facade、gap、win、gas | 對面牆上的東西、鐵窗、瓦斯桶、空巷那一節 |
 | `ours.py` `door.py` `front.py` | ours、door22、front | 我們這一側、22 號門口（第二夜也用） |
 | `leafs.py` `leafkit.py` | plants | 葉子 |
+| `boxsplit.py` `leafsplit.py` | front、plants | 把要自己動的部分從同一組模型裡拆出來 |
+| `warmshelf.py` | vend | 販賣機下排的暖光 |
 | `bike.py` | bike | 腳踏車 |
 | `high.py` | high | 樓上的窗、水塔、路燈、天線 |
 | `books.py` | shopf、shopr | 書店的門面和裡面。裡面的光先算好在貼圖裡 |

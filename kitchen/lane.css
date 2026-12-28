@@ -60,7 +60,11 @@
 .place .first { margin-top: 4px; font: 400 15px/1.6 var(--sans); color: var(--soft); }
 .place h2.big { line-height: 1.6; }
 .place .row { margin-top: 12px; }
-@media (max-width: 480px) { .row.moods { max-width: 264px; margin-inline: auto; } }        /* 五個心情：三個一行、兩個一行 */
+/* 十種心情：跟櫥窗一樣排成兩排，一排五個，不換行 */
+.row.moods { flex-wrap: nowrap; gap: 0 clamp(4px, 1.6vw, 8px); }
+.row.moods + .row.moods { margin-top: 8px; }
+.row.moods .chip { min-width: 44px; padding: 8px clamp(8px, 2.7vw, 14px); font-size: clamp(14px, 3.9vw, 16px); white-space: nowrap; }
+.row.warm .chip { border-color: rgba(233, 178, 104, .62); color: #ffe6c2; }
 /* 巷口的鎖：六個圈，等六樣材料 */
 .six { display: flex; justify-content: center; gap: 8px; margin: 14px 0 6px; }
 .six span { display: grid; place-content: center; width: 50px; height: 50px; border: 1px dashed rgba(248, 244, 239, .46); border-radius: 50%; font: 500 13px/1.25 var(--sans); text-align: center; word-break: break-all; padding: 0 9px; transition: border-color .4s, background .4s; }
