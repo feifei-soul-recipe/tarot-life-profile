@@ -114,6 +114,18 @@ export function createGL(canvas) {
   return G;
 }
 
+/* 頭髮：檔案裡是一根一根的線，這裡把每根變成一條細帶子，寬的那一面朝向看的人。法線的位置放的是髮絲的走向；比畫面一個點還細的，寬度補到一個點、亮度照比例減淡。顏色四格：深淺、減淡多少、被燈照到多少（事先算好的）、裡外 */
+export function strands(h, eye) {
+  const s = atob(h.b), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const { n, k } = h, m = n * k, q = new Uint16Array(a.buffer, 0, m * 3), P = new Float32Array(m * 6), N = new Float32Array(m * 6), U = new Float32Array(m * 4), C = new Uint8Array(m * 8), I = new Uint32Array(n * (k - 1) * 6), at = (i) => [0, 1, 2].map((c) => q[i * 3 + c] / 65535 * h.sz[c] + h.lo[c]); let o = 0;
+  for (let s = 0; s < n; s++) for (let j = 0; j < k; j++) {
+    const i = s * k + j, p = at(i), t = v3.norm(v3.sub(at(Math.min(i + 1, s * k + k - 1)), at(Math.max(i - 1, s * k)))), b = v3.norm(v3.cross(t, v3.sub(eye, p))), u = j / (k - 1), w0 = a[m * 8 + s] * 1e-5 * (u < 0.1 ? 0.7 + u * 3 : u > 0.6 ? mix(1, 0.25, (u - 0.6) / 0.4) : 1), w = Math.max(w0, 0.00042);
+    for (const e of [0, 1]) { const d = i * 2 + e; P.set(v3.mad(p, b, e ? w : -w), d * 3); N.set(t, d * 3); U[d * 2] = e * 2 - 1; U[d * 2 + 1] = u; C[d * 4] = a[m * 8 + n + s]; C[d * 4 + 1] = Math.round(255 * w0 / w); C[d * 4 + 2] = a[m * 7 + i]; C[d * 4 + 3] = a[m * 6 + i]; }
+    if (j < k - 1) { const d = i * 2; I.set([d, d + 1, d + 2, d + 1, d + 3, d + 2], o); o += 6; }
+  }
+  return { P, N, U, C, I };
+}
+
 /* 讀取 assets/m/*.json：16 位元量化的幾何 */
 export function decodeModel(j) {
   const s = atob(j.b), n = s.length, a = new Uint8Array(n); for (let i = 0; i < n; i++) a[i] = s.charCodeAt(i);
