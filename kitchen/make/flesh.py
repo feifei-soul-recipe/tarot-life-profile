@@ -104,8 +104,9 @@ def bake(M,V,N,T,A,look,name,size=1024,sss=.40,ns=.9,q=(90,90),tag=None):
     print('   貼圖',w,h,[os.path.getsize(o+name+x)//1024 for x in('_a.webp','_n.jpg')],'KB'); M.add(V,N,T,uv,(1,1,1),A,'own',sss); return M
 
 # ==================== 皮膚的樣子 ====================
+TONE=.66                     # 臉用的皮膚貼圖平均亮度是 .63，會再乘一次；手的膚色直接烘進貼圖，要自己乘，不然手會比臉白
 SKIN=np.array((.62,.40,.29)); NAIL=np.array((.70,.450,.355))
-def skin_look(digits,frame,veins=(),mcp=(),tone=1.,wrist=None,soft=1.):
+def skin_look(digits,frame,veins=(),mcp=(),tone=TONE,wrist=None,soft=1.):
     """digits：手指；frame(p) → 手自己的座標（往大拇指、往指尖、往手背），原點在指節那一排的中間；veins：手背上的血管（那個座標裡的折線）；mcp：四個指節的位置"""
     def look(p,n,tag):
         q=frame(p); nb=frame(p+n*.001)-q; back=sm(.15,.60,nb[:,2]/.001); h=np.zeros(len(p)); cr=np.zeros(len(p)); red=np.zeros(len(p)); nail=np.zeros(len(p)); NA=np.zeros(len(p)); NB=np.zeros(len(p)); fg=np.zeros(len(p)); near=np.full(len(p),9.); who=np.zeros(len(p),int); al_=np.full((len(digits),len(p)),9.); far_=np.zeros(len(p))

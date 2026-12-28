@@ -154,7 +154,6 @@ frame=lambda p:(lambda q:np.stack([q[...,2],q[...,0]-.086,-q[...,1]],-1))(loc(p)
 VEINS=[([(.0165,-.008),(.0150,-.024),(.0090,-.040),(.0080,-.058),(.0110,-.078),(.0130,-.110),(.0100,-.150)],1.,.00135),([(-.0010,-.008),(-.0030,-.022),(.0020,-.032),(.0090,-.040)],.85,.00120),([(-.0190,-.012),(-.0160,-.028),(-.0145,-.046),(-.0165,-.066),(-.0130,-.095)],.95,.00130),([(-.0030,-.022),(-.0095,-.027),(-.0160,-.028)],.7,.00110)]
 bone,g,param=H.sleeve(G.SH,G.E,W,.74); eL=np.linalg.norm(np.diff(bone[:8],axis=0),axis=1).sum()
 def build(hs=float(os.environ.get('H',.0026))):
-    tone=.80
     print('上臂'); A=Model(); b=lambda p:np.minimum(g(p),body(p)); g1=lambda p:smax(g(p),param(p)[1]-(eL+.024),.004); lo=bone.min(0)-.08; hi=bone.max(0)+.08
     def knit(gg,keep,h=.0094):
         V,N,T=surface(gg,lo,hi,h); V,N,T=trim(V,N,T,keep); d,s,q=param(V); ax=np.gradient(bone,axis=0); ax/=np.linalg.norm(ax,axis=1,keepdims=True); m=ax.mean(0); e0=nz(np.cross(m,[0,0,1.])); e1=nz(np.cross(m,e0)); pr=round(2*np.pi*.046/TILE); s=param.along(V,s); uv=np.stack([(np.arctan2(q@e1,q@e0)/(2*np.pi)+.5)*pr,-s/TILE],-1); V,N,uv,T=wrapU(V,N,T,uv,pr); return V,N,T,uv
@@ -166,7 +165,7 @@ def build(hs=float(os.environ.get('H',.0026))):
     V,N,T=surface(skin,pts.min(0)-.032,pts.max(0)+.032,hs,4); i,st,e=near(V); far=(i>=0)&(st[np.maximum(i,0),np.arange(len(V))]>CUT)&(e<.0006); V,N,T=trim(V,N,T,lambda v:(g(v)>-.012)&((v-W)@Ew<.170)&~far); i,st,e=near(V); u=np.where(i>=0,st[np.maximum(i,0),np.arange(len(V))],0); V=V-N*(.0016*sm(CUT-.10,CUT-.01,u)*(1-sm(.0006,.0018,e)))[:,None]; A_.append((V,N,T)); tag=[-np.ones(len(V),int)]
     for k in range(4): D=DG[k]; V,N,T=surface(one(k),D.P.min(0)-.016,D.P.max(0)+.016,hs*.92,4); V,N,T=trim(V,N,T,lambda v:(D.local(v)[0]>CUT-.17)&(D.sdf(v)<.0030)); V=V-N*(.0012*(1-sm(CUT-.16,CUT-.11,D.local(V)[0])))[:,None]; A_.append((V,N,T)); tag.append(np.full(len(V),k))
     o=np.cumsum([0]+[len(a[0]) for a in A_]); V=np.concatenate([a[0] for a in A_]); N=np.concatenate([a[1] for a in A_]); T=np.concatenate([a[2]+k for a,k in zip(A_,o)])
-    bake(B,V,N,T,ao(V,N,both,(.003,.007,.015,.032)),H.under(skin_look(DG+[DT],frame,VEINS,[frame(glo(m)) for m in MCP],tone=tone,wrist=-.090,soft=.6),W,Ew,param),'cookfore',int(os.environ.get('SIZE',1024)),tag=np.concatenate(tag)); B.save('cookfore')
+    bake(B,V,N,T,ao(V,N,both,(.003,.007,.015,.032)),H.under(skin_look(DG+[DT],frame,VEINS,[frame(glo(m)) for m in MCP],wrist=-.090,soft=.6),W,Ew,param),'cookfore',int(os.environ.get('SIZE',1024)),tag=np.concatenate(tag)); B.save('cookfore')
 if __name__=='__main__':
     build()
     print(P0.info()); print('抄到 js/second/cook.js：HOLD',np.round(G.L.base,4).tolist(),'LEAN',np.round(G.L.u,4).tolist(),'ELBOW',np.round(G.E,4).tolist(),'WRIST',np.round(G.W,4).tolist())

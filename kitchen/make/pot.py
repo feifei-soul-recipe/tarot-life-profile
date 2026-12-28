@@ -39,6 +39,7 @@ def pot2():
         st=(.1405+.0022*np.sin(th*3+.6)+.0012*np.sin(th*11+2)); k=(i>=lp)*sm(st+.0030,st-.0020,y)*sm(.126,.131,y)*.30; q=q*(1-k[:,None]*np.array((.14,.42,.66)))                                                                                      # 湯滾過，鍋壁上淡淡一圈
         c=c*(1-ins)[:,None]+q*ins[:,None]; return c*(1-.8*e)[:,None]+RIM*(.8*e)[:,None]
     V,N,T,uv,c=turn(Q,96,col,None); M.add(V,N,T,uv,c,ao(V+N*.0015,N,scene,(.008,.022,.05,.10),.25),'enamel')
+    t=np.linspace(0,2*np.pi,49)[:-1]; V=np.concatenate([[(0,.0561,0)],np.stack([.0862*np.cos(t),0*t+.0561,.0862*np.sin(t)],-1)]); N=np.tile((0,-1.,0),(49,1)); k=np.arange(48); T=np.stack([0*k,1+k,1+(k+1)%48],1); M.add(V,N,face_out(V,N,T),V[:,[0,2]]/.40,np.tile((.90,.76,.78),(49,1)),np.full(49,.25),'enamel')      # 鍋底：看不到，但是要封起來，不然燈光會從鍋口漏到桌上
     for f in PHI:                                                                                                                                                     # 兩邊的把手：跟鍋身融在一起
         er,et=np.array((np.cos(f),0,np.sin(f))),np.array((-np.sin(f),0,np.cos(f))); a=np.linspace(-np.pi/2,np.pi/2,56); pw=lambda v,e:np.sign(v)*np.abs(v)**e; tt=np.concatenate([[-.0365],.0365*pw(np.sin(a),.74),[.0365]]); aa=np.concatenate([[.112],.1235+.0420*pw(np.cos(a),.74),[.112]]); C=np.stack([aa,tt],-1); c0,c1=C[:-1],C[1:]
         def loop(p):
