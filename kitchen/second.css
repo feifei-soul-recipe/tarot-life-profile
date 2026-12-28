@@ -307,17 +307,8 @@
   .pick2.panel { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: 18px; width: 190px; }        /* 選碟子的按鈕讓到右下角，不擋第二排的牌子 */
   .pick2 .note { padding: 5px 10px; background: rgba(11, 8, 7, .62); }
 }
-/* 手機橫放：填好的名字和生日排成一行，下面的選項才放得下（名字太長就自動各排一行） */
+/* 手機橫放的最後一頁：標題在左、名字在右，底下的字幕才不會壓到剛寫好的名字 */
 @media (max-height: 480px) and (min-width: 640px) {
-  .order .sheet:has(> .worry.on) { display: flex; flex-wrap: wrap; column-gap: 20px; }
-  .order .sheet:has(> .worry.on) > * { flex: 1 0 100%; }
-  .order .sheet:has(> .worry.on) > .done { flex: 1 1 auto; }
-  .order .sheet:has(> .worry.on) > .done .body { width: 0; min-width: 100%; }          /* 收起來的格子不要算進寬度 */
-  .order .done .top, .order .done .val { min-height: 38px; gap: 10px; }
-  .order .done .sign { width: auto !important; height: 36px !important; }
-  .order .done .hand, .order .done .typed { font-size: 21px; }
-  .f .top, .f .val, .order .tick:not(.plan) { min-height: 40px; }
-  /* 最後一頁：標題在左、名字在右，底下的字幕才不會壓到剛寫好的名字 */
   .mine .text { flex-direction: row; align-items: flex-start; gap: 20px; padding-bottom: 0; }
   .mine h2 { flex: none; }
   .mine .name { flex: 1; height: calc(100% - 78px); min-height: 0; }
