@@ -70,8 +70,8 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   const retry = async (f) => { for (const s of [1, 3]) try { return await f(); } catch { await new Promise((r) => setTimeout(r, s * 1000)); } return f(); };
   const json = (u) => retry(() => fetch(base + u).then((r) => { if (!r.ok) throw new Error('載入失敗 ' + u); return r.json(); })), picture = (u) => retry(() => G.loadImage(base + 't/' + u)), skin = (u) => retry(() => G.loadTex(base + 't/' + u));
   const T = {}, texP = {}, models = {};
-  // 已經開始走動了，一格只交一張圖給顯示卡，不要擠在一起
-  let live = false; const line = [], turn = () => new Promise((r) => { if (!live) return r(); if (line.push(r) === 1) requestAnimationFrame(pass); }), pass = () => { line.shift()?.(); if (line.length) requestAnimationFrame(pass); }, upload = async (i, o) => { await turn(); const t = G.texImage(i, o); i.close?.(); return t; };
+  // 已經開始走動了，一格只交一張圖給顯示卡，不要擠在一起。畫得慢的裝置一格多交幾張，一秒至少三十張，不然會載很久
+  let live = false, lap = 0; const line = [], turn = () => new Promise((r) => { if (!live) return r(); if (line.push(r) === 1) { lap = performance.now(); requestAnimationFrame(pass); } }), pass = (t) => { const n = Math.max(1, Math.round((t - lap) / 33)); lap = t; for (const r of line.splice(0, n)) r(); if (line.length) requestAnimationFrame(pass); }, upload = async (i, o) => { await turn(); return G.texImage(i, o); };
   const image = (f, o) => track(skin(f)).then((i) => upload(i, o)), sheet = (f, o) => skin(f).then((i) => upload(i, o));      // sheet：進場以後才載的，不算進度
   // skip：這一頁用不到的東西，不載。flat：一開始只隔著花玻璃看得到的材質，凹凸圖先用它的平均值頂著，進去以後再一張一張補（sharpen）。small：只隔著花玻璃看得到的大圖，用小張的
   const bumps = [], dot = (c) => { const k = document.createElement('canvas'); k.width = k.height = 1; const x = k.getContext('2d'); x.fillStyle = `rgb(${c})`; x.fillRect(0, 0, 1, 1); return G.texImage(k); };

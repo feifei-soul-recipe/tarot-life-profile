@@ -72,7 +72,7 @@ export function createGL(canvas) {
   const par = (min, mag, wrap) => { for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, min], [gl.TEXTURE_MAG_FILTER, mag], [gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, wrap]]) gl.texParameteri(gl.TEXTURE_2D, k, v); };
   G.texImage = (img, { srgb = false, wrap = true, mips = true } = {}) => {
     const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    const f = srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8; if (img.data) gl.texImage2D(gl.TEXTURE_2D, 0, f, img.width, img.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, img.data); else gl.texImage2D(gl.TEXTURE_2D, 0, f, gl.RGBA, gl.UNSIGNED_BYTE, img);      // 圖片，或是已經排好的一排排數字
     par(mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR, gl.LINEAR, wrap ? gl.REPEAT : gl.CLAMP_TO_EDGE); if (mips) { gl.generateMipmap(gl.TEXTURE_2D); if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 6); }
     return t;
   };
@@ -81,20 +81,22 @@ export function createGL(canvas) {
   G.loadImage = (url) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('載入失敗 ' + url)); i.src = url; });
 
   /* 旁邊的執行緒（aside.js）：進場以後才載的模型和圖片在那裡解開，走路的時候畫面才不會頓。base 是貼圖放在哪裡。
-     有的瀏覽器先解開圖片會動到顏色：先拿兩張很小的圖，新舊兩種辦法都解，一模一樣才放心用（flat 是 jpg，deep 是帶透明度的 webp）。不支援、被擋住、解不開、等太久，都回到原來的辦法 */
-  let crew = null, count = 0; const jobs = new Map(), fast = G.fast = { model: false, flat: false, deep: false };
-  const done = (id, out) => { const f = jobs.get(id); jobs.delete(id); if (f) f(out); else out?.close?.(); }, quit = () => { crew?.terminate(); crew = null; fast.model = fast.flat = fast.deep = false; for (const id of [...jobs.keys()]) done(id, null); };
-  const ask = (kind, url) => new Promise((ok) => { if (!crew) return ok(null); const id = ++count; jobs.set(id, ok); setTimeout(() => { if (jobs.has(id)) quit(); }, 15000); crew.postMessage({ id, kind, url: new URL(url, document.baseURI).href }); });
-  const look = (img, srgb) => { const w = img.width, h = img.height, o = new Uint8Array(w * h * 4), t = G.texImage(img, { srgb, mips: false, wrap: false }), f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, o); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f); gl.deleteTexture(t); return o; };
-  const same = async (url) => { const [a, b] = await Promise.all([G.loadImage(url), ask('picture', url)]); if (!b || a.width !== b.width || a.height !== b.height) return false; const k = [false, true].every((c) => { const x = look(a, c), y = look(b, c); return x.some((v) => v) && x.every((v, i) => Math.abs(v - y[i]) <= 1); }); b.close(); return k && !!crew; };
+     有的瀏覽器解開圖片會動到顏色，所以先拿兩張很小的圖試：四塊顏色和透明度是知道的，對得上才放心用。不支援、被擋住、解不開、等太久，都回到原來的辦法 */
+  let crew = null, count = 0, idle = 0, watch = 0; const jobs = new Map(), fast = G.fast = { model: false, pic: false }, TRY = { 'try_n.jpg': [[128, 128, 200, 255], [169, 90, 60, 255], [60, 180, 240, 255], [230, 40, 110, 255]], 'try_a.webp': [[226, 168, 65, 0], [64, 161, 221, 40], [235, 231, 228, 128], [48, 41, 32, 255]] };
+  const done = (id, out) => { const f = jobs.get(id); jobs.delete(id); f?.(out); }, quit = () => { clearInterval(watch); watch = 0; crew?.terminate(); crew = null; fast.model = fast.pic = false; for (const id of [...jobs.keys()]) done(id, null); };
+  const ask = (url, type) => new Promise((ok) => {
+    if (!crew) return ok(null); const id = ++count; jobs.set(id, ok); crew.postMessage({ id, type, url: new URL(url, document.baseURI).href });
+    if (!watch) { idle = 0; watch = setInterval(() => { if (!jobs.size) { clearInterval(watch); watch = 0; } else if (++idle > 4) quit(); }, 5000); }      // 還有事沒做完，卻二十五秒沒有動靜，就不等了
+  });
+  const kind = (url) => (/\.webp$/.test(url) ? 'image/webp' : 'image/jpeg'), right = async (base, f) => { const t = await ask(base + f, kind(f)); return !!t && TRY[f].every((c, i) => c.every((v, k) => Math.abs(t.data[((i >> 1) * 128 + (i & 1) * 8 + 68) * 4 + k] - v) <= (k < 3 ? 8 : 1))); };
   // 回傳的是「準備好了，或確定用不了」
   G.aside = (base) => new Promise((ok) => {
     try { crew = new Worker(new URL('./aside.js', import.meta.url), { type: 'module' }); } catch { return ok(); }
     setTimeout(ok, 3000); crew.onerror = crew.onmessageerror = () => { quit(); ok(); };
-    crew.onmessage = ({ data: { up, id, out } }) => { if (!up) return done(id, out); fast.model = true; if (up < 2) return ok(); Promise.all([['flat', 'try_n.jpg'], ['deep', 'try_a.webp']].map(([k, f]) => same(base + f).then((y) => { fast[k] = y; }).catch(() => {}))).then(ok); };
+    crew.onmessage = async ({ data: { up, id, out } }) => { idle = 0; if (!up) return done(id, out); fast.model = true; const y = up > 1 && (await Promise.all(Object.keys(TRY).map((f) => right(base, f)))).every(Boolean); fast.pic = y && !!crew; ok(); };
   });
-  G.loadModel = async (url) => (fast.model ? ask('model', url) : null);        // 在旁邊解好的模型 { list, hair }；解不了就是 null
-  G.loadTex = async (url) => (fast[/\.jpg$/.test(url) ? 'flat' : 'deep'] && await ask('picture', url)) || G.loadImage(url);      // 貼圖用的圖片
+  G.loadModel = async (url) => (fast.model ? ask(url, 'model') : null);      // 在旁邊解好的模型 { list, hair }；解不了就是 null
+  G.loadTex = async (url) => (fast.pic && await ask(url, kind(url))) || G.loadImage(url);      // 貼圖用的圖片
 
   // 畫布：half 浮點；samples>0 時多重取樣後再合併
   G.target = (w, h, { samples = 0, depth = false, half = true, filter = gl.LINEAR } = {}) => {
