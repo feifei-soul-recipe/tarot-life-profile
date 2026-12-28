@@ -140,9 +140,10 @@ def palm(q):
 flat=lambda d,p:smax(d,-(stick(loc(p))+.0004),.0024)                                                                                 # 肉貼著勺柄，不要穿過去
 def hand(p):
     m=smin(palm(loc(p)),DT.sdf(p),.0085); f=9*np.ones(p.shape[:-1])
-    for D in DG: f=smin(f,D.sdf(p),.0016)
+    q=loc(p); d=np.minimum.reduce([cap(q,MCP[i],MCP[i+1],0,0) for i in range(3)]); k=.0016+.0044*np.clip(1-d/.024,0,1)                      # 指根之間是圓圓的凹，往指尖才變成一道縫
+    for D in DG: f=smin(f,D.sdf(p),k)
     return flat(smin(m,f,.0050),p)
-one=lambda i:(lambda p:flat(smin(palm(loc(p)),DG[i].sdf(p),.0050),p))                                                                   # 單獨一根手指：靠在一起的手指各做各的，交界才會是乾淨的一道縫
+one=lambda i:(lambda p:flat(DG[i].sdf(p),p))                                                                   # 單獨一根手指（不含指蹼）：靠在一起的手指各做各的，交界才會是乾淨的一道縫
 # 前臂：靠袖口是圓的，到手腕變扁
 Ew=nz(G.E-W); fw=lambda t:W+Ew*t
 def fore(p):
@@ -155,17 +156,17 @@ bone,g,param=H.sleeve(G.SH,G.E,W,.74); eL=np.linalg.norm(np.diff(bone[:8],axis=0
 def build(hs=float(os.environ.get('H',.0026))):
     tone=.80
     print('上臂'); A=Model(); b=lambda p:np.minimum(g(p),body(p)); g1=lambda p:smax(g(p),param(p)[1]-(eL+.024),.004); lo=bone.min(0)-.08; hi=bone.max(0)+.08
-    def knit(gg,keep):
-        V,N,T=surface(gg,lo,hi,.0094); V,N,T=trim(V,N,T,keep); d,s,q=param(V); ax=np.gradient(bone,axis=0); ax/=np.linalg.norm(ax,axis=1,keepdims=True); m=ax.mean(0); e0=nz(np.cross(m,[0,0,1.])); e1=nz(np.cross(m,e0)); pr=round(2*np.pi*.046/TILE); s=param.along(V,s); uv=np.stack([(np.arctan2(q@e1,q@e0)/(2*np.pi)+.5)*pr,-s/TILE],-1); V,N,uv,T=wrapU(V,N,T,uv,pr); return V,N,T,uv
+    def knit(gg,keep,h=.0094):
+        V,N,T=surface(gg,lo,hi,h); V,N,T=trim(V,N,T,keep); d,s,q=param(V); ax=np.gradient(bone,axis=0); ax/=np.linalg.norm(ax,axis=1,keepdims=True); m=ax.mean(0); e0=nz(np.cross(m,[0,0,1.])); e1=nz(np.cross(m,e0)); pr=round(2*np.pi*.046/TILE); s=param.along(V,s); uv=np.stack([(np.arctan2(q@e1,q@e0)/(2*np.pi)+.5)*pr,-s/TILE],-1); V,N,uv,T=wrapU(V,N,T,uv,pr); return V,N,T,uv
     V,N,T,uv=knit(g1,lambda v:param(v)[1]<eL+.022); A.add(V,N,T,uv,KNIT,ao(V,N,b),'knit',.10); A.save('cookarm')
     print('前臂和手'); B=Model(); thin=lambda p:(lambda s:.0016*np.clip(1-(s-(eL+.012))/.020,0,1))(param(p)[1]); g2=lambda p:smax(g(p)+thin(p),(eL-.026)-param(p)[1],.004)
-    V,N,T,uv=knit(g2,lambda v:param(v)[1]>eL-.030); B.add(V,N,T,uv,KNIT,ao(V,N,b),'knit',.10)
+    V,N,T,uv=knit(g2,lambda v:param(v)[1]>eL-.030,.0064); B.add(V,N,T,uv,KNIT,ao(V,N,b),'knit',.10); H.band(B,W,Ew,R[:,2],skin,param,lambda p:np.minimum(b(p),skin(p)),2.)
     pts=np.concatenate([D.P for D in DG+[DT]]+[[W,fw(.10)]]); both=lambda p:np.minimum(np.minimum(np.minimum(skin(p),g(p)),stick(loc(p))),np.minimum.reduce([D.sdf(p) for D in DG])); CUT=.62; A_=[]
-    def near(v): e=np.stack([D.sdf(v) for D in DG+[DT]]); i=e.argmin(0); return np.where((e.min(0)<.0045)&(i<4),i,-1),np.stack([D.local(v)[0] for D in DG])                    # 離哪根手指最近、在第幾節
-    V,N,T=surface(skin,pts.min(0)-.032,pts.max(0)+.032,hs,4); i,st=near(V); far=(i>=0)&(st[np.maximum(i,0),np.arange(len(V))]>CUT); V,N,T=trim(V,N,T,lambda v:(g(v)>-.012)&((v-W)@Ew<.150)&~far); A_.append((V,N,T)); tag=[-np.ones(len(V),int)]
-    for k in range(4): D=DG[k]; V,N,T=surface(one(k),D.P.min(0)-.016,D.P.max(0)+.016,hs*.92,4); V,N,T=trim(V,N,T,lambda v:(D.local(v)[0]>CUT-.07)&(D.sdf(v)<.0030)); A_.append((V,N,T)); tag.append(np.full(len(V),k))
+    def near(v): e=np.stack([D.sdf(v) for D in DG+[DT]]); i=e.argmin(0); return np.where((e.min(0)<.0045)&(i<4),i,-1),np.stack([D.local(v)[0] for D in DG]),e.min(0)                    # 離哪根手指最近、在第幾節、離它的表面多遠
+    V,N,T=surface(skin,pts.min(0)-.032,pts.max(0)+.032,hs,4); i,st,e=near(V); far=(i>=0)&(st[np.maximum(i,0),np.arange(len(V))]>CUT)&(e<.0006); V,N,T=trim(V,N,T,lambda v:(g(v)>-.012)&((v-W)@Ew<.170)&~far); i,st,e=near(V); u=np.where(i>=0,st[np.maximum(i,0),np.arange(len(V))],0); V=V-N*(.0016*sm(CUT-.10,CUT-.01,u)*(1-sm(.0006,.0018,e)))[:,None]; A_.append((V,N,T)); tag=[-np.ones(len(V),int)]
+    for k in range(4): D=DG[k]; V,N,T=surface(one(k),D.P.min(0)-.016,D.P.max(0)+.016,hs*.92,4); V,N,T=trim(V,N,T,lambda v:(D.local(v)[0]>CUT-.17)&(D.sdf(v)<.0030)); V=V-N*(.0012*(1-sm(CUT-.16,CUT-.11,D.local(V)[0])))[:,None]; A_.append((V,N,T)); tag.append(np.full(len(V),k))
     o=np.cumsum([0]+[len(a[0]) for a in A_]); V=np.concatenate([a[0] for a in A_]); N=np.concatenate([a[1] for a in A_]); T=np.concatenate([a[2]+k for a,k in zip(A_,o)])
-    bake(B,V,N,T,ao(V,N,both,(.003,.007,.015,.032)),skin_look(DG+[DT],frame,VEINS,[frame(glo(m)) for m in MCP],tone=tone,wrist=-.090,soft=.6),'cookfore',int(os.environ.get('SIZE',1024)),tag=np.concatenate(tag)); B.save('cookfore')
+    bake(B,V,N,T,ao(V,N,both,(.003,.007,.015,.032)),H.under(skin_look(DG+[DT],frame,VEINS,[frame(glo(m)) for m in MCP],tone=tone,wrist=-.090,soft=.6),W,Ew,param),'cookfore',int(os.environ.get('SIZE',1024)),tag=np.concatenate(tag)); B.save('cookfore')
 if __name__=='__main__':
     build()
     print(P0.info()); print('抄到 js/second/cook.js：HOLD',np.round(G.L.base,4).tolist(),'LEAN',np.round(G.L.u,4).tolist(),'ELBOW',np.round(G.E,4).tolist(),'WRIST',np.round(G.W,4).tolist())

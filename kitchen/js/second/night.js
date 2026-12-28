@@ -167,7 +167,7 @@ export function createNight(W, ui, snd, { X, cook, room, panels: P, reduced = fa
   const acts = [laneScene, orderScene, dishScene, coverScene, bookScene, billScene, endScene];
   async function play({ again, saved, from = 0, to: last = acts.length - 1, state } = {}) {
     reset(); Object.assign(S, state); shoot('far', 0); shoot('lane', 24, ease.lin); const how = await ui.title({ again, resume: !!saved }); snd.unlock(); snd.set('rain', 2.1, 1.6); snd.set('stir', 0.35, 2); snd.note(38, 0.4, 0.2, 6);
-    if (saved && how !== 'fresh') { Object.assign(S, saved); from = saved.act; } if (from > 1) { await to(st, 'black', 1, 0.45); await restore(from); to(st, 'black', 0, 1.1); }
+    if (saved && how !== 'fresh') { Object.assign(S, saved); from = saved.act; } if (from > 1) { await ui.busy(ready); await to(st, 'black', 1, 0.45); await restore(from); to(st, 'black', 0, 1.1); }
     for (let i = from; i <= last; i++) { S.act = i; S.sec = Math.round(st.sec); onAct(S); await acts[i](); }
     return S;
   }

@@ -108,13 +108,13 @@ SKIN=np.array((.62,.40,.29)); NAIL=np.array((.70,.450,.355))
 def skin_look(digits,frame,veins=(),mcp=(),tone=1.,wrist=None,soft=1.):
     """digits：手指；frame(p) → 手自己的座標（往大拇指、往指尖、往手背），原點在指節那一排的中間；veins：手背上的血管（那個座標裡的折線）；mcp：四個指節的位置"""
     def look(p,n,tag):
-        q=frame(p); nb=frame(p+n*.001)-q; back=sm(.15,.60,nb[:,2]/.001); h=np.zeros(len(p)); cr=np.zeros(len(p)); red=np.zeros(len(p)); nail=np.zeros(len(p)); NA=np.zeros(len(p)); NB=np.zeros(len(p)); fg=np.zeros(len(p)); near=np.full(len(p),9.); who=np.zeros(len(p),int)
+        q=frame(p); nb=frame(p+n*.001)-q; back=sm(.15,.60,nb[:,2]/.001); h=np.zeros(len(p)); cr=np.zeros(len(p)); red=np.zeros(len(p)); nail=np.zeros(len(p)); NA=np.zeros(len(p)); NB=np.zeros(len(p)); fg=np.zeros(len(p)); near=np.full(len(p),9.); who=np.zeros(len(p),int); al_=np.full((len(digits),len(p)),9.); far_=np.zeros(len(p))
         for i,D in enumerate(digits):
-            w=np.linalg.norm(p-D.P.mean(0),axis=1)<.075; e=np.full(len(p),9.); e[w]=D.sdf(p[w]); m=e<near; m=np.where(tag>=0,tag==i,m); near=np.where(m,e,near); who=np.where(m,i,who)
+            w=np.linalg.norm(p-D.P.mean(0),axis=1)<.075; e=np.full(len(p),9.); e[w]=D.sdf(p[w]); al_[i]=e; m=e<near; m=np.where(tag>=0,tag==i,m); near=np.where(m,e,near); who=np.where(m,i,who)
         for i,D in enumerate(digits):
             k=np.nonzero((who==i)&(near<.004))[0]
             if len(k)==0: continue
-            a,c,nl,A_,B_,st,ph,al=D.fine(p[k]); w=sm(.30,.62,st)*(1-sm(.0008,.0036,near[k])); h[k]+=a*w; cr[k]=np.maximum(cr[k],c*w); red[k]=np.maximum(red[k],D.tint(st,ph)*w); nail[k]=nl; NA[k]=A_; NB[k]=B_; fg[k]=w
+            a,c,nl,A_,B_,st,ph,al=D.fine(p[k]); w=sm(.30,.62,st)*(1-sm(.0008,.0036,near[k])); far_[k]=sm(.34,.58,st); h[k]+=a*w; cr[k]=np.maximum(cr[k],c*w); red[k]=np.maximum(red[k],D.tint(st,ph)*w); nail[k]=nl; NA[k]=A_; NB[k]=B_; fg[k]=w
         v=np.zeros(len(p))
         for L,hh,ww in veins:
             L=np.array(L,float); d=np.full(len(p),9.); j=np.stack([q[:,0]+.0011*noise(p,95),q[:,1]+.0011*noise(p+3,95)],-1)
@@ -131,6 +131,7 @@ def skin_look(digits,frame,veins=(),mcp=(),tone=1.,wrist=None,soft=1.):
         lo,mi,hi=noise(p,45),noise(p+5,150),noise(p+11,620); tint=1+.045*lo[:,None]*np.array((.6,1,1.2))+.030*mi[:,None]*np.array((.5,1,1.1))+.016*hi[:,None]
         c=SKIN*tint; c=c*(1-np.clip(red,0,1)[:,None]*np.array((.015,.115,.125))); palm=(1-back)*(1-fg)+fg*0; c=c*(1+palm[:,None]*np.array((.04,.02,.02))); c=c*(1-v[:,None]*np.array((.105,.030,.005))); c=c*(1-.030*gly*f)[:,None]
         c=c*(1-np.clip(cr,0,1)[:,None]*np.array((.24,.36,.38)))
+        al_[who,np.arange(len(p))]=9.; k=(1-sm(.0005,.0034,al_.min(0)))*far_; c=c*(1-k[:,None]*np.array((.62,.76,.81)))                                                    # 兩根手指靠在一起的縫：一道暗紅的線
         # 指甲：中間粉、根部有一點白、前緣白白的一圈
         tip=sm(.74,.84,NA+.05*NB**2); lun=1-sm(.80,.98,np.hypot((NA+1.02)/.50,NB/.62)); nc=NAIL*(1+.05*mi[:,None]); nc=nc*(1-lun[:,None]*np.array((-.06,-.14,-.17)))*(1-gs(NA-.72,.05)[:,None]*np.array((.03,.10,.10))); nc=nc*(1-tip[:,None])+np.array((.74,.61,.50))*tip[:,None]; c=c*f[:,None]+nc*nail[:,None]*(1-.30*np.clip(cr,0,1))[:,None]
         ro=np.clip(.575+.035*lo+.05*np.clip(cr,0,1)-.035*np.clip(red,0,1)+.02*hi,.4,.8)*f+(.300+.02*mi)*nail; return h,c*tone,ro

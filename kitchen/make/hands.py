@@ -23,12 +23,31 @@ def sleeve(sh,el,wr,cut=.80):
     up=np.array(el)-np.array(sh); fo=np.array(wr)-np.array(el); a=np.array(el)-nz(up)*.055; b=np.array(el)+nz(fo)*.055
     bone=np.concatenate([np.linspace(sh,a,5)[:-1],bez([a,np.array(el),b],7)[:-1],np.linspace(b,wr,6)]); L=np.linalg.norm(np.diff(bone,axis=0),axis=1).sum(); cuff=L*cut; eL=np.linalg.norm(np.diff(bone[:8],axis=0),axis=1).sum()
     def folds(p,s,q):
-        n=noise(p,14); w=.0030*n; k=np.exp(-((s-eL)/.040)**2); w=w+.0045*k*np.sin(s*170+n*1.4); c=np.exp(-((s-(cuff-.030))/.032)**2); return w+.0052*c*np.sin(s*265+n*1.8)
-    f,param,_=tube(bone,[(0,.060),(.06,.056),(eL,.047),(cuff-.05,.046),(cuff-.012,.044),(cuff,.037),(L,.037)],folds)
-    return bone,(lambda p:(lambda d,s:smax(d,s-cuff,.006))(f(p),param(p)[1])),param
+        n=noise(p,14); w=.0030*n; k=np.exp(-((s-eL)/.040)**2); w=w+.0045*k*np.sin(s*170+n*1.4); c=np.exp(-((s-(cuff-.036))/.030)**2)*(1-sm(cuff-.032,cuff-.015,s)); return w+.0052*c*np.sin(s*265+n*1.8)
+    f,param,_=tube(bone,[(0,.060),(.06,.056),(eL,.047),(cuff-.056,.0460),(cuff-.036,.0465),(cuff-.026,.0440),(cuff-.018,.0375),(cuff-.012,.0290),(L,.0290)],folds); param.end=L-cuff-.010; param.L=L       # end：袖口離手腕多遠
+    return bone,(lambda p:(lambda d,s:smax(d,s-(cuff-.012),.004))(f(p),param(p)[1])),param
+
+RIB=24
+def band(M,W,Ew,side,skin,param,both,seed=0.):
+    """羅紋袖口：一圈貼著手臂的針織，邊緣有厚度、往裡面翻，看得到袖口是空的"""
+    t0=param.end; e1=nz(side-Ew*(side@Ew)); e2=np.cross(Ew,e1); th=np.linspace(0,2*np.pi,RIB*8+1); D=np.cos(th)[:,None]*e1+np.sin(th)[:,None]*e2; w=.0018
+    pr=[(.0230,0,0),(.0150,0,0),(.0090,0,0),(.0050,0,0)]+[(w-w*np.sin(k),w-w*np.cos(k),(1-np.cos(k))/2) for k in np.linspace(0,np.pi,8)]+[(a,2*w+.0007*np.sin(np.pi*a/.034),1) for a in(.0040,.0070,.0110,.0155,.0205,.0260,.0320)]; a,b,o=np.array(pr).T      # a 往手肘多遠、b 高出手臂多少、o 0 裡面 1 外面
+    q=np.linspace(-.003,.034,9); C=W+Ew*(t0+q[:,None]); R=np.full((9,len(th)),.060)                                                                         # 手臂在每個方向有多粗
+    for _ in range(40): R=R-.9*skin(C[:,None]+D*R[...,None])
+    k=np.exp(-(np.arange(-14,15)/6.)**2); k/=k.sum(); S=sum(np.roll(R[:,:-1],i-14,1)*k[i] for i in range(29)); S=np.maximum(S,R[:,:-1]-.0004); R=np.concatenate([S,S[:,:1]],1)
+    tilt=.0018*np.cos(th-1.1+seed)+.0007*np.cos(3*th+seed); A_=a[:,None]+tilt*np.clip(1-a[:,None]/.020,0,1); r=np.stack([np.interp(A_[:,j],q,R[:,j]) for j in range(len(th))],1); rib=np.tanh(2.2*np.cos(RIB*th))/np.tanh(2.2); fade=(1-.75*sm(.008,.022,a))[:,None]                      # 羅紋往袖子裡慢慢變平
+    r=r+.0013+.0017*(1-D[:,1])/2+b[:,None]+rib*(.0003+.0007*o[:,None])*fade; V=W+Ew*(t0+A_[...,None])+D*r[...,None]
+    dt=np.empty_like(V); dt[:,1:-1]=V[:,2:]-V[:,:-2]; dt[:,0]=dt[:,-1]=V[:,1]-V[:,-2]; dp=np.gradient(V,axis=0); N=np.cross(dt,dp); N/=np.linalg.norm(N,axis=-1,keepdims=True); N=-N if (N[-3]*D).sum()<0 else N
+    m,n=V.shape[:2]; i=(np.arange(m-1)[:,None]*n+np.arange(n-1)).ravel(); T=np.concatenate([np.stack([i,i+1,i+n+1],-1),np.stack([i,i+n+1,i+n],-1)]); V,N=V.reshape(-1,3),N.reshape(-1,3); fn=np.cross(V[T[:,1]]-V[T[:,0]],V[T[:,2]]-V[T[:,0]]); fl=(fn*N[T].sum(1)).sum(-1)<0; T[fl]=T[fl][:,::-1]
+    uv=np.stack([np.broadcast_to(th/(2*np.pi)*3,(m,n)),np.broadcast_to(-(param.L-t0-a[:,None])/TILE,(m,n))],-1).reshape(-1,2); deep=np.repeat(np.where(o<.5,.30+.70*np.exp(-np.maximum(a-w,0)/.0035)*(.55+.45*o*2),1.),n); groove=1-.20*np.tile((1-rib)/2,m)*np.repeat(o*fade[:,0],n)      # 裡面暗、溝裡暗
+    M.add(V,N,T,uv,KNIT,ao(V,N,both,(.004,.010,.022,.045))*deep*groove,'knit',.10)
+def under(look,W,Ew,param):
+    """手腕靠近袖口的地方暗下去（偏紅的影子），直接烘在皮膚的貼圖裡"""
+    def f(p,n,tag): h,c,ro=look(p,n,tag); u=(p-W)@Ew-param.end; k=(.40*sm(-.0120,-.0020,u)+.60*sm(-.0046,.0008,u))[:,None]; return h,c*(1-k*(1-np.array((.38,.25,.19)))),ro
+    return f
 
 def knit(M,bone,g,param,both):
-    lo=bone.min(0)-.08; hi=bone.max(0)+.08; V,N,T=surface(g,lo,hi,.0094); d,s,q=param(V); ax=np.gradient(bone,axis=0); ax/=np.linalg.norm(ax,axis=1,keepdims=True); m=ax.mean(0); e0=nz(np.cross(m,[0,0,1.])); e1=nz(np.cross(m,e0))
+    lo=bone.min(0)-.08; hi=bone.max(0)+.08; V,N,T=surface(g,lo,hi,.0064); d,s,q=param(V); ax=np.gradient(bone,axis=0); ax/=np.linalg.norm(ax,axis=1,keepdims=True); m=ax.mean(0); e0=nz(np.cross(m,[0,0,1.])); e1=nz(np.cross(m,e0))
     pr=round(2*np.pi*.046/TILE); s=param.along(V,s); uv=np.stack([(np.arctan2(q@e1,q@e0)/(2*np.pi)+.5)*pr,-s/TILE],-1); V,N,uv,T=wrapU(V,N,T,uv,pr); A=ao(V,N,both); return V,N,T,uv,A
 
 body=lambda p:np.minimum(np.minimum(ell(p,(0,.17,0),(.150,.30,.108)),cap(p,(-.128,.366,.018),(.128,.366,.018),.055,.055)),ell(p,(0,-.3,0),(.165,.42,.120)))                # 身體大概的樣子，只用來算陰影
@@ -67,6 +86,6 @@ VEINS=[([(.0185,-.006),(.0170,-.022),(.0105,-.040),(.0095,-.058),(.0135,-.078),(
 
 if __name__=='__main__':
     hs=float(os.environ.get('H',.0026))                                                                                          # 網格的間距；更細的皺褶在貼圖裡
-    A3=Model(); b=lambda p:np.minimum(gL(p),body(p)); V,N,T,uv,A=knit(A3,boneL,gL,parL,b); A3.add(V,N,T,uv,KNIT,A,'knit',.10); al=np.concatenate([np.array([q for J,_ in FL for q in J]+TL),boneL[-4:]]); both=lambda p:np.minimum(np.minimum(skinL(p),gL(p)),p[...,1])
+    A3=Model(); b=lambda p:np.minimum(gL(p),body(p)); V,N,T,uv,A=knit(A3,boneL,gL,parL,b); A3.add(V,N,T,uv,KNIT,A,'knit',.10); band(A3,LW,Ew,Es,skinL,parL,lambda p:np.minimum(b(p),skinL(p))); al=np.concatenate([np.array([q for J,_ in FL for q in J]+TL),boneL[-4:]]); both=lambda p:np.minimum(np.minimum(skinL(p),gL(p)),p[...,1])
     V,N,T=surface(skinL,al.min(0)-.036,al.max(0)+.036,hs,4); V,N,T=trim(V,N,T,lambda v:(gL(v)>-.010)&((v-LW)@Ew<.150))
-    bake(A3,V,N,T,ao(V,N,both,(.003,.007,.015,.032)),skin_look(DL,frame,VEINS,[frame(J[0]) for J,_ in FL],wrist=-.086),'cookhand',int(os.environ.get('SIZE',1024))); A3.save('cookhand')
+    bake(A3,V,N,T,ao(V,N,both,(.003,.007,.015,.032)),under(skin_look(DL,frame,VEINS,[frame(J[0]) for J,_ in FL],wrist=-.086),LW,Ew,parL),'cookhand',int(os.environ.get('SIZE',1024))); A3.save('cookhand')
