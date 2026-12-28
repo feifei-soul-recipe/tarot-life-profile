@@ -80,6 +80,22 @@ export function createGL(canvas) {
   G.texHalf = (levels) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); levels.forEach((l, i) => gl.texImage2D(gl.TEXTURE_2D, i, gl.RGBA16F, l.w, l.h, 0, gl.RGBA, gl.FLOAT, l.d)); par(levels.length > 1 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, levels.length - 1); return t; };
   G.loadImage = (url) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('載入失敗 ' + url)); i.src = url; });
 
+  /* 旁邊的執行緒（aside.js）：進場以後才載的模型和圖片在那裡解開，走路的時候畫面才不會頓。base 是貼圖放在哪裡。
+     有的瀏覽器先解開圖片會動到顏色：先拿兩張很小的圖，新舊兩種辦法都解，一模一樣才放心用（flat 是 jpg，deep 是帶透明度的 webp）。不支援、被擋住、解不開、等太久，都回到原來的辦法 */
+  let crew = null, count = 0; const jobs = new Map(), fast = G.fast = { model: false, flat: false, deep: false };
+  const done = (id, out) => { const f = jobs.get(id); jobs.delete(id); if (f) f(out); else out?.close?.(); }, quit = () => { crew?.terminate(); crew = null; fast.model = fast.flat = fast.deep = false; for (const id of [...jobs.keys()]) done(id, null); };
+  const ask = (kind, url) => new Promise((ok) => { if (!crew) return ok(null); const id = ++count; jobs.set(id, ok); setTimeout(() => { if (jobs.has(id)) quit(); }, 15000); crew.postMessage({ id, kind, url: new URL(url, document.baseURI).href }); });
+  const look = (img, srgb) => { const w = img.width, h = img.height, o = new Uint8Array(w * h * 4), t = G.texImage(img, { srgb, mips: false, wrap: false }), f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, o); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f); gl.deleteTexture(t); return o; };
+  const same = async (url) => { const [a, b] = await Promise.all([G.loadImage(url), ask('picture', url)]); if (!b || a.width !== b.width || a.height !== b.height) return false; const k = [false, true].every((c) => { const x = look(a, c), y = look(b, c); return x.some((v) => v) && x.every((v, i) => Math.abs(v - y[i]) <= 1); }); b.close(); return k && !!crew; };
+  // 回傳的是「準備好了，或確定用不了」
+  G.aside = (base) => new Promise((ok) => {
+    try { crew = new Worker(new URL('./aside.js', import.meta.url), { type: 'module' }); } catch { return ok(); }
+    setTimeout(ok, 3000); crew.onerror = crew.onmessageerror = () => { quit(); ok(); };
+    crew.onmessage = ({ data: { up, id, out } }) => { if (!up) return done(id, out); fast.model = true; if (up < 2) return ok(); Promise.all([['flat', 'try_n.jpg'], ['deep', 'try_a.webp']].map(([k, f]) => same(base + f).then((y) => { fast[k] = y; }).catch(() => {}))).then(ok); };
+  });
+  G.loadModel = async (url) => (fast.model ? ask('model', url) : null);        // 在旁邊解好的模型 { list, hair }；解不了就是 null
+  G.loadTex = async (url) => (fast[/\.jpg$/.test(url) ? 'flat' : 'deep'] && await ask('picture', url)) || G.loadImage(url);      // 貼圖用的圖片
+
   // 畫布：half 浮點；samples>0 時多重取樣後再合併
   G.target = (w, h, { samples = 0, depth = false, half = true, filter = gl.LINEAR } = {}) => {
     const fmt = half ? gl.RGBA16F : gl.RGBA8, tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, w, h); par(filter, filter, gl.CLAMP_TO_EDGE);

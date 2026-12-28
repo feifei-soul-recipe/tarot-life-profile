@@ -291,7 +291,7 @@ export function createStreet(W, { HAND, reduced }) {
   let cold = true; W.plug.calm = () => { if (S.hall.near() <= 0) return (cold = true); if (cold || st.frame % 12 === 0) return (cold = false); return true; };
   const queue = [];                                                            // 等一下才載的
   // 一次載三樣，載完一樣再拿下一樣。全到齊了 full 就是 true
-  S.more = () => Promise.all([0, 1, 2].map(async () => { while (queue.length) await queue.shift()().catch(() => {}); })).then(() => { S.full = true; });
+  S.more = () => W.helper.then(() => Promise.all([0, 1, 2].map(async () => { while (queue.length) await queue.shift()().catch(() => {}); }))).then(() => { S.full = true; });
   S.hall = {
     X0: M0, X1: M1, own: (k) => (own[k] ??= new Shape()), pack,
     walls: (a, b) => [[a, BACK[0], GY, TOP], [BACK[0], BACK[1], BACK[3], TOP], [BACK[1], b, GY, TOP], [SHOPW[1], -1.285, GY, TOP], [SHOPW[0], SHOPW[1], GY, SHOPW[2]], [SHOPW[0], SHOPW[1], SHOPW[3], TOP], [SHOPD[1], SHOPW[0], GY, TOP], [SHOPD[0], SHOPD[1], SHOPD[3], TOP], [M0 + 1e-4, SHOPD[0], GY, TOP]],
@@ -309,9 +309,9 @@ export function createStreet(W, { HAND, reduced }) {
       // 先載一走進來就看得到的這一側；其他的排隊，等可以走進巷子以後再來（more），先看得到的先來
       const quiet = () => { /* 沒載到，就少這一樣 */ }; props.add('main', 'door22', 30); props.add('main', 'front', 26); props.add('main', 'ours', 22);
       queue.push(() => props.add('main', 'plants', 20), () => props.add('main', 'shopf', 26), () => W.load('shopr').then((parts) => { for (const q of parts) mesh[q.g.name] = q.mesh; }).catch(quiet),
-        () => Promise.all([W.load('man'), W.load('umbrella'), G.loadImage(BASE + 't/drops_n.jpg')]).then(([a, b, k]) => { man = Object.fromEntries([...a, ...b].map((o) => [o.g.name, o])); man.drops = G.texImage(k); }).catch(quiet),
+        () => Promise.all([W.load('man'), W.load('umbrella'), W.sheet('drops_n.jpg')]).then(([a, b, k]) => { man = Object.fromEntries([...a, ...b].map((o) => [o.g.name, o])); man.drops = k; }).catch(quiet),
         () => props.add('main', 'vend', 24), () => props.add('main', 'shop', 20), () => props.add('main', 'facade', 22), () => props.add('main', 'win', 20), () => props.add('main', 'high', 34, HIGH.main).then(() => props.add('gap', 'high', 34, HIGH.gap)),
-        () => Promise.all([W.load('cat'), G.loadImage(BASE + 't/fur.webp')]).then(([q, k]) => { kitty = Object.fromEntries(q.map((o) => [o.g.name, o])); kitty.fur = G.texImage(k); kitty.info = { eye: [0.0195, 0.0030, -0.0290] }; }).catch(quiet),
+        () => Promise.all([W.load('cat'), W.sheet('fur.webp')]).then(([q, k]) => { kitty = Object.fromEntries(q.map((o) => [o.g.name, o])); kitty.fur = k; kitty.info = { eye: [0.0195, 0.0030, -0.0290] }; }).catch(quiet),
         () => props.add('main', 'bike', 20), () => props.add('main', 'rice', 22), () => props.add('gap', 'phone', 18), () => props.add('gap', 'gap', 22), () => props.add('main', 'gas', 14, { gasA: [[-8.12, GY, -7.66]], gasB: [[-7.76, GY, -7.68, 25]] }).then(() => props.add('gap', 'gas', 14, { gasA: [[-4.72, GY, -7.67]], gasB: [[-4.36, GY, -7.66, -30]] })));
     },
     // 22 號離得很遠、或不在畫面裡的時候，玻璃裡的廚房就不用畫

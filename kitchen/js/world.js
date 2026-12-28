@@ -13,6 +13,8 @@ const inner = (t, y) => { for (let i = 1; i < t.length; i++) if (y <= t[i][1]) r
 const STILL = new Float32Array(24).fill(9), SOUP_R = 0.1166, ONE = [1, 1, 1], I4 = m4.trs([0, 0, 0], [0, 0, 0, 1], 1);
 const lin = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255].map((c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); };
 export const ease = { io: (t) => t * t * t * (t * (t * 6 - 15) + 10), out: (t) => 1 - (1 - t) ** 3, slow: (t) => Math.sin(t * Math.PI / 2), in: (t) => t * t * t, lin: (t) => t, back: (t) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2 };
+/* 這一段時間平均一格花多久。偶爾頓一下（剛好在載東西）的那幾格不算，免得白白把畫面縮小；如果常常頓，那就是真的慢，照實算 */
+export const steady = (laps) => { const s = [...laps].sort((a, b) => a - b), top = s[s.length >> 1] * 2.5, k = s.filter((x) => x <= top), use = k.length > s.length * 0.85 ? k : s; return use.reduce((a, x) => a + x, 0) / use.length; };
 /* 畫質：畫得太慢就縮小一點，快了再慢慢放大。f 是最近一格平均幾秒，slow 是多慢才算慢，回傳要縮成幾倍。
    手機省電的時候系統只給三十格，縮小也不會變快：連試三次都沒用就還原，不要白白變糊。剛剛太慢的那個大小，過一陣子才會再試。 */
 export const governor = () => {
@@ -66,15 +68,17 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   const track = (p) => { total++; return p.then((r) => { tick(); return r; }); };
   // 網路斷一下很常見：隔一秒、三秒再試，真的不行才放棄
   const retry = async (f) => { for (const s of [1, 3]) try { return await f(); } catch { await new Promise((r) => setTimeout(r, s * 1000)); } return f(); };
-  const json = (u) => retry(() => fetch(base + u).then((r) => { if (!r.ok) throw new Error('載入失敗 ' + u); return r.json(); })), picture = (u) => retry(() => G.loadImage(base + 't/' + u));
+  const json = (u) => retry(() => fetch(base + u).then((r) => { if (!r.ok) throw new Error('載入失敗 ' + u); return r.json(); })), picture = (u) => retry(() => G.loadImage(base + 't/' + u)), skin = (u) => retry(() => G.loadTex(base + 't/' + u));
   const T = {}, texP = {}, models = {};
-  const image = (f, o) => track(picture(f)).then((i) => G.texImage(i, o));
+  // 已經開始走動了，一格只交一張圖給顯示卡，不要擠在一起
+  let live = false; const line = [], turn = () => new Promise((r) => { if (!live) return r(); if (line.push(r) === 1) requestAnimationFrame(pass); }), pass = () => { line.shift()?.(); if (line.length) requestAnimationFrame(pass); }, upload = async (i, o) => { await turn(); const t = G.texImage(i, o); i.close?.(); return t; };
+  const image = (f, o) => track(skin(f)).then((i) => upload(i, o)), sheet = (f, o) => skin(f).then((i) => upload(i, o));      // sheet：進場以後才載的，不算進度
   // skip：這一頁用不到的東西，不載。flat：一開始只隔著花玻璃看得到的材質，凹凸圖先用它的平均值頂著，進去以後再一張一張補（sharpen）。small：只隔著花玻璃看得到的大圖，用小張的
   const bumps = [], dot = (c) => { const k = document.createElement('canvas'); k.width = k.height = 1; const x = k.getContext('2d'); x.fillStyle = `rgb(${c})`; x.fillRect(0, 0, 1, 1); return G.texImage(k); };
-  const tex = (n, plain) => texP[n] ??= Promise.all([image(n + (small.includes(n) ? '_s.webp' : '_a.webp'), { srgb: true }), plain ? null : flat[n] ? dot(flat[n]) : image(n + '_n.jpg')]).then(([a, nr]) => { T[n] = { a, n: nr }; if (flat[n]) bumps.push([n, async () => { T[n].n = G.texImage(await picture(n + '_n.jpg')); }]); });
+  const tex = (n, plain) => texP[n] ??= Promise.all([image(n + (small.includes(n) ? '_s.webp' : '_a.webp'), { srgb: true }), plain ? null : flat[n] ? dot(flat[n]) : image(n + '_n.jpg')]).then(([a, nr]) => { T[n] = { a, n: nr }; if (flat[n]) bumps.push([n, async () => { T[n].n = await sheet(n + '_n.jpg'); }]); });
   const sharpen = async (only) => { for (const b of only ? bumps.filter((b) => only.includes(b[0])) : [...bumps]) { bumps.splice(bumps.indexOf(b), 1); await b[1]().catch(() => { /* 沒載到，就平平的 */ }); } };   // only：只補這幾種
-  const load = (name) => models[name] ??= track(json(`m/${name}.json`)).then(async (j) => {
-    const parts = (await decodeModel(j)).map((d) => ({ g: d.g, tex: d.g.tex === 'own' ? name : d.g.tex, mesh: G.mesh(d) })); if (j.hair) { const h = strands(j.hair, [0, 0.62, 1.46]); parts.push({ g: { kind: 'hair', two: 1, base: h.I.length, metal: 0, glow: 0 }, tex: 'fskin', mesh: G.mesh(h) }); }
+  const load = (name) => models[name] ??= track(G.loadModel(`${base}m/${name}.json`).then(async (r) => { if (r) return r; const j = await json(`m/${name}.json`); return { list: await decodeModel(j), hair: j.hair }; })).then(async (j) => {
+    const parts = j.list.map((d) => ({ g: d.g, tex: d.g.tex === 'own' ? name : d.g.tex, mesh: G.mesh(d) })); if (j.hair) { const h = strands(j.hair, [0, 0.62, 1.46]); parts.push({ g: { kind: 'hair', two: 1, base: h.I.length, metal: 0, glow: 0 }, tex: 'fskin', mesh: G.mesh(h) }); }
     await Promise.all(parts.filter((p) => p.tex !== 'none').map((p) => tex(p.tex, p.g.flat))); return parts;      // flat：光已經算好在貼圖裡，沒有凹凸圖
   });
   // 貼圖個別的調整：法線強度、粗糙度、明度
@@ -233,6 +237,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   const M = { soup: grid(72, 22, (u, v) => [Math.cos(u * 6.28318531) * v, 0, Math.sin(u * 6.28318531) * v]), foam: grid(420, 72, (u, v) => [u, v, 0]), glass: quadMesh(0.108, 0.698, 0.006, 1.002), win: quadMesh(-1.235, -0.635, 0.24, 1.08) };
 
   let sh = [], TG = null; const LATER = ['plate', 'bowl', 'figure', 'fbody', 'fhead'];                 // 一開始用不到的，等玩家填生日的時候再載
+  const helper = G.aside(base + 't/');
   const [L] = await Promise.all([env(), image(small.includes('lm') ? 'lm_lamp_s.jpg' : 'lm_lamp.jpg', { wrap: false, mips: false }).then((t) => (T.LL = t)), image(small.includes('lm') ? 'lm_ext_s.jpg' : 'lm_ext.jpg', { wrap: false, mips: false }).then((t) => (T.LW = t)), image('haitang_n.jpg').then((t) => (T.hai = t)), image('shade.png', { wrap: false }).then((t) => (T.shade = t)), image('city.jpg', { wrap: false }).then((t) => (T.city = t)), image('noise.png').then((t) => (T.noise = t)),
     ...['static', ...Object.keys(nodes).map((n) => nodes[n].model || n)].filter((n, i, a) => a.indexOf(n) === i && !LATER.includes(n) && !skip.includes(n)).map((n) => load(n))]);
   const stat = await models.static; for (const n in nodes) { const m = nodes[n].model || n; if (models[m]) nodes[n].parts = await models[m]; }
@@ -342,14 +347,14 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
     st.sec = st.run ? st.sec + dt : (st.sec + dt) % 60; const sec = Math.floor(st.sec); if (sec !== beat) { beat = sec; onSecond(st.sec - sec); } const f = Math.min(1, (st.sec - sec) * 9), ss = sec - 1 + f + 0.12 * Math.sin(f * 3.14), mm = 17 + st.skip + st.sec / 60; nodes.hourhand.q = quat.axis([0, 0, 1], (2 + mm / 60) * -30); nodes.minutehand.q = quat.axis([0, 0, 1], mm * -6); nodes.sechand.q = quat.axis([0, 0, 1], (ss % 60) * -6);
     stepCam(dt); for (const f of after) f(dt);
   }
-  let run = false, last = 0, acc = 0, cnt = 0; const fit = governor();
+  let run = false, last = 0, acc = 0; const fit = governor(), laps = [];
   const loop = (now) => {
     if (!run) return; requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; const dt = clamp(raw, 0.001, 0.05); if (gl.isContextLost()) return;
     const w = canvas.width, h = canvas.height; resize(); update(dt); if (!plug.rest || canvas.width !== w || canvas.height !== h) render(); if (plug.rest) return;   // rest：整個畫面被紙蓋住的時候，時間照走、不用重畫
     // 跟不上就降一點解析度，順了再慢慢調回來
-    if (raw < 0.25) { acc += raw; cnt++; } if (acc > 1.2) { scale = fit(acc / cnt, plug.brisk); acc = cnt = 0; }
+    if (raw < 0.25) { acc += raw; laps.push(raw); } if (acc > 1.2) { scale = fit(steady(laps), plug.brisk); acc = laps.length = 0; }
   };
-  const start = () => { if (run) return; run = true; last = performance.now(); requestAnimationFrame(loop); }, stop = () => { run = false; };
+  const start = () => { if (run) return; run = live = true; last = performance.now(); requestAnimationFrame(loop); }, stop = () => { run = live = false; };
   const pointer = (x, y) => { cam.tx = clamp(x, -1, 1); cam.ty = clamp(y, -1, 1); };
   const hit = (x, y, list) => { let best = null, bd = 1e9; for (const o of list) { const [sx, sy, w] = project(m4.pt(o.world(), o.center || [0, 0.04, 0])), r = Math.max(30, (o.radius || 0.06) / w / Math.tan(cur.fov * Math.PI / 360) * canvas.clientHeight / 2), d = Math.hypot(sx - x, sy - y); if (d < r && d < bd) { bd = d; best = o; } } return best; };
   // 拍一張固定尺寸的照片（分享圖用）
@@ -357,5 +362,5 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   resize(); update(0.001);
   // 門開 a 度：繞著外側的門邊轉，才不會卡進門框
   const DOOR = [...nodes.door.pos], openDoor = (a) => { const q = quat.euler(0, a, 0), h = [0, 0, -0.021]; nodes.door.q = q; nodes.door.pos = v3.add(DOOR, v3.sub(h, quat.rot(q, h))); };
-  return { G, st, nodes, slices, extras, plug, puffs, pools, S, prog, use, bind, M, sw, get size() { return [W, H]; }, get lampPos() { return lampPos; }, openDoor, cam, to, shoot, focusOn, place, facing, project, ground, get aspect() { return aspect; }, hit, swing, ripple, drop, split, heap, launch, level, garnish, paintSlip, stream, load, later, sharpen, hooks, after, halt, start, stop, update, render, resize, setSize, pointer, photo, groups, T, onSplash: (f) => { onSplash = f; }, onSecond: (f) => { onSecond = f; }, get lampNow() { return lampNow; }, get info() { return { W, H, scale, Q, half, samples: cfg.ms }; }, clearPieces: () => groups.forEach((g) => { g.list = []; }) };
+  return { G, st, nodes, slices, extras, plug, puffs, pools, S, prog, use, bind, M, sw, get size() { return [W, H]; }, get lampPos() { return lampPos; }, openDoor, cam, to, shoot, focusOn, place, facing, project, ground, get aspect() { return aspect; }, hit, swing, ripple, drop, split, heap, launch, level, garnish, paintSlip, stream, load, sheet, helper, later, sharpen, hooks, after, halt, start, stop, update, render, resize, setSize, pointer, photo, groups, T, onSplash: (f) => { onSplash = f; }, onSecond: (f) => { onSecond = f; }, get lampNow() { return lampNow; }, get info() { return { W, H, scale, Q, half, samples: cfg.ms }; }, clearPieces: () => groups.forEach((g) => { g.list = []; }) };
 }
