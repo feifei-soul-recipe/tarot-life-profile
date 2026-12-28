@@ -109,7 +109,7 @@ export function createThings(A) {
   /* ---------- 食材浮上來 ---------- */
   // 手上的一點光：在你和東西中間，偏右上
   const torch = (p, e, a) => { const c = Array.isArray(e) ? e : [e.x, e.y, e.z], m = v3.mix(p, c, 0.55); S.hand.p = v3.add(m, [(p[2] > c[2] ? -1 : 1) * 0.14, 0.18, 0]); to(S.hand, 'a', a, 0.9); };
-  const bag = {}, food = (n) => (bag[n] ??= W.load('f' + n).catch(() => { bag[n] = null; return null; }));
+  const bag = {}, food = (n) => (bag[n] ??= W.load('f' + n).then((p) => { W.sharpen(p.map((q) => q.tex)); return p; }).catch(() => { bag[n] = null; return null; }));
   async function reveal(more = '') {
     cur.next = null; cur.done = true; const { t, o } = cur, n = t.n, C = CARDS[n], e = A.epoch, fresh = !found.has(n), parts = await food(n); if (e !== A.epoch) return;
     const v = v3.sub(put(cur.at || t.p, o), cam.eye), d = v3.len(v), wide = body.wide(), tn = Math.tan(body.shot.fov * Math.PI / 360), k = clamp(SIZE[n][1] / (0.62 * tn * Math.min(wide ? 0.80 : 0.62, W.aspect * (wide ? 0.58 : 0.90))), 0.34, d * 0.80);

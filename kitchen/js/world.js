@@ -43,7 +43,7 @@ export const SHOTS = {
   bowl:   { at: [0.02, 0.060, -0.06], dir: [-0.10, 0.62, -1], w: 0.225, h: 0.21, fov: 34, focus: [0.02, 0.06, -0.10], ap: 1.05 },
 };
 
-export async function createWorld(canvas, { base = './assets/', quality = null, onProgress = () => {}, reduced = false, skip = [], flat = {} } = {}) {
+export async function createWorld(canvas, { base = './assets/', quality = null, onProgress = () => {}, reduced = false, skip = [], flat = {}, small = [] } = {}) {
   const G = createGL(canvas); if (!G) return null; const { gl } = G;
   const mobile = matchMedia('(pointer:coarse)').matches, Q = quality ?? (mobile ? 1 : 2);
   const cfg = [{ sm: 1024, nb: 6, nf: 8, ms: 2, taps: 18, px: 0.62e6 }, { sm: 1536, nb: 9, nf: 13, ms: 4, taps: 28, px: 1.35e6 }, { sm: 2048, nb: 12, nf: 18, ms: 4, taps: 40, px: 2.1e6 }][Q];
@@ -57,10 +57,10 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   const json = (u) => retry(() => fetch(base + u).then((r) => { if (!r.ok) throw new Error('載入失敗 ' + u); return r.json(); })), picture = (u) => retry(() => G.loadImage(base + 't/' + u));
   const T = {}, texP = {}, models = {};
   const image = (f, o) => track(picture(f)).then((i) => G.texImage(i, o));
-  // skip：這一頁用不到的東西，不載。flat：一開始只隔著花玻璃看得到的材質，凹凸圖先用它的平均值頂著，進去以後再一張一張補（sharpen）
+  // skip：這一頁用不到的東西，不載。flat：一開始只隔著花玻璃看得到的材質，凹凸圖先用它的平均值頂著，進去以後再一張一張補（sharpen）。small：只隔著花玻璃看得到的大圖，用小張的
   const bumps = [], dot = (c) => { const k = document.createElement('canvas'); k.width = k.height = 1; const x = k.getContext('2d'); x.fillStyle = `rgb(${c})`; x.fillRect(0, 0, 1, 1); return G.texImage(k); };
-  const tex = (n, plain) => texP[n] ??= Promise.all([image(n + '_a.webp', { srgb: true }), plain ? null : flat[n] ? dot(flat[n]) : image(n + '_n.jpg')]).then(([a, nr]) => { T[n] = { a, n: nr }; if (flat[n]) bumps.push(async () => { T[n].n = G.texImage(await picture(n + '_n.jpg')); }); });
-  const sharpen = async () => { for (const f of bumps.splice(0)) await f().catch(() => { /* 沒載到，就平平的 */ }); };
+  const tex = (n, plain) => texP[n] ??= Promise.all([image(n + (small.includes(n) ? '_s.webp' : '_a.webp'), { srgb: true }), plain ? null : flat[n] ? dot(flat[n]) : image(n + '_n.jpg')]).then(([a, nr]) => { T[n] = { a, n: nr }; if (flat[n]) bumps.push([n, async () => { T[n].n = G.texImage(await picture(n + '_n.jpg')); }]); });
+  const sharpen = async (only) => { for (const b of only ? bumps.filter((b) => only.includes(b[0])) : [...bumps]) { bumps.splice(bumps.indexOf(b), 1); await b[1]().catch(() => { /* 沒載到，就平平的 */ }); } };   // only：只補這幾種
   const load = (name) => models[name] ??= track(json(`m/${name}.json`)).then(async (j) => {
     const parts = (await decodeModel(j)).map((d) => ({ g: d.g, tex: d.g.tex === 'own' ? name : d.g.tex, mesh: G.mesh(d) }));
     await Promise.all(parts.filter((p) => p.tex !== 'none').map((p) => tex(p.tex, p.g.flat))); return parts;      // flat：光已經算好在貼圖裡，沒有凹凸圖
@@ -220,7 +220,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   const M = { soup: grid(72, 22, (u, v) => [Math.cos(u * 6.28318531) * v, 0, Math.sin(u * 6.28318531) * v]), foam: grid(420, 72, (u, v) => [u, v, 0]), glass: quadMesh(0.108, 0.698, 0.006, 1.002), win: quadMesh(-1.235, -0.635, 0.24, 1.08) };
 
   let sh = [], TG = null; const LATER = ['plate', 'bowl', 'figure'];                 // 一開始用不到的，等玩家填生日的時候再載
-  const [L] = await Promise.all([env(), image('lm_lamp.jpg', { wrap: false, mips: false }).then((t) => (T.LL = t)), image('lm_ext.jpg', { wrap: false, mips: false }).then((t) => (T.LW = t)), image('haitang_n.jpg').then((t) => (T.hai = t)), image('shade.png', { wrap: false }).then((t) => (T.shade = t)), image('city.jpg', { wrap: false }).then((t) => (T.city = t)), image('noise.png').then((t) => (T.noise = t)),
+  const [L] = await Promise.all([env(), image(small.includes('lm') ? 'lm_lamp_s.jpg' : 'lm_lamp.jpg', { wrap: false, mips: false }).then((t) => (T.LL = t)), image(small.includes('lm') ? 'lm_ext_s.jpg' : 'lm_ext.jpg', { wrap: false, mips: false }).then((t) => (T.LW = t)), image('haitang_n.jpg').then((t) => (T.hai = t)), image('shade.png', { wrap: false }).then((t) => (T.shade = t)), image('city.jpg', { wrap: false }).then((t) => (T.city = t)), image('noise.png').then((t) => (T.noise = t)),
     ...['static', ...Object.keys(nodes).map((n) => nodes[n].model || n)].filter((n, i, a) => a.indexOf(n) === i && !LATER.includes(n) && !skip.includes(n)).map((n) => load(n))]);
   const stat = await models.static; for (const n in nodes) { const m = nodes[n].model || n; if (models[m]) nodes[n].parts = await models[m]; }
   const later = () => Promise.all(LATER.map(async (n) => { nodes[n].parts = await load(n); }));
@@ -261,7 +261,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
     sh = L.sh[0].map((r, i) => r.map((c, k) => c * EL * L.k[0] + L.sh[1][i][k] * EW * L.k[1])).flat();
     common = { uVP: cam.vp, uEye: cam.eye, uLP: lampPos, uLO: lampRim, uLC: v3.mul(LC, lampNow), uLX: lampAxis, uTW: ONE, uSh: new Float32Array(sh), uFP: [POT[0], 0.045, POT[2]], uFC: [0.0005 * st.flame, 0.0015 * st.flame, 0.0040 * st.flame], uEL: EL * L.k[0], uEW: EW * L.k[1], uFocus: cam.fd, uAp: cam.ap, uT: st.t, uLods: 5, uFr: reduced ? 0 : st.frame % 64, uSM: lampVP, uSR: [0.12, 3.0, TAN], tEL: T.EL, tEW: T.EW, tSD: shadowT.tex, tSC: shadowT.tex };
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.depthMask(true);
-    if (lampNow > 0.002) {
+    if (lampNow > 0.002 && !plug.calm?.()) {                                    // calm：燈和東西都沒在動的時候，影子不用每一格重算
       bind(shadowT); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.2, 2);
       const p = P.sh.use(); p.set({ uVP: lampVP, uM: I4, uTop: 0 }); for (const q of stat) if (q.tex !== 'plaster') q.mesh.draw(); each((o) => { if (o.cast === false) return; p.set({ uM: o.world() }); for (const q of o.parts) if (q.g.kind !== 'glass') { p.set(tilt(o, q)); q.mesh.draw(q.from || 0, q.g.base); } });
       const pi = P.shi.use(); pi.set({ uVP: lampVP }); for (const g of groups) if (g.list.length) drawInst(g, pi, false); gl.disable(gl.POLYGON_OFFSET_FILL);

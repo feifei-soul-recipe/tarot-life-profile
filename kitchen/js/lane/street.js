@@ -210,9 +210,9 @@ export function createStreet(W, { HAND, reduced }) {
   const curve = (k) => (t) => { t = mod(t, 1); let i = 0; while (k[i + 1][0] < t) i++; const [a, p] = k[i], [b, q] = k[i + 1]; return mix(p, q, smooth(0, 1, (t - a) / (b - a))); };
   const GAIT = [curve([[0, 23], [0.12, 18], [0.32, 1], [0.52, -19], [0.62, -13], [0.78, 16], [0.90, 25], [1, 23]]), curve([[0, 4], [0.14, 15], [0.40, 4], [0.52, 10], [0.72, 56], [0.94, 4], [1, 4]]), curve([[0, 1], [0.08, -5], [0.42, 9], [0.52, 4], [0.63, -16], [0.80, 1], [1, 1]]), curve([[0, 0], [0.42, 0], [0.58, 24], [0.68, 0], [1, 0]])];
   const legs = (o, side) => GAIT.map((f, i) => f(o.step / 2 + (side > 0 ? 0 : 0.5)) * o.amp / DEG * (i === 1 ? 1 : -1)), foot = ([h, k, a]) => { let low = 9; for (const z0 of [-0.07, 0.11, 0.17]) { let y = 0, z = z0; for (const [cy, cz, r] of [[0.088, -0.012, a], [0.462, -0.004, k], [0.880, 0, h]]) { const p = y - cy, q = z - cz, s = Math.sin(r), c = Math.cos(r); y = cy + p * c - q * s; z = cz + p * s + q * c; } low = Math.min(low, y); } return low; };
-  const person = (kit, u, o) => {
-    if (!man) return; const A = legs(o, 1), B = legs(o, -1), bob = -Math.min(foot(A), foot(B)), M = m4.trs([o.x, GY + bob, o.z], ang(0, -o.yaw * DEG), 1), sw = Math.sin(-A[0]) / Math.sin(0.4), t = st.t;
-    const p = use('hMan'), part = (n, m, w, l = [0, 0, 0, 0]) => { const q = man[n], k = tx[q.tex]; if (k) { p.set({ uM: m, uWk: w, uLeg: l, tA: k.a, tN: k.n, uRg: n === 'man' || n === 'leg' ? 1.25 : 1.1 }); q.mesh.draw(0, q.g.base); } }; p.set({ ...u, tG: kit.lane, uBk: 1, uNS: 1, uMetal: 0 });
+  const person = (kit, u, o, v) => {
+    if (!man) return; const slim = v.self || v3.len(v3.sub(v.eye, [o.x, v.eye[1], o.z])) > 4, A = legs(o, 1), B = legs(o, -1), bob = -Math.min(foot(A), foot(B)), M = m4.trs([o.x, GY + bob, o.z], ang(0, -o.yaw * DEG), 1), sw = Math.sin(-A[0]) / Math.sin(0.4), t = st.t;
+    const p = use('hMan'), part = (n, m, w, l = [0, 0, 0, 0]) => { const q = man[n], k = tx[q.tex]; if (k) { p.set({ uM: m, uWk: w, uLeg: l, tA: k.a, tN: k.n, uRg: n === 'man' || n === 'leg' ? 1.25 : 1.1 }); if (slim && q.mesh.far) q.mesh.draw(...q.mesh.far); else q.mesh.draw(0, q.g.base); } }; p.set({ ...u, tG: kit.lane, uBk: 1, uNS: 1, uMetal: 0 });
     const w = [0.10 * sw + 0.006 * Math.sin(t * 1.1), 0.05 * sw, 0.15 * sw + 0.012 * Math.sin(t * 0.9), 0]; part('man', M, w, [A[0], A[1], B[0], B[1]]); part('scarf', M, [0, 0, 0, 0]); part('hair', M, [0, 0, 0, 0]); part('leg', mul(M, at(0.088)), [0, 0, 0, 1], A); part('leg', mul(M, m4.trs([-0.088, 0, 0], [0, 0, 0, 1], [-1, 1, 1])), [0, 0, 0, 1], B);
     o.top = mul(m4.trs([o.x, bob, o.z], ang(0, 180 - o.yaw * DEG), 1), m4.trs([0.070, 0.735, -0.155], ang(11.5, 0, 3.7), 1)); bones(kit, u, o.top);
   };
@@ -223,7 +223,7 @@ export function createStreet(W, { HAND, reduced }) {
   /* 貓：身體會呼吸，頭跟著你轉，眼睛會眨。離得越近，毛疊越多層 */
   const cat = (u, v, x) => {
     if (!kitty) return; const X = at(x), br = Math.sin(st.t * 1.9), B = mul(X, m4.trs(CAT, ang(0, 14), [1 + 0.006 * br, 1 + 0.006 * br, 1 + 0.009 * br])), H = mul(X, m4.trs([hub[0], hub[1] + 0.0016 * br, hub[2]], head, 1)), d = v3.len(v3.sub(v.eye, [hub[0] + x, hub[1], hub[2]])), n = v.self ? 4 : d < 1.1 ? 20 : d < 2.2 ? 13 : d < 4.5 ? 8 : 4;
-    let p = use('hFur'); p.set({ ...u, uLay: n, tFu: kitty.fur }); for (const [k, m] of [['cat_body', B], ['cat_head', H]]) { const q = kitty[k].mesh; p.set({ uM: m }); gl.bindVertexArray(q.vao); gl.drawElementsInstanced(gl.TRIANGLES, q.count, q.type, 0, n); }
+    let p = use('hFur'); p.set({ ...u, uLay: n, tFu: kitty.fur }); for (const [k, m] of [['cat_body', B], ['cat_head', H]]) { const q = kitty[k].mesh; p.set({ uM: m }); const [a, b] = q.far && (v.self || d > 2.2) ? q.far : [0, q.count]; gl.bindVertexArray(q.vao); gl.drawElementsInstanced(gl.TRIANGLES, b, q.type, a * q.bpe, n); }
     if (v.self && d > 2) return; p = use('hEye'); p.set({ ...u, uM: H, uPu: pupil, uFw: v3.norm([H[8] * -1, H[9] * -1, H[10] * -1]) }); kitty.cat_eye.mesh.draw();
     p = use('out'); p.set({ ...u, uM: H, uFlp: 0 }); kitty.cat_whisker.mesh.draw(); const c = Math.max(blink < 0.16 ? Math.sin((0.16 - blink) / 0.16 * 3.14159) : 0, S.doze || 0), E = kitty.info.eye;
     for (const s of [-1, 1]) for (const q of [quat.mul(ang(0, 0, 8 * s), ang(23 - 65 * c)), quat.mul(ang(0, 0, 9 * s), quat.mul(ang(-30 + 14 * c), ang(0, 0, 180)))]) { p.set({ uM: mul(H, m4.trs([E[0] * s, E[1], E[2]], q, 1)) }); kitty.cat_lid.mesh.draw(); }
@@ -249,7 +249,7 @@ export function createStreet(W, { HAND, reduced }) {
     }
     p = use('out'); p.set({ ...u, ...A }); for (const b of S.blanks) { if (Math.max(b.lo - e, e - b.hi) > 27 || !seen(v.vp, [b.lo - b.c, GY, ZB - 0.2], [b.hi - b.c, TOP, ZW], b.c)) continue; p.set({ uM: at(b.c), uCut: [b.lo, b.hi], uSe: [-UNIT / 2, 1 / UNIT, 1, 0] }); drawPack(mesh.blank, b.c, v); if (v.ground) mesh.groundB.draw(); if (Math.abs(b.c - e) < 14) { p.set({ uM: at(b.c) }); cable().draw(); } }
     for (const b of S.blanks) if (Math.max(b.lo - e, e - b.hi) < 20) props.draw('gap', { ...u, uCut: [b.lo, b.hi], uSe: [-UNIT / 2, 1 / UNIT, 1, 0] }, v, b.c, lane);
-    if (v.self && S.me.on) person(kit, u, S.me); if (S.him.on && S.him.a > 0.02 && (v.self || !S.him.under)) person(kit, u, S.him);
+    if (v.self && S.me.on) person(kit, u, S.me, v); if (S.him.on && S.him.a > 0.02 && (v.self || !S.him.under)) person(kit, u, S.him, v);
     for (const f of S.food ? [S.food, ...S.foods] : S.foods) if (f.s > 0.01 && !v.self) { p = use('outTex'); p.set({ ...u, tG: lane, uM: m4.trs(f.p, f.q, f.s) }); for (const q of f.parts) { const t = tx[q.tex]; if (!t || q.g.kind === 'glass') continue; p.set({ tA: t.a, tN: t.n, uNS: 0.9, uRg: 1, uMetal: q.g.metal }); q.mesh.draw(0, q.g.base); } }
     if (v.sky) { use('hSky').set({ ...v.sky, tNo: tx.noise, uMist: u.uMist, uZen: u.uZen, uT: st.t }); G.quad(); }
   };
@@ -272,6 +272,11 @@ export function createStreet(W, { HAND, reduced }) {
     if (on && (l < 4 || mv.n % 3 === 0)) { const n = v3.norm(dir), r = v3.sub(n, v3.mul(MIR.n, 2 * v3.dot(n, MIR.n))), vp = mul(m4.persp(128, 1, 0.05, 40), m4.look(c, v3.add(c, r))), u = { tRf: tx.noise, uShine: 0 }; MV = alloc(MV, 384, 384, false); mv.vp = vp; common(() => ({ uVP: vp, uEye: c })); into(MV, () => { scene(kit, { vp, eye: c, u, near: 0, self: true, ground: true, fine: 5, sky: null }); cloths({ ...kit.U, ...u }, true); gl.disable(gl.BLEND); gl.depthMask(true); }); common(); }
   };
 
+  // 廚房隔著花玻璃看，燈影十幾格重算一次就夠；看不到廚房的時候不算
+  let cold = true; W.plug.calm = () => { if (S.hall.near() <= 0) return (cold = true); if (cold || st.frame % 12 === 0) return (cold = false); return true; };
+  const queue = [];                                                            // 等一下才載的
+  // 一次載三樣，載完一樣再拿下一樣。全到齊了 full 就是 true
+  S.more = () => Promise.all([0, 1, 2].map(async () => { while (queue.length) await queue.shift()().catch(() => {}); })).then(() => { S.full = true; });
   S.hall = {
     X0: M0, X1: M1, own: (k) => (own[k] ??= new Shape()), pack,
     walls: (a, b) => [[a, BACK[0], GY, TOP], [BACK[0], BACK[1], BACK[3], TOP], [BACK[1], b, GY, TOP], [SHOPW[1], -1.285, GY, TOP], [SHOPW[0], SHOPW[1], GY, SHOPW[2]], [SHOPW[0], SHOPW[1], SHOPW[3], TOP], [SHOPD[1], SHOPW[0], GY, TOP], [SHOPD[0], SHOPD[1], SHOPD[3], TOP], [M0 + 1e-4, SHOPD[0], GY, TOP]],
@@ -286,9 +291,13 @@ export function createStreet(W, { HAND, reduced }) {
       mesh.mir = one((q) => q.grid(36, 5, (u, v) => { const a = u * 6.28318, k = v * MIR.r, c = Math.cos(a), d = Math.sin(a), p = v3.mad(v3.mad(v3.mad(MIR.c, mv.x, c * k), mv.y, d * k), MIR.n, 0.05 * (1 - v * v) - 0.018); p.uv = [c * v, d * v]; return p; }, [1, 1, 1], 6));
       mesh.bulb = one((q) => blob(q, [LAMP[0], LAMP[1] + 0.035, LAMP[2]], [0.032, 0.036, 0.032], [1, 0.80, 0.52], 11)); mesh.cord = one((q) => { tube(q, (t) => [LAMP[0] - 0.13 - 0.23 * t, mix(LAMP[1] + 0.02, LAMP[1] - 0.05, Math.sin(t * 3.14)), LAMP[2]], 0.0025, [0.75, 0.70, 0.62], 6, 10); tube(q, (t) => [CORD[0], mix(CORD[1] + 0.05, LAMP[1] + 0.02, t), CORD[2]], 0.0025, [0.80, 0.75, 0.66], 6, 4); blob(q, CORD, [0.017, 0.040, 0.017], [0.86, 0.76, 0.58], 6); });
       const wp = (r, z) => G.mesh({ P: new Float32Array([r[0], r[2], z, r[1], r[2], z, r[1], r[3], z, r[0], r[3], z]), N: new Float32Array([0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1]), U: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), I: new Uint16Array([0, 1, 2, 0, 2, 3]) }); mesh.win = wp(SHOPW, ZW + 0.005); mesh.dgl = wp([SHOPD[0] + 0.09, SHOPD[1] - 0.09, -0.42, 1.05], -1.88); S.paintCard(22, { name: T.gadgets.plate.back[1] });
-      props.add('main', 'door22', 30); props.add('main', 'front', 26); props.add('main', 'ours', 22); props.add('main', 'plants', 20); props.add('gap', 'phone', 18); props.add('main', 'vend', 24); props.add('main', 'shop', 20); props.add('main', 'facade', 22); props.add('main', 'win', 20); props.add('main', 'bike', 20); props.add('main', 'shopf', 26); W.load('shopr').then((parts) => { for (const q of parts) mesh[q.g.name] = q.mesh; }).catch(() => { /* 沒載到，就只看得到暖暖的光 */ }); props.add('main', 'rice', 22); props.add('main', 'high', 34, HIGH.main); props.add('gap', 'high', 34, HIGH.gap); props.add('gap', 'gap', 22); props.add('main', 'gas', 14, { gasA: [[-8.12, GY, -7.66]], gasB: [[-7.76, GY, -7.68, 25]] }); props.add('gap', 'gas', 14, { gasA: [[-4.72, GY, -7.67]], gasB: [[-4.36, GY, -7.66, -30]] });
-      Promise.all([W.load('cat'), G.loadImage(BASE + 't/fur.webp')]).then(([q, i]) => { kitty = Object.fromEntries(q.map((o) => [o.g.name, o])); kitty.fur = G.texImage(i); kitty.info = { eye: [0.0195, 0.0030, -0.0290] }; }).catch(() => {});
-      Promise.all([W.load('man'), W.load('umbrella'), G.loadImage(BASE + 't/drops_n.jpg')]).then(([a, b, i]) => { man = Object.fromEntries([...a, ...b].map((o) => [o.g.name, o])); man.drops = G.texImage(i); }).catch(() => { /* 沒載到，就沒有人影 */ });
+      // 先載一走進來就看得到的這一側；其他的排隊，等可以走進巷子以後再來（more），先看得到的先來
+      const quiet = () => { /* 沒載到，就少這一樣 */ }; props.add('main', 'door22', 30); props.add('main', 'front', 26); props.add('main', 'ours', 22);
+      queue.push(() => props.add('main', 'plants', 20), () => props.add('main', 'shopf', 26), () => W.load('shopr').then((parts) => { for (const q of parts) mesh[q.g.name] = q.mesh; }).catch(quiet),
+        () => Promise.all([W.load('man'), W.load('umbrella'), G.loadImage(BASE + 't/drops_n.jpg')]).then(([a, b, k]) => { man = Object.fromEntries([...a, ...b].map((o) => [o.g.name, o])); man.drops = G.texImage(k); }).catch(quiet),
+        () => props.add('main', 'vend', 24), () => props.add('main', 'shop', 20), () => props.add('main', 'facade', 22), () => props.add('main', 'win', 20), () => props.add('main', 'high', 34, HIGH.main).then(() => props.add('gap', 'high', 34, HIGH.gap)),
+        () => Promise.all([W.load('cat'), G.loadImage(BASE + 't/fur.webp')]).then(([q, k]) => { kitty = Object.fromEntries(q.map((o) => [o.g.name, o])); kitty.fur = G.texImage(k); kitty.info = { eye: [0.0195, 0.0030, -0.0290] }; }).catch(quiet),
+        () => props.add('main', 'bike', 20), () => props.add('main', 'rice', 22), () => props.add('gap', 'phone', 18), () => props.add('gap', 'gap', 22), () => props.add('main', 'gas', 14, { gasA: [[-8.12, GY, -7.66]], gasB: [[-7.76, GY, -7.68, 25]] }).then(() => props.add('gap', 'gas', 14, { gasA: [[-4.72, GY, -7.67]], gasB: [[-4.36, GY, -7.66, -30]] })));
     },
     // 22 號離得很遠、或不在畫面裡的時候，玻璃裡的廚房就不用畫
     near: () => Math.max(S.near, S.nearR),

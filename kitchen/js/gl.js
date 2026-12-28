@@ -104,12 +104,12 @@ export function createGL(canvas) {
   G.strip = (n) => { gl.bindVertexArray(emptyVAO); gl.drawArrays(gl.TRIANGLE_STRIP, 0, n); };
   G.points = (n) => { gl.bindVertexArray(emptyVAO); gl.drawArrays(gl.POINTS, 0, n); };
   const buf = (target, data, loc, n, type, norm) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); if (loc != null) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, type, !!norm, 0, 0); } return b; };
-  G.mesh = ({ P, N, U, C, S, L, I }) => {
+  G.mesh = ({ P, N, U, C, S, L, I, J }) => {                                  // J：遠看用的，點一樣、三角形少很多
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
     const bufs = [buf(gl.ARRAY_BUFFER, P, 0, 3, gl.FLOAT), N && buf(gl.ARRAY_BUFFER, N, 1, 3, gl.FLOAT), U && buf(gl.ARRAY_BUFFER, U, 2, 2, gl.FLOAT), C && buf(gl.ARRAY_BUFFER, C, 3, 4, gl.UNSIGNED_BYTE, true), S && buf(gl.ARRAY_BUFFER, S, 4, 1, gl.UNSIGNED_BYTE, true), L && buf(gl.ARRAY_BUFFER, L, 5, 2, gl.UNSIGNED_SHORT, true)];
-    bufs.push(buf(gl.ELEMENT_ARRAY_BUFFER, I)); gl.bindVertexArray(null);
+    let all = I; if (J) { all = new I.constructor(I.length + J.length); all.set(I); all.set(J, I.length); } bufs.push(buf(gl.ELEMENT_ARRAY_BUFFER, all)); gl.bindVertexArray(null);
     const type = I instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, bpe = I.BYTES_PER_ELEMENT;
-    return { vao, type, bpe, count: I.length, draw(start = 0, count = I.length) { gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, count, type, start * bpe); }, free() { gl.deleteVertexArray(vao); bufs.forEach((b) => b && gl.deleteBuffer(b)); } };
+    return { vao, type, bpe, count: I.length, far: J ? [I.length, J.length] : null, draw(start = 0, count = I.length) { gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, count, type, start * bpe); }, free() { gl.deleteVertexArray(vao); bufs.forEach((b) => b && gl.deleteBuffer(b)); } };
   };
   return G;
 }
@@ -158,6 +158,10 @@ export async function decodeModel(j, slow = false) {
     for (let k = 0; k < 2; k++) { const m = g.us[k] / 8191, o = g.ulo[k]; col(n, (i, v) => { U[i * 2 + k] = v * m + o; }); }
     for (let k = 0; k < 4; k++) byte(n, C, 4, k); byte(n, S, 1, 0); if (g.L) { L = new Uint16Array(n * 2); for (let k = 0; k < 2; k++) col(n, (i, v) => { L[i * 2 + k] = v * 16.0039; }); }
     { const m = g.ni; let hi = 0; for (let i = 0; i < m; i++) { const v = hi - (a[at + i] | a[at + m + i] << 8 | (g.w === 2 ? 0 : a[at + m * 2 + i] << 16)); I[i] = v; if (v === hi) hi++; } at += m * (g.w === 2 ? 2 : 3); }
-    pieces(g, P, I); return { g, P, N, U, C, S, L, I };
+    let J = null; if (g.nj) {                                                   // 遠看用的：第一個點跟前一個三角形比，另外兩個點跟前面那個點比
+      const m = g.nj / 3, w = g.w === 2 ? 2 : 3, rd = (i) => a[at + i] | a[at + m + i] << 8 | (w === 3 ? a[at + m * 2 + i] << 16 : 0); J = new I.constructor(g.nj); let v = 0; for (let i = 0; i < m; i++) J[i * 3] = v += rd(i); at += m * w;
+      for (let k = 1; k < 3; k++) { for (let i = 0; i < m; i++) { const x = rd(i); J[i * 3 + k] = J[i * 3 + k - 1] + ((x >>> 1) ^ -(x & 1)); } at += m * w; }
+    }
+    pieces(g, P, I); return { g, P, N, U, C, S, L, I, J };
   });
 }
