@@ -176,6 +176,10 @@ export function createStreet(W, { HAND, reduced }) {
   }
   // 水裡的牌
   S.paintCard = (n, c) => { const t = paint(480, 840, (x, w, h) => { x.fillStyle = '#efe0c0'; x.fillRect(0, 0, w, h); x.strokeStyle = '#8f5a4f'; x.lineWidth = 7; x.strokeRect(24, 24, w - 48, h - 48); x.lineWidth = 2; x.strokeRect(38, 38, w - 76, h - 76); x.fillStyle = '#6a3a33'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `600 190px ${serif}`; x.fillText(String(n), w / 2, 330); x.lineWidth = 7; x.beginPath(); x.arc(w / 2, 325, 158, -0.55, 5.0); x.stroke(); x.font = `600 82px ${serif}`; x.fillText(c.name, w / 2, 640); }); if (tex.card) gl.deleteTexture(tex.card); tex.card = t; };
+  // 心情販賣機掉出來的那一罐：瓶身的圖選到了才畫，蓋子和底是乾淨的鋁
+  S.can = async (i, hot, line) => { const [parts] = await Promise.all([W.load('can'), document.fonts?.load(`400 92px ${HAND}`, line).catch(() => {}), document.fonts?.load('700 200px "Noto Serif TC"', line).catch(() => {})]), k = tex.can(i, hot, line, S.flip > 0.5), o = tx.can; tx.can = k; if (o) { gl.deleteTexture(o.a); gl.deleteTexture(o.n); } if (!tx.alu) tx.alu = tex.alu(); return parts.map((q) => ({ ...q, tex: q.g.name === 'metal' ? 'alu' : 'can', g: { ...q.g, metal: q.g.name === 'metal' ? 1 : 0.30 } })); };
+  // 按下去，每一顆按鈕都閃一下
+  S.blink = async () => { const c = document.createElement('canvas'); c.width = 50; c.height = 18; const x = c.getContext('2d'), put = (col) => { x.fillStyle = col; x.fillRect(0, 0, 50, 18); gl.bindTexture(gl.TEXTURE_2D, tex.vend); for (const e of [0, 850]) gl.texSubImage2D(gl.TEXTURE_2D, 0, e, 586, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); }; for (const [col, t] of reduced ? [['#4a1f1a', 1.2], ['#c23b2a', 0]] : [['#ffc9a8', 0.13], ['#4a1f1a', 0.13], ['#ffc9a8', 0.13], ['#4a1f1a', 0.9], ['#c23b2a', 0]]) { put(col); if (t) await new Promise((r) => setTimeout(r, t * 1000)); } };
   /* ---------- 會動的東西：打開多少（o）、被碰到之後晃幾下（jig） ---------- */
   const O = (k) => S.o[k] || 0, J = (k, f = 11, d = 2.2) => { const t = st.t - (S.jig[k] ?? -99); return t < 4 ? Math.exp(-d * t) * Math.sin(t * f) : 0; };
   const MOVE = {

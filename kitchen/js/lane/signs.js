@@ -42,6 +42,7 @@ export function paintSigns(G, { HAND }) {
     S.lost.slice(1).forEach((l, i) => text(x, `400 41px ${HAND}`, '#2b211c', l, w / 2, 552 + i * 60)); x.strokeStyle = 'rgba(60,45,35,.55)'; x.setLineDash([9, 7]); x.lineWidth = 2; for (let i = 1; i < 6; i++) { x.beginPath(); x.moveTo(i * w / 6, 796); x.lineTo(i * w / 6, h); x.stroke(); } x.beginPath(); x.moveTo(0, 796); x.lineTo(w, 796); x.stroke(); for (let i = 0; i < 6; i++) if (i !== 3) { x.save(); x.translate((i + 0.5) * w / 6, 846); x.rotate(-Math.PI / 2); text(x, `400 30px ${HAND}`, '#2b211c', S.lostTag, 0, 0); x.restore(); } else { x.setLineDash([]); x.clearRect(i * w / 6 + 2, 798, w / 6 - 4, 98); }
   });
   // 販賣機櫥窗裡的字和顏色：招牌、罐子的包裝、價格條。罐子和架子是立體的，亮多少寫在模型裡
+  const cols = [['#7d6a8c', '#574566'], ['#3e5a78', '#263c55'], ['#6f8f54', '#4a6636'], ['#c06a4a', '#8f4229'], ['#b99a4a', '#86692a']], warm = [['#a9b7b2', '#6f827b'], ['#d8c9a4', '#a28f63'], ['#8fa3ad', '#5d727d'], ['#a5705a', '#6e4433'], ['#b4b88f', '#7f845b']];
   tex.vend = paint(900, 1100, (x, w, h) => {
     x.fillStyle = '#eef3f2'; x.fillRect(0, 0, w, h); x.fillStyle = '#8f2f27'; x.fillRect(0, 0, w, 150); x.fillStyle = '#7d2720'; x.fillRect(0, 132, w, 18); x.strokeStyle = 'rgba(251,243,228,.55)'; x.lineWidth = 3; x.strokeRect(22, 18, w - 44, 104); text(x, `600 82px ${serif}`, '#fbf3e4', S.vend[0], w / 2, 74);
     const wrap = (cx, y, H, col, t, deep) => {
@@ -49,11 +50,35 @@ export function paintSigns(G, { HAND }) {
       x.fillStyle = '#f6eedd'; x.beginPath(); x.roundRect(cx - 28, y + 30, 56, H - 66, 28); x.fill(); x.strokeStyle = deep; x.lineWidth = 2; x.beginPath(); x.roundRect(cx - 24, y + 34, 48, H - 74, 24); x.stroke();
       const L = [...t], step = Math.min(46, (H - 104) / L.length); L.forEach((c, i) => text(x, `700 ${Math.min(42, step)}px ${serif}`, '#2b211c', c, cx, y + (H - 6) / 2 + (i - (L.length - 1) / 2) * step)); x.restore();
     };
-    const rail = (y, f) => { const g = x.createLinearGradient(0, y, 0, y + 76); g.addColorStop(0, '#dfe5e5'); g.addColorStop(0.2, '#c3cbcc'); g.addColorStop(1, '#aab3b5'); x.fillStyle = g; x.fillRect(0, y, w, 76); for (let i = 0; i < 5; i++) { const cx = 110 + i * 170; x.fillStyle = '#fdfcf8'; x.fillRect(cx - 38, y + 9, 76, 36); text(x, `600 27px ${sans}`, f(i) ? '#8f2f27' : '#8b908c', f(i) ? S.vend[1] : S.vend[2], cx, y + 28); } };
-    const cols = [['#7d6a8c', '#574566'], ['#3e5a78', '#263c55'], ['#6f8f54', '#4a6636'], ['#c06a4a', '#8f4229'], ['#b99a4a', '#86692a']], warm = [['#a9b7b2', '#6f827b'], ['#d8c9a4', '#a28f63'], ['#8fa3ad', '#5d727d'], ['#a5705a', '#6e4433'], ['#b4b88f', '#7f845b']];
-    S.feel.forEach((t, i) => wrap(110 + i * 170, 210, 270, cols[i][0], t, cols[i][1])); S.warm.forEach((t, i) => wrap(110 + i * 170, 628, 250, warm[i][0], t, warm[i][1])); rail(506, () => true); rail(904, (i) => i !== 2);
+    const rail = (y, f) => { const g = x.createLinearGradient(0, y, 0, y + 76); g.addColorStop(0, '#dfe5e5'); g.addColorStop(0.2, '#c3cbcc'); g.addColorStop(1, '#aab3b5'); x.fillStyle = g; x.fillRect(0, y, w, 76); for (let i = 0; i < 5; i++) { const cx = 110 + i * 170; x.fillStyle = '#fdfcf8'; x.fillRect(cx - 38, y + 9, 76, 36); text(x, `600 ${f(i) ? 27 : 23}px ${sans}`, f(i) ? '#8f2f27' : '#8b908c', f(i) ? S.vend[1] : S.vend[2], cx, y + 28); } };
+    S.feel.forEach((t, i) => wrap(110 + i * 170, 210, 270, cols[i][0], t, cols[i][1])); S.warm.forEach((t, i) => wrap(110 + i * 170, 628, 250, warm[i][0], t, warm[i][1])); rail(506, () => true); rail(904, (i) => !!T.things.vend.hot[i]);
     x.fillStyle = '#e3e9e9'; x.fillRect(0, 985, w, 115); text(x, `500 40px ${sans}`, '#4a5457', S.vend[3], w / 2, 1040);
     for (const e of [0, w - 50]) for (const [c, y] of [['#eef3f2', 168], ['#b7bdbe', 188], ['#c23b2a', 586], ['#6f7678', 606]]) { x.fillStyle = c; x.fillRect(e, y, 50, 18); }   // 幾格純色：白板、鐵、按鈕（左右對稱，字反過來的時候才對得上）
   });
+  // 掉出來的那一罐：瓶身攤開是一整圈，四分之一的地方是正面，四分之三的地方是背面。hot 是下面那排熱的，flip 是字反過來的那一圈
+  tex.can = (i, hot, line, flip) => {
+    const [col, deep] = (hot ? warm : cols)[i], name = [...(hot ? S.warm : S.feel)[i]], W = 1536, H = 1322, ink = '#2b211c', cream = '#f3ead8', C = S.can;
+    const a = paint(W, H, (x) => {
+      x.fillStyle = col; x.fillRect(0, 0, W, H); const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(255,255,255,.07)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.16)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      x.fillStyle = deep; x.fillRect(0, 0, W, 92); x.fillRect(0, H - 124, W, 124); x.fillStyle = 'rgba(250,244,232,.88)'; x.fillRect(0, 106, W, 11); x.fillRect(0, H - 150, W, 11); x.fillStyle = 'rgba(250,244,232,.34)'; x.fillRect(0, 126, W, 3); x.fillRect(0, H - 160, W, 3);
+      const side = (cx, f) => { x.save(); x.translate(cx, 0); if (flip) x.scale(-1, 1); f(); x.restore(); }, card = (w, y, h, r) => { x.fillStyle = cream; x.beginPath(); x.roundRect(-w / 2, y, w, h, r); x.fill(); x.strokeStyle = deep; x.lineWidth = 8; x.beginPath(); x.roundRect(-w / 2 + 18, y + 18, w - 36, h - 36, r - 16); x.stroke(); x.lineWidth = 2; x.beginPath(); x.roundRect(-w / 2 + 32, y + 32, w - 64, h - 64, r - 28); x.stroke(); };
+      // 正面：跟櫥窗裡的一樣，近看多一行小字
+      side(W / 4, () => { card(318, 178, 960, 159); const n = name.length, st = Math.min(226, 660 / n), f = Math.min(210, st * 0.96); name.forEach((c, k) => text(x, `700 ${f}px ${serif}`, ink, c, 0, 610 + (k - (n - 1) / 2) * st)); text(x, `500 38px ${sans}`, deep, C.one, 0, 1010); });
+      // 背面：上面一句話，下面是小字和條碼
+      side(W * 3 / 4, () => {
+        card(470, 178, 960, 60); const L = line.replace(/^.*：/, '').split(/[，。｜]/).filter(Boolean), m = Math.max(...L.map((l) => l.length)), f = Math.min(90, 545 / m), wd = Math.min(122, 345 / L.length);
+        L.forEach((l, k) => down(x, `400 ${f}px ${HAND}`, ink, l, ((L.length - 1) / 2 - k) * wd, 288 + k * f * 0.42, f * 1.06));
+        x.fillStyle = deep; x.globalAlpha = 0.5; x.fillRect(-150, 866, 300, 2); x.globalAlpha = 1; x.textAlign = 'left'; [[C.name, name.join('')], ...C.rows].forEach(([k, v], j) => { text(x, `500 26px ${sans}`, deep, k, -150, 898 + j * 36); text(x, `400 26px ${sans}`, ink, v, -32, 898 + j * 36); }); x.textAlign = 'center';
+        x.fillStyle = ink; for (let k = 0, q = -150; q < -10; k++) { const w = 2 + (k * 7 + i * 3) % 5; if (k % 2 === 0) x.fillRect(q, 1036, w, 50); q += w + (k % 3 === 1 ? 2 : 0); } text(x, `400 24px ${sans}`, ink, '0217 0022', 76, 1062);
+      });
+      for (let k = 0; k < 130; k++) { x.fillStyle = `rgba(${k % 4 ? '255,250,240' : '30,20,14'},${0.05 + (k * 31 % 10) / 80})`; x.fillRect((k * 7919) % W, (k * 104729) % H, 1 + k % 7, 1 + k % 2); }        // 碰來碰去留下的小刮痕
+    }, { srgb: true, wrap: true });
+    // 冰的罐子有水珠：每一顆都鼓起來。藍色是粗糙度，水珠比印刷亮
+    const w = 1024, h = 881, n = document.createElement('canvas'); n.width = w; n.height = h; const y = n.getContext('2d'), I = y.createImageData(w, h), d = I.data; for (let k = 0; k < d.length; k += 4) { d[k] = d[k + 1] = 128; d[k + 2] = 104; d[k + 3] = 255; }
+    if (!hot) { let sd = 7 + i * 131; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647; for (let k = 0; k < 1500; k++) { const r = 1.6 + 7.2 * rnd() ** 5 + 1.2 * rnd(), cx = rnd() * w, cy = 40 + rnd() * (h - 90), e = 0.86 + 0.40 * rnd(); for (let v = Math.max(0, Math.floor(cy - r * 1.3)); v <= Math.min(h - 1, cy + r * 1.3); v++) for (let u = Math.floor(cx - r); u <= cx + r; u++) { const a1 = (u - cx) / r, b1 = (v - cy) / (r * e), l = a1 * a1 + b1 * b1; if (l > 1) continue; const o = (v * w + (u + w) % w) * 4, s = 118 * Math.min(1, l * 1.25); d[o] = 128 + a1 * s; d[o + 1] = 128 + b1 * s; d[o + 2] = 26; } } }
+    y.putImageData(I, 0, 0); return { a, n: G.texImage(n) };
+  };
+  // 鋁：很細的髮絲紋，藍色是粗糙度
+  tex.alu = () => { const f = (c, v) => paint(256, 256, (x) => { x.fillStyle = c; x.fillRect(0, 0, 256, 256); for (let k = 0; k < 900; k++) { x.fillStyle = v(k); x.fillRect((k * 7919) % 256, (k * 104729) % 256, 14 + k * 13 % 70, 1); } }, { srgb: c[1] === 'd', wrap: true }); return { a: f('#d9dcdd', (k) => `rgba(${k % 2 ? '255,255,255' : '120,126,130'},.10)`), n: f('#80805e', (k) => `rgba(128,${k % 2 ? 140 : 116},${k % 3 ? 112 : 78},.30)`) }; };
   return tex;
 }

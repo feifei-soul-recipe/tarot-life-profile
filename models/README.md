@@ -51,10 +51,14 @@ python coatfix.py man_a.webp 新的_a.webp man_n.jpg 新的_n.jpg hand.npz  # �
 | `hairfix.py` | man | 只換撐傘的人的頭髮，其他部分原樣不動，十幾秒就好 |
 | `handpose.py` `handfix.py` | man | 只改撐傘的人的形狀：垂著的手擺成放鬆的樣子、手臂往外開兩度、袖口的內裡收好 |
 | `coatfix.py` | man | 只補撐傘的人的貼圖：烤進去的黑手印、背後開衩的陰影、袖口、鞋底的紋路、兩隻手的皮膚和指甲 |
+| `inset.py` `speck.py` `texfix.py` | man | 大衣接縫的細色線：貼圖座標往內縮、掃描還看得到的點、把那幾格換成旁邊的顏色 |
+| `scarffix.py` | man | 大衣從圍巾底下穿出來的地方往裡收 |
 | `umb.py` `drops.py` | umbrella | 透明的傘和傘布上的水珠 |
 | `catg.py` | cat | 貓。毛是一層一層疊的 |
 | `phone.py` | phone | 公用電話和罩子 |
 | `vend.py` | vend | 販賣機、塑膠椅、玻璃罐 |
+| `can.py` | can | 販賣機掉出來的那一罐。瓶身的圖和水珠是網頁畫的（`kitchen/js/lane/signs.js` 的 `tex.can`） |
+| `smooth_rough.py` | | 粗糙度那一層的壓縮格子抹順，鐵板加一點髮絲紋（販賣機用過） |
 | `shop.py` `rice.py` | shop、rice | 米行門口和門面 |
 | `facade.py` `gap.py` | facade、gap、win、gas | 對面牆上的東西、鐵窗、瓦斯桶、空巷那一節 |
 | `ours.py` `door.py` `front.py` | ours、door22、front | 我們這一側、22 號門口（第二夜也用） |

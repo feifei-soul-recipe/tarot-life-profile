@@ -113,7 +113,7 @@ async function boot() {
      go 是過去；item 是一樣東西或一扇門（兩指放大也會過去），d 是多遠；same 是正在看的那一樣，
      near 是近看的時候沒點到別的，也當作點它 */
   function target(x, y) {
-    const r = body.ray(x, y), e = cam.eye, c = things.cur, hit = things.at(r), self = c && { same: true, near: !hit, go: () => things.again() }; if (hit?.same) return self;
+    const r = body.ray(x, y), e = cam.eye, c = things.cur, hit = things.at(r), self = c && { same: true, near: !hit, go: () => things.again(r) }; if (hit?.same) return self;
     if (hit) return hit.touch ? { go: () => things.touch(hit.k, hit.o) } : { item: true, d: hit.d, go: () => things.open(hit.k, hit.o) };
     if (r[2] > 0.02) { const t = (ZW - e[2]) / r[2], p = v3.mad(e, r, t); if (p[1] > GY && t < 15) for (const o of S.mains) for (const k in RECTS) { const q = RECTS[k], lx = p[0] - o; if (lx > q[0] && lx < q[1] && p[1] > q[2] && p[1] < q[3]) return place === k ? { same: true, go: () => act.querySelector('.btn')?.click() } : { item: true, d: t, go: () => visit(k, o) }; } }
     if (r[1] < -0.02) {
