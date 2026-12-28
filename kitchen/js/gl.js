@@ -136,7 +136,17 @@ function inflate(z, size) {
 }
 const bytes = (t) => { const s = atob(t), a = new Uint8Array(s.length); for (let i = 0; i < a.length; i++) a[i] = s.charCodeAt(i); return a; };
 const unzip = async (z, n) => { if (typeof DecompressionStream !== 'undefined') try { return new Uint8Array(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); } catch { /* 不認得這一種，自己來 */ } return inflate(z, n); };
+const oct = (N, i) => { let x = N[i], y = N[i + 1]; const z = 1 - Math.abs(x) - Math.abs(y); if (z < 0) { const t = x; x = (1 - Math.abs(y)) * (t >= 0 ? 1 : -1); y = (1 - Math.abs(t)) * (y >= 0 ? 1 : -1); } const l = Math.hypot(x, y, z) || 1; N[i] = x / l; N[i + 1] = y / l; N[i + 2] = z / l; };
+// 每一塊的半徑長寬高：最薄的方向朝上，掉進湯裡就會躺平浮著
+const pieces = (g, P, I) => { g.pcs ??= []; for (const c of g.pcs) { const lo = [9, 9, 9], hi = [-9, -9, -9]; for (let i = c.start; i < c.start + c.count; i++) for (let k = 0; k < 3; k++) { const v = P[I[i] * 3 + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; } const h = lo.map((v, k) => (hi[k] - v) / 2); c.up = h[1] <= Math.min(h[0], h[2]) * 1.15 ? 1 : h[0] < h[2] ? 0 : 2; c.h = h[c.up]; c.w = (h[0] + h[1] + h[2] - c.h) / 2; } };
+// 還沒壓過的模型檔（沒有 v）：一格一格直接讀。跑過 models/pack.py 就會變成下面那一種
+const plain = (j) => { const a = bytes(j.b); return j.g.map((g) => {
+  const u16 = (r) => new Uint16Array(a.buffer, r[0], r[1]), n = g.n, P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), p = u16(g.P), o = new Int16Array(a.buffer, g.N[0], g.N[1]), u = u16(g.U);
+  for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) P[i * 3 + k] = p[i * 3 + k] / 65535 * g.sz[k] + g.lo[k]; for (let k = 0; k < 2; k++) { N[i * 3 + k] = o[i * 2 + k] / 32767; U[i * 2 + k] = u[i * 2 + k] / 65535 * g.us[k] + g.ulo[k]; } oct(N, i * 3); }
+  const I = g.w === 2 ? u16(g.I) : new Uint32Array(a.buffer, g.I[0], g.I[1]); pieces(g, P, I); return { g, P, N, U, C: new Uint8Array(a.buffer, g.C[0], g.C[1]), S: new Uint8Array(a.buffer, g.S[0], g.S[1]), L: g.L ? u16(g.L) : null, I };
+}); };
 export async function decodeModel(j, slow = false) {
+  if (!j.v) return plain(j);
   const a = slow ? inflate(bytes(j.b), j.n) : await unzip(bytes(j.b), j.n); let at = 0;
   // 一欄一欄讀：w 個位元組的平面疊起來，再加回前一個點
   const col = (n, f) => { let v = 0; for (let i = 0; i < n; i++) { const x = a[at + i] | a[at + n + i] << 8; v = (v + ((x >>> 1) ^ -(x & 1))) & 65535; f(i, v); } at += n * 2; }, byte = (n, o, s, k) => { let v = 0; for (let i = 0; i < n; i++) { v = (v + a[at + i]) & 255; o[i * s + k] = v; } at += n; };
@@ -144,12 +154,10 @@ export async function decodeModel(j, slow = false) {
     const n = g.n, P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), C = new Uint8Array(n * 4), S = new Uint8Array(n), I = g.w === 2 ? new Uint16Array(g.ni) : new Uint32Array(g.ni); let L = null;
     for (let k = 0; k < 3; k++) { const m = g.sz[k] / ((1 << g.pb[k]) - 1), o = g.lo[k]; col(n, (i, v) => { P[i * 3 + k] = v * m + o; }); }
     for (let k = 0; k < 2; k++) col(n, (i, v) => { N[i * 3 + k] = (v - 511) / 511; });
-    for (let i = 0; i < n * 3; i += 3) { let x = N[i], y = N[i + 1]; const z = 1 - Math.abs(x) - Math.abs(y); if (z < 0) { const t = x; x = (1 - Math.abs(y)) * (t >= 0 ? 1 : -1); y = (1 - Math.abs(t)) * (y >= 0 ? 1 : -1); } const l = Math.hypot(x, y, z) || 1; N[i] = x / l; N[i + 1] = y / l; N[i + 2] = z / l; }
+    for (let i = 0; i < n * 3; i += 3) oct(N, i);
     for (let k = 0; k < 2; k++) { const m = g.us[k] / 8191, o = g.ulo[k]; col(n, (i, v) => { U[i * 2 + k] = v * m + o; }); }
     for (let k = 0; k < 4; k++) byte(n, C, 4, k); byte(n, S, 1, 0); if (g.L) { L = new Uint16Array(n * 2); for (let k = 0; k < 2; k++) col(n, (i, v) => { L[i * 2 + k] = v * 16.0039; }); }
     { const m = g.ni; let hi = 0; for (let i = 0; i < m; i++) { const v = hi - (a[at + i] | a[at + m + i] << 8 | (g.w === 2 ? 0 : a[at + m * 2 + i] << 16)); I[i] = v; if (v === hi) hi++; } at += m * (g.w === 2 ? 2 : 3); }
-    // 每一塊的半徑長寬高：最薄的方向朝上，掉進湯裡就會躺平浮著
-    g.pcs ??= []; for (const c of g.pcs) { const lo = [9, 9, 9], hi = [-9, -9, -9]; for (let i = c.start; i < c.start + c.count; i++) for (let k = 0; k < 3; k++) { const v = P[I[i] * 3 + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; } const h = lo.map((v, k) => (hi[k] - v) / 2); c.up = h[1] <= Math.min(h[0], h[2]) * 1.15 ? 1 : h[0] < h[2] ? 0 : 2; c.h = h[c.up]; c.w = (h[0] + h[1] + h[2] - c.h) / 2; }
-    return { g, P, N, U, C, S, L, I };
+    pieces(g, P, I); return { g, P, N, U, C, S, L, I };
   });
 }

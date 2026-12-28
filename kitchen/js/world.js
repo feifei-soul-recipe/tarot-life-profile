@@ -66,7 +66,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
     await Promise.all(parts.filter((p) => p.tex !== 'none').map((p) => tex(p.tex, p.g.flat))); return parts;      // flat：光已經算好在貼圖裡，沒有凹凸圖
   });
   // 貼圖個別的調整：法線強度、粗糙度、明度
-  const TUNE = { counter: { ns: 0.6, rg: 1.05 }, cabinet: { ns: 0.8 }, plaster: { ns: 0.8 }, enamel: { ns: 0.5 }, glaze: { ns: 0.6 }, linen: { ns: 0.9 }, steel: { ns: 0.28 }, hair: { rg: 1.9 }, knit: { rg: 1.2 } };
+  const TUNE = { counter: { ns: 0.6, rg: 1.05 }, cabinet: { ns: 0.8 }, plaster: { ns: 0.8 }, enamel: { ns: 0.5 }, glaze: { ns: 0.6 }, linen: { ns: 0.9 }, steel: { ns: 0.28 } };
 
   const env = async () => {
     const [L, img] = await Promise.all([track(json('light.json')), track(picture('env.png'))]);

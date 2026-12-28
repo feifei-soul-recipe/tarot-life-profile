@@ -98,4 +98,4 @@ if __name__ == '__main__':
             elif n_ in ('plate', 'kp', 'kr', 'kn', 'lockp', 'cyl', 'brk', 'gr', 'lou'): dense(1.2, o)
         for o in MD: dense(1.4, o)
         fl = [grid('floor', 2, 2, lambda u, v: (-2 + u * 11, GY + 0 * u, ZB + 2 * v), None), grid('wall', 2, 2, lambda u, v: (-2 + u * 11, GY + 6 * v, ZB - .056 + 0 * u), None)]
-        J, A, B = prop('wall', P, int(sys.argv[2]), nsize=int(sys.argv[3]), keep=[('meter', MD)], floor=fl, q=74, nq=76, margin=.002); tl(J[1], (0, -5, 0)); export('wall', [dict(o=J[0], name='wall'), dict(o=J[1], name='meter')])
+        J, A, B = prop('facade', P, int(sys.argv[2]), nsize=int(sys.argv[3]), keep=[('meter', MD)], floor=fl, q=74, nq=76, margin=.002); tl(J[1], (0, -5, 0)); export('facade', [dict(o=J[0], name='wall'), dict(o=J[1], name='meter')])

@@ -231,7 +231,7 @@ def lit_bake(j, size, energy):
                     for q in ('Base Color', 'Metallic'):
                         for l in list(n.inputs[q].links): m.node_tree.links.remove(l)
                     n.inputs['Base Color'].default_value = (.01, .01, .01, 1); n.inputs['Metallic'].default_value = 0
-    ar = bpy.data.lights.new('win', 'AREA'); ar.shape = 'RECTANGLE'; ar.size, ar.size_y = 1.5, 1.2; ar.energy = energy * .55; ar.color = (1, .84, .66); ao_ = bpy.data.objects.new('win', ar); ao_.location = to_b(np.array([-5.05, .75, -2.35])); link(ao_); ao_.rotation_euler = (math.radians(90 - 14), 0, 0); log('  窗外的光朝', to_w(np.array(ao_.matrix_world.to_3x3() @ Vector((0, 0, -1)))[None])[0])
+    ar = bpy.data.lights.new('win', 'AREA'); ar.shape = 'RECTANGLE'; ar.size, ar.size_y = 1.5, 1.2; ar.energy = energy * .55; ar.color = (1, .84, .66); ao_ = bpy.data.objects.new('win', ar); ao_.location = to_b(np.array([-5.05, .75, -2.35])); link(ao_); ao_.rotation_euler = (math.radians(-90 + 14), 0, 0); bpy.context.view_layer.update(); log('  窗外的光朝', to_w(np.array(ao_.matrix_world.to_3x3() @ Vector((0, 0, -1)))[None])[0])
     def one(kind, sz, spp, sig):
         im = bpy.data.images.new('lt', sz, sz, float_buffer=True, alpha=True); im.colorspace_settings.name = 'Non-Color'; tmp = []; t = time.time()
         for m in j.data.materials: n = m.node_tree.nodes.new('ShaderNodeTexImage'); n.image = im; m.node_tree.nodes.active = n; tmp.append((m, n))
