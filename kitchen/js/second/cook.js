@@ -22,7 +22,8 @@ const SOLVE = (() => {
 const put = (p) => v3.add(AT, quat.rot(TURN, p)), about = (n, pivot, q, at = pivot) => { n.q = quat.mul(TURN, q); n.pos = put(v3.sub(at, quat.rot(q, pivot))); };
 
 export async function createCook(W, { reduced = false, onStir = () => {} } = {}) {
-  const [body, arm, fore, hand, head] = await Promise.all(['cookf', 'cookarm', 'cookfore', 'cookhand', 'cookfhead'].map(async (n) => new Node({ parts: await W.load(n), pos: [...AT], q: TURN })));
+  // 兩隻手在門外隔著玻璃看不清楚，標題出來以後才在背景載入（more），開門前會等它
+  const part = (parts = []) => new Node({ parts, pos: [...AT], q: TURN }), [body, arm, head] = (await Promise.all(['cookf', 'cookarm', 'cookfhead'].map(W.load))).map(part), fore = part(), hand = part(); let rest = null;
   head.cast = false;                                                                              // 燈的影子只算到胸口的高度，頭的影子會在肩膀上切出一條硬線，所以不算
   let amp = 0, ear = 0, far = 0, a = 0, t = 0, dip = 0;
   // 鏡頭裡看不到的時候（看碟子、翻食譜）就不畫，手機比較不會熱
@@ -32,6 +33,7 @@ export async function createCook(W, { reduced = false, onStir = () => {} } = {})
   const C = {
     stir: 1, listen: 0, reach: 0, body, arm, fore, hand, head, get amp() { return amp; },
     enter() { W.extras.push(...all); W.after.add(see); Object.assign(W.nodes.ladle, { on: true, parent: null, s: 1.22 }); amp = C.stir; ear = C.listen; far = C.reach = 0; C.step(0); },
+    more() { return rest ??= Promise.all([['cookfore', fore], ['cookhand', hand]].map(async ([n, o]) => { o.parts = await W.load(n); })); },
     nod() { dip = 1; },
     step(dt) {
       t += dt; const k = (v) => 1 - Math.exp(-dt * v), was = Math.sin(a); amp += (C.stir - amp) * k(3.2); ear += (C.listen - ear) * k(2.6); far += (C.reach - far) * k(4); dip = Math.max(0, dip - dt * 1.5);

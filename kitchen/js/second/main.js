@@ -32,7 +32,7 @@ async function boot() {
   const snd = createSound(); let W = null, X, cook, room;
   try {
     W = await createWorld($('scene'), { onProgress: (k) => load(k * 0.8), reduced }); if (!W) return fail(T.ui.noGL);
-    [X, cook, room] = await Promise.all([createOutside(W, { plate: T.plate, no: T.no, note: T.doorNote, font: HAND }), createCook(W, { reduced, onStir: (a) => snd.set('stir', a > 0.2 ? 0.25 + 0.25 * Math.random() : 0, 0.3) }), createRoom(W)]); load(1); up = true;                    // 菜罩、食譜本和碟子在門外看不清楚，不用等，開始以後在背景載入（night.js 的 props）
+    [X, cook] = await Promise.all([createOutside(W, { plate: T.plate, no: T.no, note: T.doorNote, font: HAND }), createCook(W, { reduced, onStir: (a) => snd.set('stir', a > 0.2 ? 0.25 + 0.25 * Math.random() : 0, 0.3) })]); room = createRoom(W); load(1); up = true;                    // 兩隻手、屋裡後面的東西、菜罩、食譜本和碟子在門外看不清楚，不用等，開始以後在背景載入（night.js 的 ready）
   } catch (e) { console.error(e); return fail(T.ui.noLoad, T.ui.retry); }
   $('scene').addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail(T.ui.lost, T.ui.lostGo); });
   addEventListener('unhandledrejection', (e) => { console.error(e.reason); if (/載入失敗/.test(e.reason?.message)) fail(T.ui.noLoad, T.ui.retry); });

@@ -53,7 +53,7 @@ export function createNight(W, ui, snd, { X, cook, room, panels: P, reduced = fa
     Object.assign(st, { run: false, sec: 0, skip: 0, lamp: 1, buzz: 0, ext: 0.35, rain: 1, slide: 1, flash: 0, exposure: 1, flip: 0, vig: 0.42, cold: 0, black: 0, fog: 0, side: 0, flame: 0.75, pivot: [0.02, 1.876, -0.06], amb: 1, dust: 1 }); st.man.a = 0;
     Object.assign(st.soup, { on: true, level: 0.0705, broth: lin('#d9a765'), swirl: lin('#e6bd80'), mix: 1, boil: 0.35, foam: 0, oil: 0.4, dome: 0, over: 0, puff: 1, push: null }); Object.assign(st.steam, { pot: 0.85, bowl: 0, spoon: 0 }); st.bowlSoup.on = st.spoon.on = false; W.stream.on = 0;
     for (const n of ['key', 'slip', 'bowl', 'figure', 'plate', 'knife', 'daikon']) nodes[n].on = false; W.slices.forEach((s) => { s.on = false; }); nodes.door.on = true; W.openDoor(0); Object.assign(nodes.lid, { pos: [0.955, 0.001, -0.085], q: quat.id() }); W.cam.shake = 0;
-    cook.stir = 1; cook.listen = 0; cook.reach = 0; cook.enter(); room.enter(); X.set(true); X.door(0); X.turn = 0; six = []; under = []; P.clear?.(); ready = props();
+    cook.stir = 1; cook.listen = 0; cook.reach = 0; cook.enter(); room.enter(); X.set(true); X.door(0); X.turn = 0; six = []; under = []; P.clear?.(); ready = Promise.all([props(), cook.more(), room.more()]);
   }
 
   /* ---------- 桌上的東西 ---------- */

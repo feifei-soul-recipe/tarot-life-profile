@@ -96,11 +96,11 @@ python3 -m http.server 8000
 | `js/second/panels.js` | 點菜單、解讀卡、結帳單、結尾 |
 | `js/second/book.js`、`ink.js` | 食譜本；手寫的字、水漬、擦得掉的霧氣 |
 | `js/second/outside.js`、`cook.js`、`paper.js` | 雨夜的巷子和門、煮湯的人、桌上那張點菜單和食譜本封面的名牌 |
-| `js/second/room.js` | 屋裡第二夜才換上的東西：鍋子、湯勺、木箱，煮湯的人後面的櫃子、罐子、碗架、牆，還有燈罩和爐子的質感。第一夜用的是原本那一份，不會被換掉 |
+| `js/second/room.js` | 屋裡第二夜才換上的東西：鍋子、湯勺、木箱，煮湯的人後面的櫃子、罐子、碗架、牆，還有燈罩和爐子的質感。第一夜用的是原本那一份，不會被換掉。這些和兩隻手隔著門上的玻璃看不清楚，所以標題出來以後才在背景載入，轉門把之前會等它載完 |
 | `assets/m/cook*.json` | 煮湯的人：身體（`cookf`）、戴帽子的頭（`cookfhead`）、左手（`cookhand`），右手分成上臂（`cookarm`）和前臂加手（`cookfore`），攪湯時手肘才會跟著彎 |
 | `assets/m/back.json`、`pot2.json`、`ladle2.json`、`chest.json`、`book2.json`、`bookcover2.json` | 後面的櫃子和牆架、鍋子、湯勺、木箱、食譜本（書身和封面） |
 | `assets/t/` 的 `cookhand`、`cookfore`、`strand`、`teak`、`wall`、`back`、`brush`、`enam`、`cast`、`ledger` | 上面這些東西的貼圖：兩隻手、頭髮、木頭、牆、罐子和櫃子、金屬、琺瑯、鑄鐵、書皮。每一種都有一張顏色（`_a.webp`）和一張凹凸（`_n.jpg`） |
-| `make/` | 雕第二夜模型的 Python 程式（`pip install numpy pillow xatlas`）：`front.py` 身體和圍裙、`cap.py` 頭和帽子、`grip.py` 握湯勺的手、`hands.py` 左手、`flesh.py` 手的皮膚、`back.py` 後面的櫃子和牆、`pot.py` 鍋子和湯勺、`book.py` 食譜本和木箱。網站用不到，要改造型時才跑，跑完會覆蓋上面那些模型和貼圖 |
+| `make/` | 雕第二夜模型的 Python 程式（`pip install numpy pillow xatlas`）：`front.py` 身體和圍裙、`cap.py` 頭和帽子（這兩支會借用 `cook.py` 裡的程式，`cook.py` 不用單獨跑）、`grip.py` 握湯勺的手、`hands.py` 左手、`flesh.py` 手的皮膚、`back.py` 後面的櫃子和牆、`pot.py` 鍋子和湯勺、`book.py` 食譜本和木箱。網站用不到，要改造型時才跑，跑完會覆蓋上面那些模型和貼圖。**最後一定要再跑 `slim.mjs`**（檔案開頭寫了用法）：把看不出差別的面合併掉，檔案會少一半以上，手機才不會等太久 |
 | `assets/lane_*.webp`、`assets/og_lane.jpg` | 載入時的底圖；連結貼到 LINE 時的預覽圖 |
 
 本機看：`http://localhost:8000/kitchen/second.html`。

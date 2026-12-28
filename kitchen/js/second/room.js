@@ -24,14 +24,17 @@ function outside(m, [lo, hi]) {                                                 
   const out = [0, 0, 0, 0, 0]; for (let i = 0; i < 8; i++) { const x = (i & 1 ? hi : lo)[0], y = (i & 2 ? hi : lo)[1], z = (i & 4 ? hi : lo)[2], [a, b, w] = [0, 1, 3].map((r) => m[r] * x + m[r + 4] * y + m[r + 8] * z + m[r + 12]); if (a < -w) out[0]++; if (a > w) out[1]++; if (b < -w) out[2]++; if (b > w) out[3]++; if (w <= 0) out[4]++; } return out.includes(8);
 }
 
-export async function createRoom(W) {
+/* 隔著門上的玻璃看不出差別，所以標題出來以後才在背景載入（more），開門前會等它；載好再一次換上去 */
+export function createRoom(W) {
   W.prog('obj', VS, WILD.reduce((s, [a, b]) => s.replace(a, b), FS_OBJ.replace(LEAK, SOFT)));
-  const { gl } = W.G, swap = async (name, to) => {                                                 // 整張貼圖換掉（牆；琺瑯：鍋子、鍋蓋、燈罩；鑄鐵：爐子）
-    const [a, n] = await Promise.all(['a.webp', 'n.jpg'].map((k) => W.G.loadImage(`./assets/t/${to}_${k}`))), old = W.T[name]; W.T[name] = { a: W.G.texImage(a, { srgb: true }), n: W.G.texImage(n) }; gl.deleteTexture(old.a); gl.deleteTexture(old.n);
+  const { gl } = W.G, image = async (u) => { for (const s of [1, 3]) try { return await W.G.loadImage(u); } catch { await new Promise((r) => setTimeout(r, s * 1000)); } return W.G.loadImage(u); }, pair = (to) => Promise.all(['a.webp', 'n.jpg'].map((k) => image(`./assets/t/${to}_${k}`))), swap = (name, [a, n]) => {                                                 // 整張貼圖換掉（牆；琺瑯：鍋子、鍋蓋、燈罩；鑄鐵：爐子）
+    const old = W.T[name]; W.T[name] = { a: W.G.texImage(a, { srgb: true }), n: W.G.texImage(n) }; gl.deleteTexture(old.a); gl.deleteTexture(old.n);
   };
-  const [stat, far, pan, ladle, box] = await Promise.all([...['static', 'back', 'pot2', 'ladle2', 'chest'].map(W.load), swap('plaster', 'wall'), swap('enamel', 'enam'), swap('iron', 'cast')]);
-  for (const p of stat) if (OLD[p.tex]) p.mesh = without(p.mesh, OLD[p.tex]); W.nodes.ladle.parts = ladle;
   for (const p of W.nodes.lamp.parts) if (p.g.glow && p.tex === 'glaze') p.mesh = inward(gl, p.mesh);
-  const back = new Node({ parts: far, amb: 0.8 }), pot = new Node({ parts: pan, pos: [POT[0], 0, POT[2]] }), chest = new Node({ parts: box, amb: 0.8 }), lining = new Node({ parts: W.nodes.lamp.parts.filter((p) => p.tex === 'enamel'), parent: W.nodes.lamp, s: 0.9935, cast: false }), see = () => { back.on = !outside(W.cam.vp, BOX); };     // 看碟子、翻食譜的時候看不到後面，就不畫
-  return { back, pot, chest, enter() { W.extras.push(back, pot, chest, lining); W.after.add(see); } };
+  const back = new Node({ parts: [], amb: 0.8 }), pot = new Node({ parts: [], pos: [POT[0], 0, POT[2]] }), chest = new Node({ parts: [], amb: 0.8 }), lining = new Node({ parts: W.nodes.lamp.parts.filter((p) => p.tex === 'enamel'), parent: W.nodes.lamp, s: 0.9935, cast: false }), see = () => { back.on = !outside(W.cam.vp, BOX); };     // 看碟子、翻食譜的時候看不到後面，就不畫
+  const bring = async () => {
+    const [wall, enam, cast, stat, far, pan, ladle, box] = await Promise.all([...['wall', 'enam', 'cast'].map(pair), ...['static', 'back', 'pot2', 'ladle2', 'chest'].map(W.load)]);
+    swap('plaster', wall); swap('enamel', enam); swap('iron', cast); for (const p of stat) if (OLD[p.tex]) p.mesh = without(p.mesh, OLD[p.tex]); W.nodes.ladle.parts = ladle; back.parts = far; pot.parts = pan; chest.parts = box;
+  }; let rest = null;
+  return { back, pot, chest, more() { return rest ??= bring(); }, enter() { W.extras.push(back, pot, chest, lining); W.after.add(see); } };
 }
