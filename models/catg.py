@@ -75,6 +75,12 @@ def fur_tex(path, n=256, seed=4):
     rg = np.random.default_rng(seed); H = np.zeros((n, n)); S_ = np.full((n, n), .5); m = 1500; yy, xx = np.mgrid[-4:5, -4:5]
     for q in range(m): cx, cy, r, h, s_ = rg.random() * n, rg.random() * n, 2.1 + 1.5 * rg.random(), .45 + .55 * rg.random() ** .7, rg.random(); ix, iy = int(cx), int(cy); d = np.hypot(xx - (cx - ix), yy - (cy - iy)) / r; v = h * np.clip(1 - d ** 1.6, 0, 1); a, b = (iy + yy) % n, (ix + xx) % n; t = v > H[a, b]; H[a, b] = np.where(t, v, H[a, b]); S_[a, b] = np.where(t, s_, S_[a, b])
     c = gaussian_filter(rg.random((n, n)), 9, mode='wrap'); c = (c - c.min()) / (c.max() - c.min()); Image.fromarray((np.stack([H, S_, c], 2) * 255).astype('u1')).save(path, quality=88, method=6); log('毛', os.path.getsize(path) // 1024, 'KB')
+def lid():
+    """眼皮：半顆比眼睛大一點的球，也長短短的毛；邊緣收成一圈深色的眼線。閉起來的時候，上下兩片碰在一起就是一道彎彎的縫"""
+    r = 1.125 * RE; T = np.r_[np.linspace(0, 1.12, 10), 1.20, 1.28, 1.35, 1.42]; l = lathe('lid', ([(r * math.sin(t), r * math.cos(t)) for t in T] + [(1.10 * RE * math.sin(1.47), 1.10 * RE * math.cos(1.47)), (1.03 * RE * math.sin(1.44), 1.03 * RE * math.cos(1.44))])[::-1], (0, 0, 0), 30, None, (0, 1, 0))
+    v = to_w(verts(l)); n = v / np.linalg.norm(v, axis=1, keepdims=True); th = np.arccos(np.clip(n[:, 1], -1, 1)); an = np.arctan2(n[:, 2], n[:, 0]); e = st(.96, 1.26, th); m = len(v)
+    q = np.empty(len(l.data.loops), 'i4'); l.data.loops.foreach_get('vertex_index', q); set_uv(l, (np.stack([r * th * np.cos(an), r * th * np.sin(an)], 1) / .030)[q]); set_attr(l, 'tint', DARK * .70 * (1 - e[:, None]) + np.array([.055, .043, .040]) * e[:, None]); set_attr(l, 'sss', .105 * (1 - st(1.05, 1.30, th))); set_attr(l, 'ao', .92 - .30 * st(.5, 1.3, th))
+    d = np.array([0, .74, .67]); d = d - n * (n @ d)[:, None]; set_attr(l, 'ext', octa(d)); return l
 if __name__ == '__main__':
     reset(); D = HERE + '/'; b = mk('body', body, (-.10, -.002, -.115), (.14, .285, .140), .0030, 7600); h = mk('head', head, (-.056, -.062, -.066), (.056, .052, .058), .0015, 7600); set_verts(h, to_b(to_w(verts(h)) + HUB)); ears, eyes, lids = [], [], []
     for s in (-1, 1): V, F, n0 = ear(s); q = mesh('ear', V + HUB, F, None, True, True); a = to_w(normals(q)); q['flip'] = int(a[n0 // 2][2] > 0); ears.append((q, s, n0))
@@ -90,7 +96,7 @@ if __name__ == '__main__':
     vertex_ao([b], floor=0.0, n=32, dist=.09); vertex_ao(H, n=32, dist=.07); [set_attr(e[0], 'ao', .55 + .45 * attr(e[0], 'ao')) for e in ears]; log('遮蔽好了')
     for s in (-1, 1):
         q = lathe('eye', [(RE * math.sin(t), RE * math.cos(t)) for t in np.linspace(0, 1.75, 14)], (0, 0, 0), 28, None, (0, 0, -1)); v = to_w(verts(q)); th = np.arccos(np.clip(-v[:, 2] / RE, -1, 1)); an = np.arctan2(v[:, 1], v[:, 0]); bul = 1 + .10 * np.exp(-(th / .55) ** 2); m = len(v); set_attr(q, 'ext', np.stack([.5 + .5 * np.cos(an) * th / 1.8, .5 + .5 * np.sin(an) * th / 1.8], 1)); set_attr(q, 'tint', np.tile([.80, .56, .20], (m, 1))); set_attr(q, 'sss', np.full(m, 18 / 255)); R = ry(-s * 9) @ rx(2); set_verts(q, to_b(v * bul[:, None] @ R.T + HUB + EYE * np.array([s, 1, 1]))); eyes.append(q)
-        l = lathe('lid', [(1.125 * RE * math.sin(t), 1.125 * RE * math.cos(t)) for t in np.linspace(0, 1.42, 9)] + [(1.10 * RE * math.sin(1.47), 1.10 * RE * math.cos(1.47)), (1.03 * RE * math.sin(1.44), 1.03 * RE * math.cos(1.44))], (0, 0, 0), 22, None, (0, 1, 0)); v = to_w(verts(l)); m = len(v); set_attr(l, 'tint', np.tile(DARK * .8, (m, 1))); set_attr(l, 'sss', np.full(m, 16 / 255)); set_attr(l, 'ext', np.tile([.7, 0.0], (m, 1))); lids.append(l)
+        lids.append(lid())
     for q in eyes: 
         v = to_w(verts(q)); y = (v[:, 1] - HUB[1] - EYE[1]) / RE; set_attr(q, 'ao', np.clip(1 - .75 * st(.15, .95, y) - .25 * st(-.4, -.95, y), .1, 1))
     HE = join(H, 'cat_head'); EY = join(eyes, 'cat_eye'); set_verts(HE, to_b(to_w(verts(HE)) - HUB)); set_verts(EY, to_b(to_w(verts(EY)) - HUB)); set_verts(W, to_b(to_w(verts(W)) - HUB)); drop(lids[1])

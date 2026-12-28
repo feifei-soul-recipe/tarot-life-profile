@@ -78,9 +78,9 @@ vec3 oct(vec2 e){e=e*2.-1.;vec3 v=vec3(e,1.-abs(e.x)-abs(e.y));if(v.z<0.)v.xy=(1
 void main(){float h=float(gl_InstanceID)/max(uLay-1.,1.),l=aS*.020;vec3 g=oct(aL),p=aP+(aN*(h*.80-.28*h*h)+g*(h*.42+h*h*.50))*l;vec4 w=uM*vec4(p,1.);vW=w.xyz;vN=mat3(uM)*aN;vG=mat3(uM)*(aN*(.80-.56*h)+g*(.42+h));vU=aU;vC=aC;vH=h;vS=aS;gl_Position=uVP*w;}`;
 const fsFur = (C) => C + `
 in vec3 vW,vN,vG;in vec2 vU;in vec4 vC;in float vH,vS;out vec4 o;${FOGGED}uniform sampler2D tFu;uniform float uLay;
-void main(){gO=org(vW.x);vec3 P=LOC(vW),V=normalize(uEye-vW),N=normalize(vN),L;if(dot(N,V)<0.)N=-N;vec3 f=texture(tFu,vU).rgb;float sk=smoothstep(.10,.03,vS),nv=max(dot(N,V),0.);
- if(vH>0.&&(vS<.012||f.r*(.80+.45*f.b)<vH*.98-.06*(1.-nv)))discard;
- vec3 T=normalize(vG),alb=pow(vC.rgb*2.,vec3(2.2))*mix(.62+.76*f.g,1.,sk);float d=mix(.34+.66*vH,1.,sk),ao=vC.a*d;alb=mix(alb,alb*alb*.8+alb*.35,(1.-vH)*.5*(1.-sk));vec3 sp;
+void main(){gO=org(vW.x);vec4 C=clamp(vC,0.,1.);float lS=clamp(vS,0.,1.);vec3 P=LOC(vW),V=normalize(uEye-vW),N=normalize(vN),L;if(dot(N,V)<0.)N=-N;vec3 f=texture(tFu,vU).rgb;float sk=smoothstep(.10,.03,lS),nv=max(dot(N,V),0.);
+ if(vH>0.&&(lS<.012||f.r*(.80+.45*f.b)<vH*(.98+.17*vH)-.06*(1.-nv)))discard;
+ vec3 T=normalize(vG),alb=pow(C.rgb*2.,vec3(2.2))*mix(.62+.76*f.g,1.,sk);float d=mix(.34+.66*vH*(1.-.22*vH*vH),1.,sk),ao=C.a*d;alb=mix(alb,alb*alb*.8+alb*.35,(1.-vH)*.5*(1.-sk));vec3 sp;
  vec3 e=warm(P,N,V,.62,.04,ao,sp),st=street(P,L);float nl=dot(N,L),w=max((nl+.35)/1.35,0.);vec3 H=normalize(L+V);float th=dot(T,H),ks=sqrt(max(0.,1.-th*th)),rim=pow(1.-nv,3.)*(1.-sk);
  vec3 c=alb*(uSky*(.60+.40*N.y)*ao*2.6+st*w*ao*1.2+e*1.3)+sp*mix(.45,.7,sk)+st*(pow(ks,38.)*.050+pow(ks,9.)*.022)*smoothstep(-.2,.4,nl)*ao;c+=uSky*(pow(max(0.,dot(T,normalize(cross(cross(T,V),T)))),2.)*.0+.045*pow(ks,3.))*ao*vH;c+=(uSky*.80+st*.09+e*.16)*rim*vH*(.30+alb*2.);o=vec4(fogged(c),coc(vW));}`;
 // 眼睛：虹膜往裡凹、夜裡瞳孔放得很大，外面一層亮亮的水
@@ -223,10 +223,11 @@ export function createStreet(W, { HAND, reduced }) {
   /* 貓：身體會呼吸，頭跟著你轉，眼睛會眨。離得越近，毛疊越多層 */
   const cat = (u, v, x) => {
     if (!kitty) return; const X = at(x), br = Math.sin(st.t * 1.9), B = mul(X, m4.trs(CAT, ang(0, 14), [1 + 0.006 * br, 1 + 0.006 * br, 1 + 0.009 * br])), H = mul(X, m4.trs([hub[0], hub[1] + 0.0016 * br, hub[2]], head, 1)), d = v3.len(v3.sub(v.eye, [hub[0] + x, hub[1], hub[2]])), n = v.self ? 4 : d < 1.1 ? 20 : d < 2.2 ? 13 : d < 4.5 ? 8 : 4;
-    let p = use('hFur'); p.set({ ...u, uLay: n, tFu: kitty.fur }); for (const [k, m] of [['cat_body', B], ['cat_head', H]]) { const q = kitty[k].mesh; p.set({ uM: m }); const [a, b] = q.far && (v.self || d > 2.2) ? q.far : [0, q.count]; gl.bindVertexArray(q.vao); gl.drawElementsInstanced(gl.TRIANGLES, b, q.type, a * q.bpe, n); }
-    if (v.self && d > 2) return; p = use('hEye'); p.set({ ...u, uM: H, uPu: pupil, uFw: v3.norm([H[8] * -1, H[9] * -1, H[10] * -1]) }); kitty.cat_eye.mesh.draw();
-    p = use('out'); p.set({ ...u, uM: H, uFlp: 0 }); kitty.cat_whisker.mesh.draw(); const c = Math.max(blink < 0.16 ? Math.sin((0.16 - blink) / 0.16 * 3.14159) : 0, S.doze || 0), E = kitty.info.eye;
-    for (const s of [-1, 1]) for (const q of [quat.mul(ang(0, 0, 8 * s), ang(23 - 65 * c)), quat.mul(ang(0, 0, 9 * s), quat.mul(ang(-30 + 14 * c), ang(0, 0, 180)))]) { p.set({ uM: mul(H, m4.trs([E[0] * s, E[1], E[2]], q, 1)) }); kitty.cat_lid.mesh.draw(); }
+    let p = use('hFur'); p.set({ ...u, tFu: kitty.fur }); const fur = (k, m, l) => { const q = kitty[k].mesh, [a, b] = q.far && (v.self || d > 2.2) ? q.far : [0, q.count]; p.set({ uM: m, uLay: l }); gl.bindVertexArray(q.vao); gl.drawElementsInstanced(gl.TRIANGLES, b, q.type, a * q.bpe, l); }; fur('cat_body', B, n); fur('cat_head', H, n);
+    if (v.self && d > 2) return; const c = Math.max(blink < 0.16 ? Math.sin((0.16 - blink) / 0.16 * 3.14159) : 0, S.doze || 0), E = kitty.info.eye;      // 眼皮也有毛，閉起來中間剩一道縫
+    for (const s of [-1, 1]) for (const q of [quat.mul(ang(0, 0, 8 * s), ang(23 - 65 * c)), quat.mul(ang(0, 0, 9 * s), quat.mul(ang(-30 + 14 * c), ang(0, 0, 180)))]) fur('cat_lid', mul(H, m4.trs([E[0] * s, E[1], E[2]], q, 1 + 0.075 * c)), Math.min(n, 12));
+    p = use('hEye'); p.set({ ...u, uM: H, uPu: pupil, uFw: v3.norm([H[8] * -1, H[9] * -1, H[10] * -1]) }); kitty.cat_eye.mesh.draw();
+    p = use('out'); p.set({ ...u, uM: H, uFlp: 0 }); kitty.cat_whisker.mesh.draw();
   };
   /* ---------- 畫一次整條巷子（v：從哪裡看、要不要畫地面和自己） ---------- */
   const drawPack = (pk, x, v) => { const e = v.eye[0]; let a = -1, b = 0; for (const g of pk.list) { if (!seen(v.vp, g.lo, g.hi, x)) continue; const d = Math.max(g.lo[0] + x - e, e - g.hi[0] - x, 0), n = d < v.fine ? g.m : g.n; if (a >= 0 && g.at === b) b = g.at + n; else { if (a >= 0) pk.mesh.draw(a, b - a); a = g.at; b = g.at + n; } } if (a >= 0) pk.mesh.draw(a, b - a); };

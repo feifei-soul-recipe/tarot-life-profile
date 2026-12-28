@@ -105,6 +105,9 @@ void main(){
  vec4 ta=texture(tA,vU);alb=ta.rgb*pow(C.rgb*2.,vec3(2.2))*.62;mt=uMetal;
  if(uBk>.5){ao*=ta.a;alb*=1.6;mt=vS;if(uBk>1.5)tr=.42;}
  vec3 nr=texture(tN,vU).rgb;vec3 p1=dFdx(P),p2=dFdy(P);vec2 t1=dFdx(vU),t2=dFdy(vU);vec3 c2=cross(p2,N),c1=cross(N,p1),T=c2*t1.x+c1*t2.x,B=c2*t1.y+c1*t2.y;float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));vec2 mm=(nr.xy*2.-1.)*uNS;N=normalize(T*im*mm.x+B*im*mm.y+N*sqrt(max(.05,1.-dot(mm,mm))));r=clamp(nr.b*uRg*.80,.10,1.);f0=mix(.04,.5,mt);
+#ifdef HALL
+ {vec3 dn=fwidth(N);r=min(1.,sqrt(r*r+min(.20,.40*dot(dn,dn))));}      // 很細的邊，遠看只剩一兩個點：反光攤開一點，才不會閃成一條白線
+#endif
 #else
  if(m==0){ // 二丁掛：小口磚，一塊一塊顏色、角度都差一點
   float w=.227,h=.060,row=floor(vU.y/h);vec2 q=vec2(vU.x/w+.5*mod(row,2.),vU.y/h),id=vec2(floor(q.x),row),f=(fract(q)-.5)*vec2(w,h);vec3 k=h3(id+3.7),k2=h3(floor(vU*vec2(.9,1.3))+9.);vec2 e=vec2(w,h)*.5-.0042-abs(f);float d=min(e.x,e.y),g=smoothstep(-.0010-px*.5,.0014+px*.5,d);
