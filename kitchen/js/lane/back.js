@@ -44,7 +44,6 @@ export function buildBack(s, own, R) {
   s.grid(28, 1, (u, v) => { const a = u * 6.28318, r = v * 0.108, [u0, v0, u1, v1] = CELL.dial; const p = [DIALC[0] + Math.cos(a) * r, DIALC[1] + Math.sin(a) * r, DIALC[2]]; p.uv = [mix(u0, u1, 0.5 + Math.cos(a) * v * 0.44), mix(v1, v0, 0.5 + Math.sin(a) * v * 0.44)]; return p; }, W1, 9);
   /* 尋人啟事：掀得起來 */
   { const q = own('lost'), [a, b, c, d] = LOST, w = b - a, h = d - c; q.grid(6, 10, (u, v) => { const k = 1 - v; const p = [(u - 0.5) * w, -h * k, 0.004 + 0.010 * Math.sin(u * 3.1) * k + 0.012 * k * k]; p.uv = [u, k]; return p; }, W1, 10); } for (const x of [LOST[0] + 0.03, LOST[1] - 0.03]) B([x - 0.035, LOST[3] - 0.018, ZB + 0.004], [x + 0.035, LOST[3] + 0.018, ZB + 0.008], [0.72, 0.68, 0.52], 6, 0);
-  face(s, -0.985, -0.945, 0.2, 0.21, ZB + 0.004, 6, { d: 1 });
   /* 21 號：紅色的鐵門、春聯 */
   for (const [a, b, c, d] of [[-0.56, -0.49, GY, 1.22], [0.49, 0.56, GY, 1.22], [-0.56, 0.56, 1.15, 1.22]]) B([a, c, ZB - 0.05], [b, d, ZB + 0.03], CON, 2);
   face(s, -0.735, -0.595, -0.30, 0.60, F, 10, { d: 1, uv: CELL.coupL }); face(s, 0.595, 0.735, -0.30, 0.60, F, 10, { d: 1, uv: CELL.coupR }); face(s, -0.36, 0.36, 1.255, 1.435, F, 10, { d: 1, uv: CELL.coupT }); B([-0.80, 1.52, ZB], [0.80, 1.60, ZB + 0.55], CON, 2, 0); B([-0.62, GY, ZB], [0.62, -0.915, ZB + 0.40], CON, 2, 0);

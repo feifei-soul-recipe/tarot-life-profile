@@ -27,8 +27,18 @@ python pack.py thin ../kitchen/assets/m vend                     # 5. 壓縮，�
 
 ```
 node tools/dump.js geo && python tools/touch.py geo ../kitchen/assets/t/lane_touch.webp     # 接觸陰影
+python tools/walk.py 結果.png                                      # 撐傘的人走一圈，腿有沒有從大衣穿出來（改了大衣、腿、走法之後跑一次）
+python tools/handwalk.py ../kitchen/assets/m/man.json hand.npz     # 撐傘的人走一圈，垂著的手有沒有插進大衣
 node tools/env.js env && python tools/env.py env ../kitchen/assets/t/lane_env.webp          # 金屬和水面映出來的四周
 python tools/grit.py out && cp out/grit.jpg ../kitchen/assets/t/lane_grit.jpg                 # 地上的小石子、砂粒、氣孔
+```
+
+撐傘的人從 `man.py` 重做的話，後面還要照順序補三步（每一步都從沒補過的檔案開始，不要重複跑）：
+
+```
+python hairfix.py man.json 1.json                                    # 頭髮
+python handfix.py 1.json man_a.webp 2.json hand.npz                  # 手、袖口
+python coatfix.py man_a.webp 新的_a.webp man_n.jpg 新的_n.jpg hand.npz  # 貼圖
 ```
 
 `tools/` 裡的 `.js` 會開 `http://localhost:8000/kitchen/lane.html`，要先在專案根目錄開一個小伺服器。
@@ -38,6 +48,9 @@ python tools/grit.py out && cp out/grit.jpg ../kitchen/assets/t/lane_grit.jpg   
 | 腳本 | 做出來的檔 | 裡面有什麼 |
 |---|---|---|
 | `man.py` `coat7.py` `legs.py` `head.py` `body.py` | man | 撐傘的人：大衣是布料模擬，圍巾、頭髮、手、長褲、靴子 |
+| `hairfix.py` | man | 只換撐傘的人的頭髮，其他部分原樣不動，十幾秒就好 |
+| `handpose.py` `handfix.py` | man | 只改撐傘的人的形狀：垂著的手擺成放鬆的樣子、手臂往外開兩度、袖口的內裡收好 |
+| `coatfix.py` | man | 只補撐傘的人的貼圖：烤進去的黑手印、背後開衩的陰影、袖口、鞋底的紋路、兩隻手的皮膚和指甲 |
 | `umb.py` `drops.py` | umbrella | 透明的傘和傘布上的水珠 |
 | `catg.py` | cat | 貓。毛是一層一層疊的 |
 | `phone.py` | phone | 公用電話和罩子 |

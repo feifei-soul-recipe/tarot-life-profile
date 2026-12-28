@@ -63,13 +63,13 @@ void main(){if(uOnly>.5){o=vec4(0.,0.,0.,coc(vW));return;}gO=org(vW.x);vec3 P=LO
 const VS_MAN = `
 in vec3 aP;in vec3 aN;in vec2 aU;in vec4 aC;in float aS;in vec2 aL;uniform mat4 uM,uVP;uniform vec4 uLeg,uWk;out vec3 vW,vN;out vec2 vU,vL;out vec4 vC;out float vS;
 void bend(inout vec3 p,inout vec3 n,vec2 c,float a){float s=sin(a),k=cos(a);vec2 q=p.yz-c;p.yz=c+vec2(q.x*k-q.y*s,q.x*s+q.y*k);n.yz=vec2(n.y*k-n.z*s,n.y*s+n.z*k);}
-// 腿往前往後的時候，把那一邊的衣襬撐出去
-void push(inout vec3 p,inout vec3 n,float x,vec2 a,float z0){if(p.y>.86||aL.x>.01)return;float d=.88-p.y,t=a.x+a.y*smoothstep(.33,.47,d),z=-tan(a.x)*min(d,.39)-tan(clamp(t,-.9,.9))*max(d-.39,0.),r=1./max(cos(t),.68);
- float u=(p.x-x)/.165,s=sqrt(max(0.,1.-u*u));if(s<=0.)return;float b=smoothstep(.03,-.03,z0),q=smoothstep(.0,.05,d)*smoothstep(1.,.5,abs(u)),m=mix(-.113,-.086,smoothstep(-.03,.03,p.x))-z+.108*r*s,f=z+.088*r*s-.150;
- m=.5*(m+sqrt(m*m+.0009))*q*b;f=.5*(f+sqrt(f*f+.0009))*q*(1.-b);p.z+=f-m;m+=f;p.y+=m*m/(2.*d+.1);n+=vec3(u*3.,1.4,0.)*m;n=normalize(n);}
+// 大衣的下襬像門簾：從腰掛下來，被腿頂到的那一片整片盪出去，布的長度不變。a 是右後、右前、左後、左前各盪開多少；q 是還沒動之前的位置
+void swing(inout vec3 p,inout vec3 n,vec4 a,vec3 q){float d=.90-q.y;if(d<=0.||aL.x>.01)return;float t=min(d/.18,1.),h=.18*t*t*t*(1.-.5*t)+max(d-.18,0.),x=abs(q.x);vec3 r=clamp(vec3((q.x+.040)/.085,(.09-q.z)/.18,(x-.14)/.12),0.,1.),m=r*r*(3.-2.*r),g=6.*r*(1.-r)/vec3(.085,.18,.12);
+ float k=mix(a.z,a.x,m.x),f=mix(a.w,a.y,m.x),e=1.-.5*m.z,o=f*(1.-m.y)-k*m.y,w=sin(o*e),c=cos(o*e),fx=h*c*(((a.y-a.w)*(1.-m.y)-(a.x-a.z)*m.y)*g.x*e-o*.5*g.z*sign(q.x)),fz=1.+h*c*(f+k)*g.y*e;
+ p.z+=w*h;p.y+=(1.-c)*h;p.x*=1.-.9*(1.-c)*min(h/.3,1.);n.yz=vec2(n.y*c+n.z*w,n.z*c-n.y*w);n=normalize(vec3(n.x*fz-n.z*fx,n.y*fz,n.z));}
 void main(){vec3 p=aP,n=aN;
- if(uWk.w>.5){bend(p,n,vec2(.055,.112),uLeg.w*smoothstep(.098,.128,p.z)*smoothstep(.09,.05,p.y));bend(p,n,vec2(.088,-.012),uLeg.z*smoothstep(.150,.085,p.y));bend(p,n,vec2(.462,-.004),uLeg.y*smoothstep(.535,.390,p.y));bend(p,n,vec2(.880,.0),uLeg.x);}
- else{float w=clamp((.93-p.y)/.56,0.,1.),z=p.z;w*=w;p.z+=uWk.x*p.x*w*1.6;p.x+=uWk.y*w*p.z*1.4;push(p,n,.088,uLeg.xy,z);push(p,n,-.088,uLeg.zw,z);bend(p,n,vec2(1.330,-.030),uWk.z*aL.x);}
+ if(uWk.w>.5){float th=.16*smoothstep(.36,.45,p.y);p.x*=1.-th;p.z=mix(p.z,-.016,th);bend(p,n,vec2(.055,.112),uLeg.w*smoothstep(.098,.128,p.z)*smoothstep(.09,.05,p.y));bend(p,n,vec2(.088,-.012),uLeg.z*smoothstep(.150,.085,p.y));bend(p,n,vec2(.462,-.004),uLeg.y*smoothstep(.535,.390,p.y));bend(p,n,vec2(.880,.0),uLeg.x);}
+ else{float w=clamp((.93-p.y)/.56,0.,1.);w*=w;p.z+=uWk.x*p.x*w*1.6;p.x+=uWk.y*w*p.z*1.4;swing(p,n,uLeg,aP);bend(p,n,vec2(1.330,-.030),uWk.z*aL.x);}
  vec4 w=uM*vec4(p,1.);vW=w.xyz;vN=mat3(uM)*n;vU=aU;vC=aC;vS=aS;vL=vec2(0.);gl_Position=uVP*w;}`;
 // 毛：同一個形狀往外疊很多層，每一層只留下還夠長的那幾根。aS 是毛長（1 = 兩公分），aL 是毛順著哪個方向倒
 const VS_FUR = `
@@ -210,10 +210,13 @@ export function createStreet(W, { HAND, reduced }) {
   const curve = (k) => (t) => { t = mod(t, 1); let i = 0; while (k[i + 1][0] < t) i++; const [a, p] = k[i], [b, q] = k[i + 1]; return mix(p, q, smooth(0, 1, (t - a) / (b - a))); };
   const GAIT = [curve([[0, 23], [0.12, 18], [0.32, 1], [0.52, -19], [0.62, -13], [0.78, 16], [0.90, 25], [1, 23]]), curve([[0, 4], [0.14, 15], [0.40, 4], [0.52, 10], [0.72, 56], [0.94, 4], [1, 4]]), curve([[0, 1], [0.08, -5], [0.42, 9], [0.52, 4], [0.63, -16], [0.80, 1], [1, 1]]), curve([[0, 0], [0.42, 0], [0.58, 24], [0.68, 0], [1, 0]])];
   const legs = (o, side) => GAIT.map((f, i) => f(o.step / 2 + (side > 0 ? 0 : 0.5)) * o.amp / DEG * (i === 1 ? 1 : -1)), foot = ([h, k, a]) => { let low = 9; for (const z0 of [-0.07, 0.11, 0.17]) { let y = 0, z = z0; for (const [cy, cz, r] of [[0.088, -0.012, a], [0.462, -0.004, k], [0.880, 0, h]]) { const p = y - cy, q = z - cz, s = Math.sin(r), c = Math.cos(r); y = cy + p * c - q * s; z = cz + p * s + q * c; } low = Math.min(low, y); } return low; };
+  // 大衣被腿頂開多少：從腰往下看，布的長度以內，腿最突出的是哪一點。腿收回去以後，布照重力慢半拍才落回來，所以也看前幾刻的腿
+  const reach = ([h, k], back) => { let best = -1; const sh = Math.sin(h), ch = Math.cos(h); for (let y0 = 0.56; y0 > 0.21; y0 -= 0.02) { const w = k * smooth(0.535, 0.39, y0), s = Math.sin(w), c = Math.cos(w), a = y0 - 0.462, b = back ? -0.067 - 0.0455 * y0 : 0.068, y = a * c - b * s - 0.418, z = a * s + b * c - 0.004, dy = -0.07 - y * ch + z * sh, dz = y * sh + z * ch, q = back ? -0.101 - dz : dz - 0.138; best = Math.max(best, Math.atan2(q, Math.max(dy, 0.02)) - Math.max(0, Math.hypot(dy, q) - 0.482) * 9); } return best; };
+  const FALL = [1, 0.96, 0.87, 0.72, 0.52, 0.27], flare = (o) => [1, -1].flatMap((side) => { const L = FALL.map((w, i) => legs({ step: o.step - i * 0.08, amp: o.amp }, side)); return [true, false].map((back) => { const x = Math.max(...L.map((l, i) => { const r = reach(l, back); return r * (r > 0 ? FALL[i] : 1 + i); })) + 0.055; return (x + Math.sqrt(x * x + 0.0012)) / 2; }); });
   const person = (kit, u, o, v) => {
     if (!man) return; const slim = v.self || v3.len(v3.sub(v.eye, [o.x, v.eye[1], o.z])) > 4, A = legs(o, 1), B = legs(o, -1), bob = -Math.min(foot(A), foot(B)), M = m4.trs([o.x, GY + bob, o.z], ang(0, -o.yaw * DEG), 1), sw = Math.sin(-A[0]) / Math.sin(0.4), t = st.t;
     const p = use('hMan'), part = (n, m, w, l = [0, 0, 0, 0]) => { const q = man[n], k = tx[q.tex]; if (k) { p.set({ uM: m, uWk: w, uLeg: l, tA: k.a, tN: k.n, uRg: n === 'man' || n === 'leg' ? 1.25 : 1.1 }); if (slim && q.mesh.far) q.mesh.draw(...q.mesh.far); else q.mesh.draw(0, q.g.base); } }; p.set({ ...u, tG: kit.lane, uBk: 1, uNS: 1, uMetal: 0 });
-    const w = [0.10 * sw + 0.006 * Math.sin(t * 1.1), 0.05 * sw, 0.15 * sw + 0.012 * Math.sin(t * 0.9), 0]; part('man', M, w, [A[0], A[1], B[0], B[1]]); part('scarf', M, [0, 0, 0, 0]); part('hair', M, [0, 0, 0, 0]); part('leg', mul(M, at(0.088)), [0, 0, 0, 1], A); part('leg', mul(M, m4.trs([-0.088, 0, 0], [0, 0, 0, 1], [-1, 1, 1])), [0, 0, 0, 1], B);
+    const w = [0.10 * sw + 0.006 * Math.sin(t * 1.1), 0.05 * sw, 0.15 * sw + 0.012 * Math.sin(t * 0.9), 0]; part('man', M, w, flare(o)); part('scarf', M, [0, 0, 0, 0]); part('hair', M, [0, 0, 0, 0]); part('leg', mul(M, at(0.088)), [0, 0, 0, 1], A); part('leg', mul(M, m4.trs([-0.088, 0, 0], [0, 0, 0, 1], [-1, 1, 1])), [0, 0, 0, 1], B);
     o.top = mul(m4.trs([o.x, bob, o.z], ang(0, 180 - o.yaw * DEG), 1), m4.trs([0.070, 0.735, -0.155], ang(11.5, 0, 3.7), 1)); bones(kit, u, o.top);
   };
   const bones = (kit, u, m) => { if (man) { const p = use('out'); p.set({ ...u, tG: kit.lane, tP: tex.atlas, tK: tex.atlas, uM: m }); man.frame.mesh.draw(); } };
