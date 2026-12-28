@@ -1,6 +1,6 @@
 /* 3D 世界：載入模型、燈光、鏡頭、湯鍋、後製。
    故事怎麼走寫在 night.js；這裡只管「看起來、動起來」。 */
-import { createGL, decodeModel, Node, v3, quat, m4, clamp, mix, smooth } from './gl.js';
+import { createGL, decodeModel, strands, Node, v3, quat, m4, clamp, mix, smooth } from './gl.js';
 import * as S from './shaders.js';
 import { phrases, breakInto } from './text.js';
 
@@ -39,11 +39,11 @@ export const SHOTS = {
   knob:   { at: [0.375, 0.02, -1.78], dir: [-0.30, 0.30, 1], w: 0.27, h: 0.27, fov: 30, focus: [0.408, 0.01, -1.76], ap: 0.9 },
   lock:   { at: [0.404, 0.000, -1.772], dir: [-0.62, 0.30, 1], w: 0.185, h: 0.185, fov: 30, focus: [0.406, 0.0, -1.765], ap: 0.8 },
   clock:  { at: [0.92, 0.92, -1.74], dir: [-0.34, -0.10, 1], w: 0.42, h: 0.40, fov: 30, focus: [0.92, 0.92, -1.72], ap: 0.8 },
-  mirror: { eye: [0.0, 0.62, -2.46], at: [0.0, 0.60, -1.00], fov: 42, lift: 0.20, focus: [0.0, 0.55, -1.15], ap: 0.85, wide: { eye: [0.0, 0.61, -2.32], at: [0.0, 0.575, -1.00], fov: 43, lift: 0.42 } },
+  mirror: { eye: [0.0, 0.62, -2.46], at: [0.0, 0.60, -1.00], fov: 42, lift: 0.20, focus: [0.0, 0.36, -1.22], ap: 1.15, wide: { eye: [0.0, 0.61, -2.32], at: [0.0, 0.575, -1.00], fov: 43, lift: 0.42 } },
   bowl:   { at: [0.02, 0.060, -0.06], dir: [-0.10, 0.62, -1], w: 0.225, h: 0.21, fov: 34, focus: [0.02, 0.06, -0.10], ap: 1.05 },
 };
 
-export async function createWorld(canvas, { base = './assets/', quality = null, onProgress = () => {}, reduced = false, skip = [], flat = {}, small = [] } = {}) {
+export async function createWorld(canvas, { base = './assets/', quality = null, onProgress = () => {}, reduced = false, person = false, skip = [], flat = {}, small = [] } = {}) {      // person：會不會看到門外那個人（只有第一夜）
   const G = createGL(canvas); if (!G) return null; const { gl } = G;
   const mobile = matchMedia('(pointer:coarse)').matches, Q = quality ?? (mobile ? 1 : 2);
   const cfg = [{ sm: 1024, nb: 6, nf: 8, ms: 2, taps: 18, px: 0.62e6 }, { sm: 1536, nb: 9, nf: 13, ms: 4, taps: 28, px: 1.35e6 }, { sm: 2048, nb: 12, nf: 18, ms: 4, taps: 40, px: 2.1e6 }][Q];
@@ -62,11 +62,11 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   const tex = (n, plain) => texP[n] ??= Promise.all([image(n + (small.includes(n) ? '_s.webp' : '_a.webp'), { srgb: true }), plain ? null : flat[n] ? dot(flat[n]) : image(n + '_n.jpg')]).then(([a, nr]) => { T[n] = { a, n: nr }; if (flat[n]) bumps.push([n, async () => { T[n].n = G.texImage(await picture(n + '_n.jpg')); }]); });
   const sharpen = async (only) => { for (const b of only ? bumps.filter((b) => only.includes(b[0])) : [...bumps]) { bumps.splice(bumps.indexOf(b), 1); await b[1]().catch(() => { /* 沒載到，就平平的 */ }); } };   // only：只補這幾種
   const load = (name) => models[name] ??= track(json(`m/${name}.json`)).then(async (j) => {
-    const parts = (await decodeModel(j)).map((d) => ({ g: d.g, tex: d.g.tex === 'own' ? name : d.g.tex, mesh: G.mesh(d) }));
+    const parts = (await decodeModel(j)).map((d) => ({ g: d.g, tex: d.g.tex === 'own' ? name : d.g.tex, mesh: G.mesh(d) })); if (j.hair) { const h = strands(j.hair, [0, 0.62, 1.46]); parts.push({ g: { kind: 'hair', two: 1, base: h.I.length, metal: 0, glow: 0 }, tex: 'fskin', mesh: G.mesh(h) }); }
     await Promise.all(parts.filter((p) => p.tex !== 'none').map((p) => tex(p.tex, p.g.flat))); return parts;      // flat：光已經算好在貼圖裡，沒有凹凸圖
   });
   // 貼圖個別的調整：法線強度、粗糙度、明度
-  const TUNE = { counter: { ns: 0.6, rg: 1.05 }, cabinet: { ns: 0.8 }, plaster: { ns: 0.8 }, enamel: { ns: 0.5 }, glaze: { ns: 0.6 }, linen: { ns: 0.9 }, steel: { ns: 0.28 } };
+  const TUNE = { counter: { ns: 0.6, rg: 1.05 }, cabinet: { ns: 0.8 }, plaster: { ns: 0.8 }, enamel: { ns: 0.5 }, glaze: { ns: 0.6 }, linen: { ns: 0.9 }, steel: { ns: 0.28 }, fknit: { ns: 0.8 }, fskin: { ns: 0 }, fhand: { ns: 0.9 } };
 
   const env = async () => {
     const [L, img] = await Promise.all([track(json('light.json')), track(picture('env.png'))]);
@@ -97,7 +97,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   add('daikon', { pos: [...CUT], q: quat.euler(0, 5, 0), occ: [-0.055, 0, 0, 0.034] });
   add('bowl', { on: false }); add('grille', { pos: [-0.935, 0.66, -1.86], amb: 0.4 });
   add('clock', { pos: [0.92, 0.92, -1.745], amb: 0.7 }); add('hourhand', { parent: nodes.clock, amb: 0.7 }); add('minutehand', { parent: nodes.clock, amb: 0.7 }); add('sechand', { parent: nodes.clock, amb: 0.7 });
-  add('lid', { pos: [0.93, 0.001, -0.12] }); add('ladle', { on: false }); add('plate', { on: false, occ: [0, 0.010, 0, 0.050] }); add('dial', { pos: [POT[0], 0.0185, POT[2] + 0.107], amb: 1.6 }); add('figure', { on: false, amb: 0.35, ns: 1 });
+  add('lid', { pos: [0.93, 0.001, -0.12] }); add('ladle', { on: false }); add('plate', { on: false, occ: [0, 0.010, 0, 0.050] }); add('dial', { pos: [POT[0], 0.0185, POT[2] + 0.107], amb: 1.6 }); add('figure', { on: false, fine: true }); add('fbody', { parent: nodes.figure }); add('fhead', { parent: nodes.figure });      // 手和袖口、身體、頭
   const slices = [0, 1, 2, 3, 4].map((i) => add('slice' + i, { on: false, model: 'slice' + (i % 3) }));
 
   /* ---------- 補間 ---------- */
@@ -211,6 +211,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
 
   /* ---------- 畫面 ---------- */
   prog('obj', S.VS, S.FS_OBJ); prog('lm', S.VS, S.FS_OBJ, { LM: 1 }); prog('liq', S.VS, S.FS_OBJ, { LIQ: 1 }); prog('glass', S.VS, S.FS_OBJ, { GLASS: 1 }); prog('inst', S.VS, S.FS_OBJ, { INST: 1 });
+  if (person) { prog('fine', S.VS, S.FS_OBJ, S.shadowDefs(cfg.nb + 3, cfg.nf * 2)); prog('hair', S.VS, S.FS_HAIR); }      // fine：手，影子要細，不能有網點
   prog('sh', S.VS_SHADOW, S.FS_NONE); prog('shi', S.VS_SHADOW, S.FS_NONE, { INST: 1 });
   prog('soup', S.VS_SOUP, S.FS_SOUP); prog('foam', S.VS_FOAM, S.FS_FOAM); prog('door', S.VS, S.FS_DOOR); prog('win', S.VS, S.FS_WINDOW); prog('steam', S.VS_BILL, S.FS_STEAM); prog('flame', S.VS_FLAME, S.FS_FLAME); prog('dust', S.VS_DUST, S.FS_DUST); prog('stream', S.VS_STREAM, S.FS_STREAM);
   prog('down', S.VS_FULL, S.FS_DOWN); prog('up', S.VS_FULL, S.FS_UP); prog('dof', S.VS_FULL, S.FS_DOF, { TAPS: cfg.taps }); prog('soft', S.VS_FULL, S.FS_SOFT); prog('final', S.VS_FULL, S.FS_FINAL);
@@ -219,7 +220,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   const quadMesh = (x0, x1, y0, y1) => G.mesh({ P: new Float32Array([x0, y0, 0, x1, y0, 0, x1, y1, 0, x0, y1, 0]), N: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), U: new Float32Array([x0, y0, x1, y0, x1, y1, x0, y1]), I: new Uint16Array([0, 1, 2, 0, 2, 3]) });
   const M = { soup: grid(72, 22, (u, v) => [Math.cos(u * 6.28318531) * v, 0, Math.sin(u * 6.28318531) * v]), foam: grid(420, 72, (u, v) => [u, v, 0]), glass: quadMesh(0.108, 0.698, 0.006, 1.002), win: quadMesh(-1.235, -0.635, 0.24, 1.08) };
 
-  let sh = [], TG = null; const LATER = ['plate', 'bowl', 'figure'];                 // 一開始用不到的，等玩家填生日的時候再載
+  let sh = [], TG = null; const LATER = ['plate', 'bowl', 'figure', 'fbody', 'fhead'];                 // 一開始用不到的，等玩家填生日的時候再載
   const [L] = await Promise.all([env(), image(small.includes('lm') ? 'lm_lamp_s.jpg' : 'lm_lamp.jpg', { wrap: false, mips: false }).then((t) => (T.LL = t)), image(small.includes('lm') ? 'lm_ext_s.jpg' : 'lm_ext.jpg', { wrap: false, mips: false }).then((t) => (T.LW = t)), image('haitang_n.jpg').then((t) => (T.hai = t)), image('shade.png', { wrap: false }).then((t) => (T.shade = t)), image('city.jpg', { wrap: false }).then((t) => (T.city = t)), image('noise.png').then((t) => (T.noise = t)),
     ...['static', ...Object.keys(nodes).map((n) => nodes[n].model || n)].filter((n, i, a) => a.indexOf(n) === i && !LATER.includes(n) && !skip.includes(n)).map((n) => load(n))]);
   const stat = await models.static; for (const n in nodes) { const m = nodes[n].model || n; if (models[m]) nodes[n].parts = await models[m]; }
@@ -270,11 +271,12 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
     // 靜態場景（烘焙光照）
     const occ = new Float32Array(48), top = plug.occ || 8; let on = 0; each((o) => { if (o.occ && on < top) { const w = m4.pt(o.world(), o.occ); occ.set([w[0], w[1], w[2], o.occ[3] * (typeof o.s === 'number' ? o.s : 1)], on++ * 4); } });
     let p = use('lm'); p.set({ tLL: T.LL, tLW: T.LW, uLS: [L.lm[0] * L.k[0], L.lm[1] * L.k[1]], uOcc: occ, uOccN: on }); drawParts({ parts: stat }, p, () => true, I4);
-    p = use('obj'); p.set({ uOccN: 0 }); each((o) => drawParts(o, p, (q) => q.g.kind === 'std', o.world()));
+    for (const k of person ? ['obj', 'fine'] : ['obj']) { p = use(k); p.set({ uOccN: 0 }); each((o) => { if (!person || !!o.fine === (k === 'fine')) drawParts(o, p, (q) => q.g.kind === 'std', o.world()); }); }
+    if (person && nodes.fhead.shown()) { p = use('hair'); const m = nodes.fhead.world(); p.set({ uCen: m4.pt(m, [0, 0.735, -0.012]).slice(0, 3) }); drawParts(nodes.fhead, p, (q) => q.g.kind === 'hair', m); }
     if (groups.some((g) => g.list.length)) { p = use('inst'); p.set({ uOccN: 0 }); for (const g of groups) if (g.list.length) drawInst(g, p, true); }
     p = use('liq'); p.set({ uOccN: 0 }); each((o) => drawParts(o, p, (q) => q.g.kind === 'liquid', o.world()));
     if (s.on) { p = use('soup'); p.set({ tNo: T.noise, uC: [POT[0], POT[1] + s.level, POT[2]], uBroth: s.broth, uSwirl: s.swirl, uR: SOUP_R, uBoil: s.boil, uBub: s.fizz, uFoam: s.foam, uOil: s.oil, uMix: cut(s.mix), uWind: s.wind, uSpin: [s.turn, clamp(s.spin * 0.34, -1.5, 1.5)], uShade: 1, uDeep: 0.45, uDome: hump(), uShd: 1, uRip: rip }); M.soup.draw(); }
-    const pool = (c, r, broth, oil, deep) => { p = use('soup'); p.set({ tNo: T.noise, uC: [c[0], c[1], c[2]], uBroth: broth, uSwirl: broth, uR: r, uBoil: 0, uBub: st.t * 0.9, uFoam: 0, uOil: oil, uMix: 9, uWind: 0, uSpin: [0, 0], uShade: 1, uDeep: deep, uDome: 0, uShd: 1, uRip: STILL }); M.soup.draw(); };
+    const pool = (c, r, broth, oil, deep) => { p = use('soup'); p.set({ tNo: T.noise, uC: [c[0], c[1], c[2]], uBroth: broth, uSwirl: broth, uR: r, uBoil: st.flip ? -0.04 : 0, uBub: st.t * 0.9, uFoam: 0, uOil: oil, uMix: 9, uWind: 0, uSpin: [0, 0], uShade: 1, uDeep: deep, uDome: 0, uShd: 1, uRip: STILL }); M.soup.draw(); };
     if (st.bowlSoup.on && st.bowlSoup.fill > 0.01 && nodes.bowl.shown()) { const y = mix(0.0155, 0.0545, st.bowlSoup.fill); pool(m4.pt(nodes.bowl.world(), [0, y, 0]), inner(BOWL_IN, y) * nodes.bowl.s, st.bowlSoup.broth, st.bowlSoup.oil, 0.4); }
     if (st.spoon.on && st.spoon.fill > 0.02 && nodes.ladle.shown()) { const c = cupSoup(); if (c) pool(c.at, c.r, s.broth, 0.5, 0.35); }
     for (const b of pools) if (b.node.shown()) pool(m4.pt(b.node.world(), [0, b.y, 0]), b.r * b.node.s, b.broth, b.oil ?? 0.3, b.deep ?? 0.4);
@@ -282,7 +284,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
     };
     const plain = common; plug.before?.(solids, (f) => { common = f ? { ...plain, ...f(plain) } : plain; }); let p;
     bind(TG.main); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); plug.first?.(); if (!plug.shut?.()) solids();
-    if (plug.panes) plug.panes(); else { if (door.shown() && door.glass !== false) { const m = st.man; p = use('door'); p.set({ uM: door.world(), tH: T.hai, tM: T.shade, tNo: T.noise, uBack: v3.mul([0.30, 0.50, 0.74], 1.15 * st.ext), uGlowPos: st.sweep, uMan: [0.403 + m.x + cam.px * 0.075 * m.follow, m.y, m.s, 0], uDist: m.dist, uManA: m.a, uRain: st.slide, uFlash: st.flash, uFog: [0.403 + m.x + cam.px * 0.075 * m.follow, 0.655 + m.y, 0.10, st.fog] }); M.glass.draw(); }
+    if (plug.panes) plug.panes(); else { if (door.shown() && door.glass !== false) { const m = st.man, bx = reduced ? 0 : Math.sin(st.t * 0.55) * 0.0018 + Math.sin(st.t * 0.23 + 1) * 0.0014, mx = 0.403 + m.x + bx + cam.px * 0.075 * m.follow, my = m.y + (reduced ? 0 : Math.sin(st.t * 1.35) * 0.0011); p = use('door'); p.set({ uM: door.world(), tH: T.hai, tM: T.shade, tNo: T.noise, uBack: v3.mul([0.30, 0.50, 0.74], 1.15 * st.ext), uGlowPos: st.sweep, uMan: [mx, my, m.s, 0], uDist: m.dist, uManA: m.a, uRain: st.slide, uFlash: st.flash, uFog: [mx, 0.655 + my, 0.10, st.fog] }); M.glass.draw(); }
     p = use('win'); p.set({ uM: m4.trs([0, 0, -1.84], [0, 0, 0, 1], 1), tCity: T.city, tNo: T.noise, uFall: st.fall, uWet: 1, uFlash: st.flash, uBack: v3.mul(ONE, 1.0 * st.ext) }); M.win.draw(); }
     // 透明的東西：保留景深用的 alpha
     gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);

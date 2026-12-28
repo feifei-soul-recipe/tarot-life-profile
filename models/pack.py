@@ -27,7 +27,7 @@ def pack(j, step=.00014):
         g.update(pb=pb, L=int(L is not None)) if L is not None else g.update(pb=pb); g['ni'] = int(len(I)); 
         if not g.get('pcs'): g.pop('pcs', None)
         G.append(g)
-    c = zlib.compressobj(9, zlib.DEFLATED, -15, 9); z = c.compress(b''.join(out)) + c.flush(); return dict(v=2, n=sum(map(len, out)), g=G, b=base64.b64encode(z).decode())
+    c = zlib.compressobj(9, zlib.DEFLATED, -15, 9); z = c.compress(b''.join(out)) + c.flush(); return {**{k: x for k, x in j.items() if k not in ('v', 'n', 'g', 'b')}, **dict(v=2, n=sum(map(len, out)), g=G, b=base64.b64encode(z).decode())}      # 其他欄位（像 fhead 的 hair，一絲一絲的頭髮）原樣帶著走
 if __name__ == '__main__':
     a, b, names = sys.argv[1], sys.argv[2], sys.argv[3:]; os.makedirs(b, exist_ok=True); t0 = t1 = 0
     for f in names or sorted(x[:-5] for x in os.listdir(a) if x.endswith('.json')):

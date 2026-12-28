@@ -118,6 +118,21 @@ void main(){
 #endif
 }`;
 
+/* 頭髮：一根一根的細帶子。光打在上面會沿著髮絲拉出一條亮帶；燈在後面的時候，邊緣的髮絲會透光 */
+export const FS_HAIR = LIT + `
+in vec3 vW,vN;in vec2 vU,vL;in vec4 vC;in float vS;out vec4 o;uniform float uAmb;uniform vec3 uCen;
+void main(){
+ vec3 V=normalize(uEye-vW),T=normalize(vN),B=normalize(cross(T,V)),F=cross(B,T),Nf=normalize(F*sqrt(max(.05,1.-vU.x*vU.x*.85))+B*vU.x*.9),No=normalize(vW-uCen);
+ vec3 L;vec3 lc=lamp(vW,L);float ao=vC.a,tone=vC.r*2.,sh=vC.b;
+ float tv=dot(T,V);vec3 Lp=normalize(L-T*dot(T,L)),Vp=normalize(V-T*tv);float ph=dot(Lp,Vp);
+ vec3 T1=normalize(T+Nf*.10),T2=normalize(T-Nf*.16);float a1=dot(T1,L),b1=dot(T1,V),a2=dot(T2,L),b2=dot(T2,V),a0=dot(T,L);
+ float c1=sqrt(max(0.,1.-a1*a1))*sqrt(max(0.,1.-b1*b1))-a1*b1,c2=sqrt(max(0.,1.-a2*a2))*sqrt(max(0.,1.-b2*b2))-a2*b2,c0=sqrt(max(0.,1.-a0*a0))*sqrt(max(0.,1.-tv*tv))-a0*tv;
+ float rim=pow(1.-clamp(abs(dot(No,V)),0.,1.),3.),deep=smoothstep(.15,.75,ao);vec3 col=vec3(.0130,.0106,.0090)*tone,tint=vec3(.42,.345,.275);
+ vec3 c=lc*sh*(vec3(.018)*tone*pow(max(c1,0.),60.)*(.35+.65*max(ph,0.))+tint*.010*tone*pow(max(c2,0.),16.)*(.4+.6*max(ph,0.))+tint*.19*tone*pow(max(c0,0.),9.)*pow(max(-ph,0.),2.5)*deep+col*sqrt(max(0.,1.-a0*a0))*(.30+.70*clamp(dot(No,L)*.7+.3,0.,1.)));
+ c+=lc*(.25+.75*sh)*tint*.055*tone*rim*deep*clamp(.65-.6*dot(V,L),0.,1.);
+ vec3 Na=normalize(No*.7+F*.5);c+=irr(Na)*col*ao*(uAmb*4.+.33)+env(vW,reflect(-V,Na),.6)*.022*ao*pow(max(1.-abs(tv),0.),.5);
+ o=vec4(c*vC.g,coc(vW));}`;
+
 /* 湯面：油珠、泡泡、漣漪、浮沫 */
 export const FS_SOUP = LIT + `
 in vec3 vW,vN;in vec2 vU;out vec4 o;uniform sampler2D tNo;uniform vec3 uC,uBroth,uSwirl;uniform float uR,uBoil,uBub,uFoam,uOil,uMix,uWind,uShade,uDeep,uShd;uniform vec2 uSpin;uniform vec4 uRip[6];
