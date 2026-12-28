@@ -56,7 +56,8 @@ void main(){
  else if(m==4||m==5){ // 鐵皮雨遮、鐵捲門
   vec3 no=texture(tNo,vU*1.1).rgb,n2=texture(tNo,vU*vec2(.8,6.)).rgb;float ru=smoothstep(.56,.72,no.r*.62+n2.g*.45);if(m==5){float s=vU.y/.078,q=fract(s)-.5;N=normalize(vec3(0.,sin(q*6.2832)*.55,-1.));ao*=.45+.55*smoothstep(.02,.16,.5-abs(q));}alb=mix(alb*(.62+.60*no.g),vec3(.105,.048,.022),ru*.75);r=mix(.34+.18*n2.r,.75,ru);f0=mix(.22,.04,ru);tr=m==4?.05:0.;}
  else if(m==6){vec3 no=texture(tNo,vU*2.3).rgb;alb*=.70+.55*no.r;N=normalize(N+(texture(tNo,vU*11.).rgb-.5)*.10);r=.62;}
- else if(m==7){float v=abs(vU.x-.5)*2.;alb*=.70+.45*texture(tNo,vU*vec2(3.,.6)).r;r=.30;f0=.045;tr=.55;ao*=mix(.75,1.,v);}
+ else if(m==7){float v=min(1.,abs(vU.x-.5)*2.);          // 葉子。葉尖比一個像素還細，不設上限會冒出一點一點很亮的綠光
+  alb*=.70+.45*texture(tNo,vU*vec2(3.,.6)).r;r=.30;f0=.045;tr=.55;ao*=mix(.75,1.,v);}
  else if(m==8){r=.35;f0=.05;alb*=.75+.5*texture(tNo,vU*1.7).g;}
  else if(m==9){vec4 t=texture(tP,vU);alb=pow(t.rgb,vec3(2.2))*.80;r=.26;f0=.05;}
  else if(m==10){vec4 t=texture(tK,vU);alb=t.rgb;if(t.a<.5)discard;r=.90;f0=.02;tr=.10;}

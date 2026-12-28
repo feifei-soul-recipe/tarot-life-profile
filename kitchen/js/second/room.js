@@ -9,6 +9,8 @@ import { POT } from '../world.js';
 const LEAK = 'sh=nl>-.45?shadow(vW,N0,max(dot(N0,L),0.)):1.;', SOFT = 'sh=sss>.001?shadow(vW,normalize(N0+2.*L),max(dot(N0,L),0.)):nl>-.45?shadow(vW,N0,max(dot(N0,L),0.)):1.;';
 /* 東西的邊緣：平滑處理時會取到三角形外面一點點，明暗和顏色被算過頭，偶爾冒出一小團綠的、紅的亮點。先限制在合理的範圍 */
 const WILD = [['pow(vC.rgb*2.,', 'pow(clamp(vC.rgb,0.,1.)*2.,'], ['float ao=vC.a,sss=vS,', 'float ao=clamp(vC.a,0.,1.),sss=clamp(vS,0.,1.),']];
+/* 再請顯示卡只在三角形裡面取顏色（centroid），手指、衣服的邊緣才不會有零星的亮點 */
+const within = (s, io) => s.replace(`${io} vec4 vC;${io} float vS;`, `centroid ${io} vec4 vC;centroid ${io} float vS;`);
 /* static.json 裡要換掉的是哪幾個面：櫃子、層板和木箱、檯面；四個碗、鍋子裡面、五個罐子；鍋子外面和把手 */
 const OLD = { cabinet: [[1404, 1512], [3024, 3888], [4212, 4320]], glaze: [[3976, 5736], [8088, 13496]], enamel: [[0, 5112]] };
 const BOX = [[-1.36, -0.92, 0.99], [1.20, 0.60, 1.47]];
@@ -26,7 +28,7 @@ function outside(m, [lo, hi]) {                                                 
 
 /* 隔著門上的玻璃看不出差別，所以標題出來以後才在背景載入（more），開門前會等它；載好再一次換上去 */
 export function createRoom(W) {
-  W.prog('obj', VS, WILD.reduce((s, [a, b]) => s.replace(a, b), FS_OBJ.replace(LEAK, SOFT)));
+  const frag = WILD.reduce((s, [a, b]) => s.replace(a, b), FS_OBJ.replace(LEAK, SOFT)); try { W.prog('obj', within(VS, 'out'), within(frag, 'in')); } catch { W.prog('obj', VS, frag); }
   const { gl } = W.G, image = async (u) => { for (const s of [1, 3]) try { return await W.G.loadImage(u); } catch { await new Promise((r) => setTimeout(r, s * 1000)); } return W.G.loadImage(u); }, pair = (to) => Promise.all(['a.webp', 'n.jpg'].map((k) => image(`./assets/t/${to}_${k}`))), swap = (name, [a, n]) => {                                                 // 整張貼圖換掉（牆；琺瑯：鍋子、鍋蓋、燈罩；鑄鐵：爐子）
     const old = W.T[name]; W.T[name] = { a: W.G.texImage(a, { srgb: true }), n: W.G.texImage(n) }; gl.deleteTexture(old.a); gl.deleteTexture(old.n);
   };

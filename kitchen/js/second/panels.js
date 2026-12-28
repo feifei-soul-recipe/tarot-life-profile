@@ -4,10 +4,10 @@ import { T, WORRY } from './story.js';
 import { CARDS } from '../cards.js';
 import { el, lines, btn, link } from '../ui.js';
 import { drawInk, pad, pack } from './ink.js';
-import { createBook } from './book.js';
+import { createBook, tail, teaser } from './book.js';
 
-/* 一段字：最後幾個字綁在一起，才不會只剩一個字掉到下一行。字照原文，一個都沒動 */
-export const para = (cls, text, n = 4) => { const p = el('p', cls), a = [...text]; if (a.length < n * 3) p.append(text); else p.append(a.slice(0, -n).join(''), el('span', 'nb', a.slice(-n).join(''))); return p; };
+/* 一段字：最後幾個字綁在一起（見 book.js 的 tail）。字照原文，一個都沒動 */
+export const para = (cls, text, n = 4) => { const p = el('p', cls); if ([...text].length < n * 3) p.append(text); else { const [a, b] = tail(text, n); p.append(a.join(''), el('span', 'nb', b)); } return p; };
 const money = (n) => n.toLocaleString('en-US'), touch = () => matchMedia('(pointer:coarse)').matches;
 const mark = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 30 30'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = '<path pathLength="1" d="M5 14.500c2.600 2.200 4.600 5 6 8.200C14.300 15.800 19.400 9 27 3.500"/>'; return s; };
 /* 名字：手寫的重畫一次筆畫，打字的用手寫字體。h 是高度 */
@@ -82,7 +82,7 @@ export function createPanels(W, ui, snd, { reduced, HAND }) {
   const story = (c) => { const f = document.createDocumentFragment(); f.append(el('p', 'keys', c.keywords.join('・')), ...c.paragraphs.map((p) => para('say', p))); if (c.note) f.append(para('last', c.note)); return f; };
   function reading(c, label = T.putDown) {
     return ui.ask((done) => {
-      const h = el('header'), box = el('div', 'scroll'), t = el('div'); t.append(el('h2', '', CARDS[c.n].food), el('p', 'card', c.name)); h.append(t, lines('p', 'teaser', c.teaser)); box.tabIndex = 0; box.append(h, story(c)); const s = sheet('recipe', box), fade = () => { s.classList.toggle('end', box.scrollTop + box.clientHeight > box.scrollHeight - 12); s.classList.toggle('down', box.scrollTop > 6); }; box.onscroll = fade; requestAnimationFrame(fade);
+      const h = el('header'), box = el('div', 'scroll'), t = el('div'); t.append(el('h2', '', CARDS[c.n].food), el('p', 'card', c.name)); h.append(t, teaser(c.teaser)); box.tabIndex = 0; box.append(h, story(c)); const s = sheet('recipe', box), fade = () => { s.classList.toggle('end', box.scrollTop + box.clientHeight > box.scrollHeight - 12); s.classList.toggle('down', box.scrollTop > 6); }; box.onscroll = fade; requestAnimationFrame(fade);
       return panel('read', s, btn(label, 'paper', () => { snd.paper(0.4); done(); }));
     });
   }

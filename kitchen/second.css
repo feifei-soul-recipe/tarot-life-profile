@@ -89,6 +89,7 @@
 .plan .ph { display: inline-block; }
 .pay { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .pay > * { flex: none; white-space: nowrap; }                                /* 兩顆並排時，誰都不折行 */
+.writing .pay .link { color: var(--ivory); text-decoration-color: rgba(248, 244, 239, .7); text-shadow: 0 0 3px rgba(11, 8, 7, .95), 0 0 8px rgba(11, 8, 7, .9), 0 0 16px rgba(11, 8, 7, .85); }          /* 打信箱時結帳單縮短，這顆會壓在小碟上：字亮一點，後面墊影子 */
 .bill .mail { position: relative; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; min-height: 50px; font-size: 15px; color: var(--print); }
 .bill .mail input { border-bottom: 1px solid var(--faint); font: 400 17px/1.5 var(--sans); min-height: 40px; }
 .bill .sum { display: flex; align-items: baseline; justify-content: space-between; padding: 8px 0 6px; border-top: 3px double var(--print); font-size: 15px; color: var(--print); }
@@ -145,6 +146,8 @@
 .leaf h2 { font: 400 29px/calc(var(--r) * 2) var(--hand); letter-spacing: .04em; }
 .leaf h2.long { font-size: clamp(20px, 6.3vw, 25px); letter-spacing: 0; }
 .nb { white-space: nowrap; }
+.hold { word-break: keep-all; overflow-wrap: anywhere; }                /* 只在標出來的地方（詞和詞中間）換行 */
+.teaser .ph { text-wrap: balance; }                                       /* 小手機放不下一行時，不會只剩一個字掉下去 */
 .leaf h3 { margin: 0; font: 400 19px/var(--r) var(--hand); color: var(--print); }
 .leaf .when, .leaf .lead { color: var(--dim); }
 .leaf .mine2 { margin-bottom: var(--r); }
@@ -192,9 +195,10 @@
 .card .damp { --k: 150, 64, 46; }
 .ran .damp { color: rgba(var(--k), .66); text-shadow: 0 0 1.4px rgba(var(--k), .42); }
 .ran .damp.deep { color: rgba(var(--k), .26); text-shadow: 0 0 1.3px rgba(var(--k), .74), 0 1.5px 3px rgba(var(--k), .22); }
-.mine .name { position: relative; height: calc(var(--r) * 6); }
-.mine canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.mine .typed { display: block; font-size: clamp(48px, 16vw, 78px); line-height: calc(var(--r) * 6); text-align: center; clip-path: inset(0 100% 0 0); transition: clip-path .95s linear; }
+.mine .text { display: flex; flex-direction: column; height: 100%; padding-bottom: calc(var(--r) * .5); }
+.mine .name { position: relative; flex: 0 1 calc(var(--r) * 6); min-height: calc(var(--r) * 3); display: grid; align-items: center; }          /* 書頁矮的時候（手機橫放）名字跟著縮小，不會被切掉 */
+.mine canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }          /* 寫完名字才轉手機：照原本的比例縮放，不會被拉扁 */
+.mine .typed { display: block; font-size: clamp(48px, 16vw, 78px); line-height: 1.6; text-align: center; clip-path: inset(0 100% 0 0); transition: clip-path .95s linear; }
 .mine .in .typed { clip-path: inset(0 -5% 0 0); }
 .mist { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; z-index: 3; }
 .mist.rise { animation: steam 1.1s ease-out; }
@@ -288,7 +292,7 @@
   .order .sheet { grid-area: 1 / 2 / span 2; align-self: start; }
   .has-panel #act:has(.bill) { overflow-x: hidden; }
   .writing .order header { display: none; }                                  /* 鍵盤上面只剩一點點，只留正在寫的那一格 */
-  .bill .sheet { padding-top: 14px; padding-bottom: 4px; }
+  .bill .sheet { padding-top: 14px; padding-bottom: 9px; }
   .bill header { padding-bottom: 6px; }
   .bill .item { padding-block: 5px; }
   .bill .ticks, .plan { padding-block: 3px; }
@@ -297,11 +301,41 @@
   .bill .sum b { font-size: 25px; }
   .order > .mock { grid-area: 1 / 1; position: sticky; bottom: 124px; max-width: 15em; padding: 6px 9px; font-size: clamp(13px, 1.95vw, 14px); background: rgba(11, 8, 7, .78); text-align: right; }
   .order > .mock, .order > .mock * { text-wrap: balance; }
-  .pay .link { padding-inline: 14px; background: rgba(11, 8, 7, .78); }
+  .pay .link { padding-inline: 18px; border-radius: 24px; background: rgba(11, 8, 7, .78); }
   .order > .btn, .order > .pay { grid-area: 2 / 1; position: sticky; bottom: 12px; }
   .pay { flex-direction: column; gap: 4px; }
   .pick2.panel { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: 18px; width: 190px; }        /* 選碟子的按鈕讓到右下角，不擋第二排的牌子 */
   .pick2 .note { padding: 5px 10px; background: rgba(11, 8, 7, .62); }
+}
+/* 手機橫放：填好的名字和生日排成一行，下面的選項才放得下（名字太長就自動各排一行） */
+@media (max-height: 480px) and (min-width: 640px) {
+  .order .sheet:has(> .worry.on) { display: flex; flex-wrap: wrap; column-gap: 20px; }
+  .order .sheet:has(> .worry.on) > * { flex: 1 0 100%; }
+  .order .sheet:has(> .worry.on) > .done { flex: 1 1 auto; }
+  .order .sheet:has(> .worry.on) > .done .body { width: 0; min-width: 100%; }          /* 收起來的格子不要算進寬度 */
+  .order .done .top, .order .done .val { min-height: 38px; gap: 10px; }
+  .order .done .sign { width: auto !important; height: 36px !important; }
+  .order .done .hand, .order .done .typed { font-size: 21px; }
+  .f .top, .f .val, .order .tick:not(.plan) { min-height: 40px; }
+  /* 最後一頁：標題在左、名字在右，底下的字幕才不會壓到剛寫好的名字 */
+  .mine .text { flex-direction: row; align-items: flex-start; gap: 20px; padding-bottom: 0; }
+  .mine h2 { flex: none; }
+  .mine .name { flex: 1; height: calc(100% - 78px); min-height: 0; }
+  .mine .typed { font-size: 14vh; }
+}
+/* 矮的手機橫放，或又開著網址列：結帳單排緊，不用滑就看得到合計 */
+@media (max-height: 380px) and (min-width: 640px) {
+  .has-panel:not(.writing) .stage:has(.bill) { padding-block: 10px; gap: 0; }
+  .bill h2 { font-size: 23px; }
+  .bill header { padding-bottom: 4px; }
+  .bill .sheet { padding-top: 10px; padding-bottom: 5px; }
+  .bill .item { padding-block: 2px; }
+  .bill .item b, .plan b { line-height: 1.4; }
+  .bill .item small, .plan small { line-height: 1.4; }
+  .bill .ticks, .plan { padding-block: 2px; }
+  .bill .mail { min-height: 40px; }
+  .bill .sum { padding-block: 1px; }
+  .bill .sum b { font-size: 23px; }
 }
 /* 小手機橫放的首頁：跟寬螢幕一樣，字靠左、讓開門 */
 @media (max-height: 480px) and (min-width: 560px) and (max-width: 719px) {

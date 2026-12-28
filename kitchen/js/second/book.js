@@ -5,8 +5,17 @@ import { T, WET, WORRY } from './story.js';
 import { CARDS } from '../cards.js';
 import { balance } from './official.js';
 import { el, lines, btn, ICON } from '../ui.js';
+import { words as cut } from '../text.js';
 import { scrawl, sketch, soak, mist, drawInk } from './ink.js';
 
+/* 一段字切成詞，分成前面和最後幾個字。最後幾個字要綁在一起，才不會只剩一個字掉到下一行；綁的是完整的詞，不會把「所有」切成「所／有」。
+   旁邊落單的一個字也一起帶走（「跨／領域合作」「掌控／感的一年」都不好讀）；不用帶的：前面是標點、自己是引號開頭、前面是「接收得到」的到這種本來就在尾巴的字 */
+const lone = (w) => [...w.replace(/[，。、；：？！…「」『』《》（）了著過的得地嗎吧呢們]/g, '')].length < 2, stop = (w, more = '') => new RegExp(`[，。、；：？！…${more}]$`).test(w);
+export const tail = (text, n = 4) => { const w = cut(text); let i = w.length, k = 0; while (i && (k < n || (k < 8 && !/^[「『《（]/.test(w[i]) && (lone(w[i]) || lone(w[i - 1])) && !stop(w[i - 1], lone(w[i]) ? '' : '到來去住完見起出掉')))) k += [...w[--i]].length; return [w.slice(0, i), w.slice(i).join('')]; };
+/* 短句只在詞和詞中間換行：.hold 不讓字自己斷開，這裡用 wbr 標出可以換的位置（引號後面只有一個字時不換，「『我」要跟著「感覺到了」） */
+const gap = (p) => { if (p.lastChild) p.append(el('wbr')); }, put = (p, text, end) => { const [a, b] = end ? tail(text) : [cut(text), '']; let q = false; for (const w of a) { if (!q && !/^[，。、；：？！」』》）]/.test(w)) gap(p); p.append(w); q = /^[「『《（].$/.test(w); } if (b) { gap(p); p.append(el('span', 'nb', b)); } };
+const held = (cls, text) => { const p = el('p', cls); p.classList.add('hold'); put(p, text, true); return p; };
+export const teaser = (text) => { const p = lines('p', 'teaser hold', text); for (const s of p.children) { const t = s.textContent; s.textContent = ''; put(s, t); } return p; };
 export function createBook(W, ui, snd, { reduced, story, signature, para }) {
   const host = document.getElementById('book'), root = document.getElementById('ui'), B = T.pages, wait = (sec) => new Promise((ok) => { let t = 0; const h = (dt) => { t += dt; if (t >= sec) { W.hooks.delete(h); ok(); } }; W.hooks.add(h); });
 
@@ -15,20 +24,20 @@ export function createBook(W, ui, snd, { reduced, story, signature, para }) {
   // 可以展開的一段：先看到名字和一句話，點開是整段官方解讀
   function fold(c, { tag, open } = {}) {
     const s = el('section', 'fold'), b = el('button', 'row2'), t = el('span', 'who3'), m = el('span', 'more2'), d = el('div', 'body'), i = el('div', 'in'); b.type = 'button'; t.append(el('b', '', CARDS[c.n].food), el('span', '', c.name)); if (tag) t.append(el('em', '', tag)); b.append(t, m); i.append(story(c)); d.append(i);
-    const set = (v) => { s.classList.toggle('on', v); b.setAttribute('aria-expanded', v); m.textContent = v ? B.close : B.open; d.inert = !v; }; b.onclick = () => { snd.page?.(0.25); set(!s.classList.contains('on')); }; set(!!open); s.append(b, lines('p', 'teaser', c.teaser), d); s.set = set; s.n = c.n; return s;
+    const set = (v) => { s.classList.toggle('on', v); b.setAttribute('aria-expanded', v); m.textContent = v ? B.close : B.open; d.inert = !v; }; b.onclick = () => { snd.page?.(0.25); set(!s.classList.contains('on')); }; set(!!open); s.append(b, teaser(c.teaser), d); s.set = set; s.n = c.n; return s;
   }
   function build(F, S) {
     const uniq = F.cards.filter((c, i, a) => a.findIndex((d) => d.n === c.n) === i), hero = uniq.reduce((a, b) => (b.count > a.count ? b : a)), other = uniq.find((c) => c !== hero) || hero, odd = F.hidden.find((c) => !uniq.some((d) => d.n === c.n)) || F.hidden[0], next = F.journey[F.journey.findIndex((j) => j.now) + 1], D = { A: hero.name, B: other.name, H: odd.name, N: next?.name || '', balance: balance(hero.n) };
     // 句子裡的 [4] 換成四個空位，像真的字一樣會換行；墨和湯漬等排好版再整頁一起畫（steep）。{A} 換成牌名。最後一個空位和後面的標點不分開，句號才不會自己掉到下一行
-    // 最後幾個字（或最後兩個空位）不分開，下一行才不會只剩一個字
-    const tie = (p, n = 4) => { const e = p.lastChild, k = el('span', 'nb'); if (e.nodeType === 3) { const a = [...e.data]; e.data = a.slice(0, -n).join(''); k.append(a.slice(-n).join('')); p.append(k); } else if (e.previousSibling?.className === 'blot') { if (e.className === 'nb') e.prepend(e.previousSibling); else { k.append(e.previousSibling, e); p.append(k); } } return p; };
+    // 最後幾個字、最後兩個空位不分開，下一行才不會只剩一個字
+    const tie = (p) => { const e = p.lastChild; if (e.className === 'nb' && e.previousSibling?.className === 'blot') e.prepend(e.previousSibling); else if (e.className === 'blot' && e.previousSibling?.className === 'blot') { const k = el('span', 'nb'); k.append(e.previousSibling, e); p.append(k); } return p; };
     const wet = (k, no) => {
       const w = WET[k]; let i = 0; const cell = (first) => { const b = el('span', 'blot'); b.style.setProperty('--w', (0.90 + (++i * 37 + no * 11) % 17 / 80).toFixed(2) + 'em'); if (first) { b.setAttribute('role', 'img'); b.setAttribute('aria-label', T.ui.blot); } else b.setAttribute('aria-hidden', 'true'); return b; };
-      const ps = w.lines.map((l) => { const p = el('p', 'say'); for (const part of l.split(/(\[\d+\][，。、]?|\{\w+\})/)) { const m = part.match(/^\[(\d+)\]([，。、]?)$/), v = part.match(/^\{(\w+)\}$/); if (m) { for (let n = +m[1], j = 1; j <= n; j++) { const b = cell(j === 1); if (j < n || !m[2]) p.append(b); else { const keep = el('span', 'nb'); keep.append(b, m[2]); p.append(keep); } } } else if (v) p.append(v[1] === 'balance' ? D.balance : el('b', 'card', D[v[1]])); else if (part) p.append(part); } return tie(p); });
-      const mine = no === 2 && (S.worry?.k === 'other' ? B.wrote(S.worry.text) : WORRY.find((x) => x.k === S.worry?.k && x.label) && B.ticked(WORRY.find((x) => x.k === S.worry.k).label)), g = page(w.title, mine ? el('p', 'lead mine2', mine) : null, ...ps, para('of', B.of(w.of), 5)); g.wet = no; return g;
+      const ps = w.lines.map((l) => { const p = el('p', 'say hold'), all = l.split(/(\[\d+\][，。、]?|\{\w+\})/).filter(Boolean); for (const part of all) { const m = part.match(/^\[(\d+)\]([，。、]?)$/), v = part.match(/^\{(\w+)\}$/); if (m) { gap(p); for (let n = +m[1], j = 1; j <= n; j++) { const b = cell(j === 1); if (j < n || !m[2]) p.append(b); else { const keep = el('span', 'nb'); keep.append(b, m[2]); p.append(keep); } } } else if (v && v[1] !== 'balance') p.append(el('b', 'card', D[v[1]])); else put(p, v ? D.balance : part, part === all[all.length - 1]); } return tie(p); });
+      const mine = no === 2 && (S.worry?.k === 'other' ? B.wrote(S.worry.text) : WORRY.find((x) => x.k === S.worry?.k && x.label) && B.ticked(WORRY.find((x) => x.k === S.worry.k).label)), g = page(w.title, mine ? held('lead mine2', mine) : null, ...ps, para('of', B.of(w.of), 5)); g.wet = no; return g;
     };
     const list = (cards, at) => { const u = el('ul', 'menu2'); for (const c of cards) { const li = el('li'), b = el('button'); b.type = 'button'; b.append(el('b', '', CARDS[c.n].food), el('i'), el('span', '', c.count > 1 ? `${c.name} ×${c.count}` : c.name)); b.onclick = () => jump(at, c.n); li.append(b); u.append(li); } return u; };
-    const year = (y, label) => { const s = el('section', 'yr'); s.append(el('p', 'cap', label), el('p', 'when', y.when), fold(y), para('say', y.text)); return s; }, five = () => { const o = el('ol', 'five'); for (const j of F.journey) { const li = el('li', j.now ? 'now' : ''); li.append(el('b', '', j.year), el('span', '', j.name), para('', j.line)); if (j.now) li.append(el('em', '', B.year.now)); o.append(li); } return o; };
+    const year = (y, label) => { const s = el('section', 'yr'); s.append(el('p', 'cap', label), el('p', 'when', y.when), fold(y), para('say', y.text)); return s; }, five = () => { const o = el('ol', 'five'); for (const j of F.journey) { const li = el('li', j.now ? 'now' : ''); li.append(el('b', '', j.year), el('span', '', j.name), held('', j.line)); if (j.now) li.append(el('em', '', B.year.now)); o.append(li); } return o; };
     const worry = WORRY.find((w) => w.k === S.worry?.k)?.page || 'where';
     const sign = page(B.sign.title); sign.classList.add('mine'); { const box = el('div', 'name'); if (S.name?.ink) { const c = el('canvas'); c.setAttribute('role', 'img'); c.setAttribute('aria-label', T.ui.yourName); box.append(c); } else box.append(signature(S.name)); sign.querySelector('.text').append(box); }
     return [
