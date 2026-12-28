@@ -37,7 +37,7 @@ export const VS_FULL = 'out vec2 vU;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1
 
 /* 光：一盞燈（可搖晃、柔影）、門窗外的冷光、爐火，加上烘焙的環境反射 */
 export const LIT = `
-uniform vec3 uEye,uLP,uLO,uLC,uLX,uTW,uSh[9],uFP,uFC;uniform float uEL,uEW,uFocus,uAp,uT,uLods,uFr;uniform mat4 uSM;uniform vec3 uSR;
+uniform vec3 uEye,uLP,uLO,uLC,uLX,uTW,uSh[9],uFP,uFC;uniform float uEL,uEW,uFocus,uAp,uT,uLods,uFr;uniform mat4 uSM;uniform vec3 uSR;uniform float uSB;
 uniform sampler2D tEL,tEW,tSD;uniform sampler2DShadow tSC;
 const vec3 BMIN=vec3(-2.05,-.9,-1.75),BMAX=vec3(2.05,1.77,1.45),PROBE=vec3(0.,.19,.05);
 const vec2 DB[NB]=vec2[NB](DISK_B);const vec2 DF[NF]=vec2[NF](DISK_F);
@@ -54,10 +54,18 @@ float shadow(vec3 p,vec3 n,float nl){
  float z=c.w,T=uSR.z,k=1./(z*T);vec3 nc=(uSM*vec4(n,0.)).xyw,Nl=vec3(nc.xy*T,nc.z);float pn=dot(Nl,vec3(q*z*T,z));
  float a=ign(gl_FragCoord.xy+5.588238*uFr)*6.2831853,bs=.0012+.0019*min(4.,sqrt(max(0.,1.-nl*nl))/max(nl,.15));mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a));float b=0.,m=0.;
  #define ZR(u) clamp(pn/min(-1e-3,dot(Nl,vec3((u)*T,1.))),z-.08,z+.08)
+ /* 近照：柔度的算法跟下面一樣，只換掉「比遠近」的方法。先往燈口的每個地方拉線，在高高低低的位置找擋光的東西有多高，再拿「一半高」當分界去數有幾成被擋住；不靠面的斜度去猜，很陡的布才不會一格亮一格暗。四個方向對稱地看，網點會互相抵掉 */
+ if(T<1.){if(nl<.001)return 1.;float v=0.,l=float(NF)*2.39996323,g=uSR.y/(uSR.y-uSR.x),e=.0005+.0011*min(4.,sqrt(1.-nl*nl)/max(nl,.15));mat2 Q=R*mat2(cos(l),sin(l),-sin(l),cos(l));
+  #define NZ(u) lz(textureLod(tSD,(u)*.5+.5,0.).r)
+  #define NC(u) textureLod(tSC,vec3((u)*.5+.5,r),0.)
+  for(int i=0;i<NB;i++)for(int j=0;j<2;j++){float h=.003*exp2(4.4*fract((float(i)+.5)/float(NB)+float(j)*.5));vec2 t=R*DB[(i*4+j)%NB]*.088*k*h/(z-h),o=vec2(-t.y,t.x);vec4 x=z-vec4(NZ(q+t),NZ(q-t),NZ(q+o),NZ(q-o)),c=step(h+e,x);b+=dot(x,c);m+=dot(c,vec4(1.));}
+  if(m<.5)return 1.;b/=m;float w=clamp(.088*b/(z-b),.0013,.040)*k,r=g*(1.-uSR.x/(z-max(b*.5,e)));
+  for(int i=0;i<NF;i++){vec2 d=DF[i]*w,t=R*d*.70710678,o=Q*d*sqrt(.5+.5/dot(DF[i],DF[i]));v+=NC(q+t)+NC(q-t)+NC(q+o)+NC(q-o);}return mix(1.,v/float(NF*4),smoothstep(0.,.12,nl)*min(1.,m/float(NB)));}
  /* 先看正中間：碗邊這種細細的東西，只靠周圍幾點會漏看，影子裡就會冒出亮點 */
  float d0=lz(textureLod(tSD,q*.5+.5,0.).r);if(d0<ZR(q)-bs-.0008){b=d0;m=1.;}
- for(int i=0;i<NB;i++){vec2 u=q+R*DB[i]*.034*k;float d=lz(textureLod(tSD,u*.5+.5,0.).r);if(d<ZR(u)-bs-.0008){b+=d;m+=1.;}}
- if(m<.5)return 1.;b/=m;float w=clamp(.088*(z-b)/b,.0013,.040)*k,v=0.,g=uSR.y/(uSR.y-uSR.x);
+ for(int i=0;i<NB;i++){vec2 u=q+R*DB[i]*.034*k;float d=lz(textureLod(tSD,u*.5+.5,0.).r);if(d<ZR(u)-bs-.0008-uSB*.034*length(DB[i])){b+=d;m+=1.;}}
+ /* uSB：有皺的布（桌布）用。影子越糊，容許的誤差越大，不然一小片布猜錯斜度，柔影裡就會冒出一塊一塊的黑 */
+ if(m<.5)return 1.;b/=m;float w=clamp(.088*(z-b)/b,.0013,.040)*k,v=0.,g=uSR.y/(uSR.y-uSR.x);bs+=uSB*(w/k-.0013);
  for(int i=0;i<NF;i++){vec2 u=q+R*DF[i]*w;v+=textureLod(tSC,vec3(u*.5+.5,g*(1.-uSR.x/(ZR(u)-bs))),0.);}return v/float(NF);}
 /* 三成是燈泡直射（被燈罩切出邊緣），七成是搪瓷內壁的反光 */
 vec3 lamp(vec3 p,out vec3 L){L=uLP-p;float d2=dot(L,L);L*=inversesqrt(d2);float c=dot(-L,uLX);return uLC*(.30*smoothstep(.24,.55,c)+.70*max(c,0.))/max(d2,.03);}

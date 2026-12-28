@@ -80,8 +80,9 @@ export function createNight(W, ui, snd, { reduced = false, onAct = () => {} } = 
   }
 
   /* ---------- 二、桌上的六樣 ---------- */
+  const near = (id) => +(id === 1);                                          // 酒釀罐子的布蓋很陡，放在桌上也要用近照的影子；其他的拿起來看的時候才用，在移動的半路上換，看不出來
   const place = (i) => { const [x, z] = LAY[tall() ? 'tall' : 'wide'][i]; return [x, 0.0065, z]; };
-  const dish = (parts, i, from = [0, 0, 0]) => { const o = { pos: v3.add(place(i), from), q: quat.euler(0, TURN[i], 0) }, [main, loose] = apart(S.six[i], parts), n = new Node({ ...o, parts: main, card: S.six[i], occ: [0, 0.025, 0, 0.046], home: i }); W.extras.push(n); if (loose) W.extras.push(n.crumbs = new Node({ ...o, pos: [...o.pos], parts: loose, stay: 1 })); return n; };
+  const dish = (parts, i, from = [0, 0, 0]) => { const o = { pos: v3.add(place(i), from), q: quat.euler(0, TURN[i], 0) }, [main, loose] = apart(S.six[i], parts), n = new Node({ ...o, parts: main, card: S.six[i], occ: [0, 0.025, 0, 0.046], home: i, near: near(S.six[i]) }); W.extras.push(n); if (loose) W.extras.push(n.crumbs = new Node({ ...o, pos: [...o.pos], parts: loose, stay: 1 })); return n; };
   const dishes = () => W.extras.filter((e) => e.home != null), tableShot = () => (tall() ? 'tableP' : 'table');
   const askTable = (q, next) => { const d = dishes(); return ui.shelf(q, [...new Set(d.map((o) => o.card))].map((v) => ({ v, label: CARDS[v].food })), next, (x, y) => W.hit(x, y, d)?.card); };
   async function tableScene() {
@@ -91,15 +92,17 @@ export function createNight(W, ui, snd, { reduced = false, onAct = () => {} } = 
     await wait(0.5); await say(T.shelf); const cnt = {}; S.six.forEach((n) => { cnt[n] = (cnt[n] || 0) + 1; }); for (const n in cnt) if (cnt[n] > 1) await say(T.repeat[Math.min(4, cnt[n])](CARDS[n].food));
     for (;;) {
       const pick = await askTable(T.shelfAsk, T.shelfNext); if (pick === 'next') break;
-      const o = dishes().find((e) => e.card === pick), h = [...o.pos], q = [...o.q]; await lookAt(o, [0, 0.155, 0.02], () => ui.card(CARDS[pick], T.shelfPut)); shoot(tableShot(), 1.25); await carry(o, h, { q, sec: 1.0 }); snd.clink(0.5);
+      const o = dishes().find((e) => e.card === pick), h = [...o.pos], q = [...o.q]; await lookAt(o, [0, 0.155, 0.02], () => ui.card(CARDS[pick], T.shelfPut)); shoot(tableShot(), 1.25); wait(0.5).then(() => { o.near = near(o.card); }); await carry(o, h, { q, sec: 1.0 }); snd.clink(0.5);
     }
     ui.clear();
   }
   // 拿起來看：食材離開桌面慢慢轉，鏡頭湊近，其他的都糊掉
   const LOOK = (p) => ({ at: [p[0], p[1] + 0.036, p[2]], dir: [0.05, 0.52, 1], w: 0.215, h: 0.175, fov: 32, ap: 0.72, focus: [p[0], p[1] + 0.05, p[2] + 0.02] });
+  // 傾的方向固定朝著你，只繞自己的軸轉；順序反過來的話，傾的方向會跟著跑，像快停的陀螺一樣邊轉邊晃
+  const held = (a) => quat.mul(quat.axis([1, 0, 0], 7), quat.axis([0, 1, 0], a));
   async function lookAt(o, p, body) {
-    snd.note(cardNote(o.card) - 12, 0.34); let a = TURN[o.home ?? 0]; const spin = (dt) => { a += dt * (reduced ? 0 : 20); o.q = quat.euler(7, a, 0); };
-    wait(0.25).then(() => shoot(LOOK(p), 1.25)); await carry(o, p, { s: 1, q: quat.euler(7, a, 0), top: p[1], sec: 1.35 }); W.hooks.add(spin); await body(); W.hooks.delete(spin);
+    wait(0.45).then(() => { o.near = 2; }); snd.note(cardNote(o.card) - 12, 0.34); let a = TURN[o.home ?? 0]; const spin = (dt) => { a += dt * (reduced ? 0 : 20); o.q = held(a); };
+    wait(0.25).then(() => shoot(LOOK(p), 1.25)); await carry(o, p, { s: 1, q: held(a), top: p[1], sec: 1.35 }); W.hooks.add(spin); await body(); W.hooks.delete(spin);
   }
 
   /* ---------- 三、點火，和沒說出口的那一句 ---------- */
@@ -154,7 +157,7 @@ export function createNight(W, ui, snd, { reduced = false, onAct = () => {} } = 
 
   // 按住倒：罐子拿起來、歪過去；放手就放回旁邊。倒多久，就倒多少
   async function pour(o, id, b, all) {
-    const J = JARS[id], [jar, cap] = splitJar(o.parts, J), c = new Node({ parts: cap, pos: [...o.pos], q: [...o.q], s: o.s }), [ax, ay, az, ...ar] = (!tall() && J.wide) || J.aside; W.extras.push(c); o.parts = jar; o.neck = J.neck; await carry(c, [b[0] + ax, ay * o.s + 0.001, b[2] + az], { top: 0.115, sec: 0.85, q: quat.euler(...ar) }); snd.clink(0.35);
+    const J = JARS[id], [jar, cap] = splitJar(o.parts, J), c = new Node({ parts: cap, pos: [...o.pos], q: [...o.q], s: o.s, near: o.near }), [ax, ay, az, ...ar] = (!tall() && J.wide) || J.aside; W.extras.push(c); o.parts = jar; o.neck = J.neck; await carry(c, [b[0] + ax, ay * o.s + 0.001, b[2] + az], { top: 0.115, sec: 0.85, q: quat.euler(...ar) }); snd.clink(0.35);
     let k = 0, amt = 0, drip = 0, bit = 0; const p0 = [...o.pos], q0 = [...o.q], axis = v3.cross([0, 1, 0], POUR), Y = Math.atan2(-POUR[2], POUR[0]) / DEG;
     const run = (dt) => {
       const go = ui.holding && amt < 1; k = clamp(k + (go ? dt / 0.75 : -dt / 0.8)); const e = ease.io(clamp((k - 0.42) / 0.58)), q = quat.mul(quat.axis(axis, J.tilt * e), quat.euler(0, Y, 0)), lip = quat.rot(q, [J.r * o.s, J.h * o.s, 0]), up = ease.io(clamp(k / 0.52)), mv = ease.io(clamp((k - 0.26) / 0.74)), P1 = v3.sub(MOUTH, lip);
