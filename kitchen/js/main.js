@@ -28,7 +28,7 @@ async function boot() {
   const hot = window.claude?.hot, carried = new Promise((ok) => (hot?.ready ? hot.ready(ok) : ok(hot?.data)));
   loadFonts(); progress(0); document.querySelector('.hook').textContent = share.incoming() ? T.friendHook : T.hook;
   const probe = document.createElement('canvas').getContext('webgl2'); if (!probe) return fail(T.ui.noGL); probe.getExtension('WEBGL_lose_context')?.loseContext();
-  let W = null; try { W = await createWorld($('scene'), { onProgress: progress, reduced }); } catch (e) { console.error(e); return fail(T.ui.noLoad, T.ui.retry); } if (!W) return fail(T.ui.noGL);
+  let W = null; try { W = await createWorld($('scene'), { onProgress: progress, reduced, person: true }); } catch (e) { console.error(e); return fail(T.ui.noLoad, T.ui.retry); } if (!W) return fail(T.ui.noGL);
   $('scene').addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail(T.ui.lost, T.ui.lostGo); });
   addEventListener('unhandledrejection', (e) => { console.error(e.reason); if (/載入失敗/.test(e.reason?.message)) fail(T.ui.noLoad, T.ui.retry); });
 

@@ -1,7 +1,7 @@
 /* 介面：字幕、按鈕、紙條。
    night.js 只說「現在要問什麼」，畫面長什麼樣、怎麼點都在這裡。
    字幕的時間跟著 3D 畫面走，所以切到別的分頁時，故事會停下來等。 */
-import { T } from './story.js';
+import { T as FIRST } from './story.js';
 import { phrases, words } from './text.js';
 
 export const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -13,18 +13,20 @@ export const ICON = {
   off: svg('<path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4z"/><path d="m16 9.500 5 5m0-5-5 5"/>'),
   menu: svg('<path d="M5 8h14M5 12h14M5 16h14"/>'), prev: svg('<path d="m14.500 6-6 6 6 6"/>'), next: svg('<path d="m9.500 6 6 6-6 6"/>'),
 };
+// iPhone 要在手指按下去的那一刻問過，才拿得到傾斜；別的手機不用問。不給也沒關係，改用手指
+export const askTilt = () => { const D = globalThis.DeviceOrientationEvent; return D?.requestPermission ? D.requestPermission().then((v) => v === 'granted', () => false) : Promise.resolve(!!D); };
 export const btn = (label, cls = '', on) => { const b = el('button', 'btn ' + cls); b.type = 'button'; b.append(el('i'), el('span', '', label)); if (on) b.onclick = on; return b; };
 export const link = (label, on) => { const b = el('button', 'link', label); b.type = 'button'; b.onclick = on; return b; };
 
-export const progress = (k) => { const v = Math.round(k * 100); $('ui').style.setProperty('--p', v); $('go').lastChild.textContent = `${T.ui.loading} ${v}%`; };
+export const progress = (k, label = FIRST.ui.loading) => { const v = Math.round(k * 100); $('ui').style.setProperty('--p', v); $('go').lastChild.textContent = `${label} ${v}%`; };
 
-export function createUI(W, { reduced = false, onStart = () => {}, onWrite = () => {} } = {}) {
+export function createUI(W, { T = FIRST, reduced = false, onStart = () => {}, onWrite = () => {} } = {}) {    // T：台詞表，第二夜用自己的一份
   const root = $('ui'), sayBox = $('say'), act = $('act'), marks = $('marks'), live = $('live'), title = $('title'), page = document.documentElement;
   let epoch = 0, line = null, tap = null, hold = null, auto = true, keys = false, hinted = false, sim = 0, finger = matchMedia('(pointer:coarse)').matches;
   for (const n of ['paper', 'slip']) new Image().src = `assets/${n}.webp`;                          // 紙的質感先拿好，紙條出現時才不會閃一下
   const wide = () => root.clientWidth >= 720 && root.clientWidth > root.clientHeight * 1.1, cls = (k, v) => root.classList.toggle(k, v);
   new ResizeObserver(() => root.style.setProperty('--panel', act.offsetHeight + 'px')).observe(act);
-  const text = () => cls('has-text', !!sayBox.querySelector('.line:not(.out):not(.dim)') || !!act.firstChild);
+  const text = () => { const l = !!sayBox.querySelector('.line:not(.out):not(.dim)'); cls('has-line', l); cls('has-text', l || !!act.firstChild); };
 
   /* ---------- 字幕 ---------- */
   const drop = (b) => { if (b.classList.contains('out')) return; b.classList.add('out'); setTimeout(() => { b.remove(); text(); }, 340); };
@@ -86,7 +88,7 @@ export function createUI(W, { reduced = false, onStart = () => {}, onWrite = () 
 
   const ui = {
     holding: false, hand: null,                                            // hand：手指現在按在畫面的哪裡（按的是按鈕、或用鍵盤時是 null）
-    say, clear() { quietLines(); hide(); },
+    say, ask, typing, clear() { quietLines(); hide(); },
     dark(v) { cls('on-dark', v); },
     haptic(p) { if (!reduced) try { navigator.vibrate?.(p); } catch { /* 不支援震動就算了 */ } },
     // 等東西載入；等超過半秒，才說一聲在找
@@ -157,7 +159,7 @@ export function createUI(W, { reduced = false, onStart = () => {}, onWrite = () 
       return new Promise((ok) => {
         const e = epoch, go = $('go'), fresh = $('fresh'); cls('on-title', true); title.classList.remove('out'); title.hidden = false; root.querySelector('.tools').hidden = true;
         title.querySelector('.hook').textContent = friend ? T.friendHook : again ? T.hookAgain : T.hook; const hint = title.querySelector('.hint'); hint.replaceChildren(...lines('p', '', again && !friend ? T.egg : matchMedia('(pointer:coarse)').matches ? T.soundHint.phone : T.soundHint.desk).childNodes); hint.hidden = !!resume; go.disabled = false; go.lastChild.textContent = resume ? T.ui.resume : friend ? T.friendGo : T.start; fresh.hidden = !resume; fresh.textContent = T.ui.fresh;
-        const leave = (v) => { if (e !== epoch || go.disabled) return; if (resume) hinted = true; onStart(); go.disabled = true; root.onclick = null; title.classList.add('out'); setTimeout(() => { title.hidden = true; cls('on-title', false); root.querySelector('.tools').hidden = false; }, 700); ok(v); };
+        const leave = (v) => { if (e !== epoch || go.disabled) return; if (resume) hinted = true; onStart(); askTilt(); go.disabled = true; root.onclick = null; title.classList.add('out'); setTimeout(() => { title.hidden = true; cls('on-title', false); root.querySelector('.tools').hidden = false; }, 700); ok(v); };
         // 只有一件事可以做的時候，點哪裡都算
         go.onclick = () => leave('go'); fresh.onclick = () => leave('fresh'); root.onclick = resume ? null : () => leave('go');
       });
@@ -165,7 +167,7 @@ export function createUI(W, { reduced = false, onStart = () => {}, onWrite = () 
     set auto(v) { auto = v; if (v) line?.step(0); }, get auto() { return auto; },
     // 從頭開始：舊的流程停在原地，不再往下走
     abort() { epoch++; line = null; sayBox.replaceChildren(); hide(); cls('on-dark', false); W.hooks.add(frame); },
-    panel: (node) => { quietLines(); show(node, true); }, hide,
+    panel: (node) => { quietLines(); show(node, true); }, put: (node) => show(node), hide,    // put：放在下面就好，不當成面板
   };
 
   // 按住的手勢：手指、滑鼠、空白鍵都可以；輔助工具只送出「點一下」時，用固定的時間代替

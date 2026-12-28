@@ -1,0 +1,14 @@
+// node film.js 鏡頭 寬 高 起格 止格 資料夾 [疊幾個瞬間] [每幾格一張]
+const {chromium}=require('playwright'),fs=require('fs');const [,,name,w,h,from,to,dir,sub,every]=process.argv,Wd=+w,Hd=+h;
+global.window={};require('./shots.page.js');const def=window.SHOTS[name];if(!def){console.log('沒有這個鏡頭',name);process.exit(1)}
+(async()=>{const t0=Date.now(),b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const c=await b.newContext({viewport:{width:Wd>=1080?1080:540,height:Wd>=1080?1920:960}}),p=await c.newPage();
+ p.on('pageerror',e=>console.log('PE',e.message,(e.stack||'').split('\n').slice(1,3).join('|')));p.on('console',m=>{if(m.type()==='error'&&!/404|fonts|ERR_/.test(m.text()))console.log('CON',m.text().slice(0,300))});
+ await p.route('**/kitchen/js/main.js',async r=>{const f=await r.fetch();r.fulfill({response:f,body:(await f.text()).replace("snd.mute(!!silent.get());","Object.assign(window,{W,ui,snd,night});snd.mute(!!silent.get());")})});
+ await p.clock.install();await p.goto('http://localhost:8000/kitchen/'+(def.page||'lane.html')+'?dev');await p.waitForFunction(()=>window.W&&window.W.render,null,{timeout:60000,polling:200});
+ await p.evaluate(([w,h])=>{W.stop();W.resize=()=>{};W.plug.rest=true;W.setSize(w,h);document.getElementById('poster')?.remove();return W.sharpen?.()},[Wd,Hd]);
+ await p.addScriptTag({content:fs.readFileSync(__dirname+'/rig.js','utf8')});await p.evaluate(()=>window.RIG);await p.evaluate(async()=>{if(window.S)window.SIZE_=(await import('/kitchen/js/lane/things.js')).SIZE});await p.addScriptTag({content:fs.readFileSync(__dirname+'/shots.page.js','utf8')});
+ fs.mkdirSync(dir,{recursive:true});const N=Math.round(def.dur*24),a=+from||0,z=Math.min(+to||N,N),ev=(every||'')[0]==='/'?Math.max(1,Math.ceil(N/+every.slice(1))):+every||1;
+ await p.evaluate(async n=>{window.CUR=SHOTS[n];if(window.base&&window.S)base();await CUR.pre?.();for(let i=0;i<24;i++)skip(0,t=>CUR.at(t));},name);
+ for(let i=0;i<z;i++){if(i<a||i%ev){await p.evaluate(i=>{CUR.ev?.(i/24);skip(i/24,t=>CUR.at(t))},i);continue}
+  const s=await p.evaluate(([i,n,sh])=>{CUR.ev?.(i/24);return shoot(i/24,t=>CUR.at(t),{n,shut:sh})},[i,+sub||(typeof def.n==='function'?def.n(i):def.n)||1,def.shut||.5]);fs.writeFileSync(`${dir}/${String(i).padStart(4,'0')}.jpg`,Buffer.from(s,'base64'))}
+ console.log(name,a,z,((Date.now()-t0)/1000).toFixed(1)+'s');await b.close()})().catch(e=>{console.log('ERR',name,e.message.slice(0,500));process.exit(1)});
