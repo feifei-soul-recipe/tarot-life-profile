@@ -59,11 +59,11 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   const image = (f, o) => track(picture(f)).then((i) => G.texImage(i, o));
   const tex = (n) => texP[n] ??= Promise.all([image(n + '_a.webp', { srgb: true }), image(n + '_n.jpg')]).then(([a, nr]) => (T[n] = { a, n: nr }));
   const load = (name) => models[name] ??= track(json(`m/${name}.json`)).then(async (j) => {
-    const parts = decodeModel(j).map((d) => ({ g: d.g, tex: d.g.tex === 'own' ? name : d.g.tex, mesh: G.mesh(d) })); if (j.hair) { const h = strands(j.hair, [0, 0.62, 1.46]); parts.push({ g: { kind: 'hair', two: 1, base: h.I.length, metal: 0, glow: 0 }, tex: 'skin', mesh: G.mesh(h) }); }
+    const parts = decodeModel(j).map((d) => ({ g: d.g, tex: d.g.tex === 'own' ? name : d.g.tex, mesh: G.mesh(d) })); if (j.hair) { const h = strands(j.hair, [0, 0.62, 1.46]); parts.push({ g: { kind: 'hair', two: 1, base: h.I.length, metal: 0, glow: 0 }, tex: 'fskin', mesh: G.mesh(h) }); }
     await Promise.all([...new Set(parts.map((p) => p.tex))].map(tex)); return parts;
   });
   // 貼圖個別的調整：法線強度、粗糙度、明度
-  const TUNE = { counter: { ns: 0.6, rg: 1.05 }, cabinet: { ns: 0.8 }, plaster: { ns: 0.8 }, enamel: { ns: 0.5 }, glaze: { ns: 0.6 }, linen: { ns: 0.9 }, steel: { ns: 0.28 }, knit: { ns: 0.8 }, skin: { ns: 0 }, hand: { ns: 0.9 } };
+  const TUNE = { counter: { ns: 0.6, rg: 1.05 }, cabinet: { ns: 0.8 }, plaster: { ns: 0.8 }, enamel: { ns: 0.5 }, glaze: { ns: 0.6 }, linen: { ns: 0.9 }, steel: { ns: 0.28 }, fknit: { ns: 0.8 }, fskin: { ns: 0 }, fhand: { ns: 0.9 } };
 
   const env = async () => {
     const [L, img] = await Promise.all([track(json('light.json')), track(picture('env.png'))]);
