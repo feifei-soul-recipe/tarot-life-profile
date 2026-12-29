@@ -60,7 +60,8 @@ export MESHOPT=路徑/x.js
 python wear.py 原本.json man.json wool crook.json                          # 樣式：wool 毛線帽（現在的）、bucket 漁夫帽、bun 頭髮紮起來、scooter 安全帽
 python bag.py bag.json crook.json                                          # 紅白塑膠袋和一把蔥
 python bagtex.py 輸出資料夾                                                  # 塑膠袋的貼圖 bag_a.webp、bag_n.jpg
-python coatdye.py 原本.json 原本_a.webp man_a.webp '#b58c60' '#70492f'       # 大衣、領子的顏色
+python coatdye.py 原本.json 原本_a.webp 染好_a.webp '#b58c60' '#70492f'    # 大衣、領子的顏色
+python level.py man.json 染好_a.webp man_a.webp                             # 貼圖每一小塊的深淺對齊，腋下和圍巾底下壓暗
 ```
 
 - 做好的 `man.json`、`bag.json` 放進 `kitchen/assets/m`，貼圖放進 `kitchen/assets/t`。漁夫帽另外要 `python cord.py 輸出資料夾` 的燈芯絨貼圖。
@@ -138,7 +139,7 @@ python -c "from fontTools.ttLib import TTCollection as C; C('ukai/usr/share/font
 | `scarffix.py` | man | 大衣從圍巾底下穿出來的地方往裡收 |
 | `hats.py` `wear.py` | man | 撐傘的人頭上的東西：毛線帽、漁夫帽、安全帽、紮起來的頭髮，低頭看路的臉，圍巾蓋到鼻子 |
 | `carry.py` `bag.py` `bagtex.py` | man、bag | 左手勾著提把、紅白塑膠袋和一把蔥 |
-| `coatdye.py` | man_a | 大衣和領子換顏色，手、長褲、靴子不變 |
+| `coatdye.py` `level.py` | man_a | 大衣和領子換顏色，手、長褲、靴子不變；再把貼圖一塊一塊的深淺接平 |
 | `cord.py` | cord | 漁夫帽的燈芯絨（現在沒有用到） |
 | `umb.py` `drops.py` | umbrella | 透明的傘和傘布上的水珠 |
 | `catg.py` | cat | 貓。毛是一層一層疊的 |
