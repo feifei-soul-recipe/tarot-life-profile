@@ -90,7 +90,7 @@ let shown = '';
 function where({ pay: p, amount }) {
   const key = JSON.stringify(p); if (key === shown) return; shown = key;
   const W = TEXT.where, rows = p?.no ? [p.bank && [W.bank, p.bank], [p.bank ? W.acct : W.code, p.no, 1], [W.sum, 'NT$ ' + amount.toLocaleString('en-US')], p.until && [W.until, p.until]].filter(Boolean) : [];
-  $('where').replaceChildren(...rows.flatMap(([k, v, take]) => { const d = el('dd'), c = el('button', 'quiet'); d.append(el('span', '', v)); if (take) { c.type = 'button'; c.append(el('span', '', TEXT.copy)); c.setAttribute('aria-label', TEXT.copy + k); c.onclick = async () => { if (await put(v)) flash(c, TEXT.copied); }; d.append(c); } return [el('dt', '', k), d]; }));
+  $('where').replaceChildren(...rows.map(([k, v, take]) => { const r = el('div'), d = el('dd'), c = el('button', 'quiet'); d.append(el('span', '', v)); if (take) { c.type = 'button'; c.append(el('span', '', TEXT.copy)); c.setAttribute('aria-label', TEXT.copy + k); c.onclick = async () => { if (await put(v)) flash(c, TEXT.copied); }; d.append(c); } r.append(el('dt', '', k), d); return r; }));
   $('where').hidden = !rows.length; $('slowSay').textContent = rows.length ? TEXT.slowPay : TEXT.slow;
 }
 

@@ -171,14 +171,15 @@ footer b { font: 500 15px/2 var(--serif); letter-spacing: .06em; }
 .word { padding: 30px 24px 26px; text-align: center; }
 .word h1 { font: 400 28px/1.45 var(--hand); }
 .word p { margin-top: 8px; font-size: 16px; line-height: 1.85; text-wrap: balance; }
-#where { display: grid; grid-template-columns: auto 1fr; gap: 0 18px; margin: 14px 0 0; border-top: 1px solid var(--faint); text-align: left; }
-#where dt, #where dd { margin: 0; padding: 9px 0; border-bottom: 1px solid var(--faint); }
-#where dt { font: 500 15px/1.7 var(--sans); color: var(--print); }
-#where dd { display: flex; align-items: center; justify-content: flex-end; gap: 14px; font: 400 21px/1.3 var(--hand); overflow-wrap: anywhere; }
+#where { margin: 14px 0 0; border-top: 1px solid var(--faint); }
+#where div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--faint); }
+#where dt { flex: none; font: 500 15px/1.7 var(--sans); color: var(--print); }
+#where dd { display: flex; align-items: center; justify-content: flex-end; gap: 14px; margin: 0; font: 400 min(21px, 8.6vw - 11.4px)/1.3 var(--hand); overflow-wrap: anywhere; }          /* 十六碼的帳號，手機上也排得進一行 */
 #where dd > span { user-select: all; -webkit-user-select: all; }
 #where .quiet { position: relative; flex: none; min-height: 0; padding: 0; font: 500 15px/1.4 var(--sans); }
 #where .quiet::after { content: ""; position: absolute; inset: -13px -8px; }
 #where + .no { border-top: 0; margin-top: 4px; }
+@media (max-width: 374px) { #where div, #where dd { gap: 9px; } }
 #find { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 14px; margin-top: 16px; padding-top: 6px; border-top: 1px solid var(--faint); text-align: left; }
 #findNo { min-height: 48px; width: 100%; padding: 4px 2px; border: 0; border-bottom: 1.5px solid var(--print); border-radius: 0; background: none; outline: 0; font: 400 19px/1.4 var(--hand); text-transform: uppercase; }
 #findNo::placeholder { color: rgba(56, 42, 36, .5); opacity: 1; }
@@ -217,7 +218,7 @@ footer b { font: 500 15px/2 var(--serif); letter-spacing: .06em; }
   .dock .go { min-height: 48px; padding-block: 8px; }
   .slip { padding-inline: 22px; }
   .slip h1 { font-size: clamp(23px, 3.4vw, 28px); }
-  #where { column-gap: 12px; } #where dd { gap: 10px; font-size: 19px; }
+  #where div { gap: 10px; } #where dd { gap: 10px; font-size: 19px; }
   .word { padding-block: 22px 18px; } .acts { margin-top: 16px; } footer { padding-top: 22px; }
 }
 /* 平板直放：圖片放中間，兩邊慢慢暗下去，帽子和湯都看得到 */
