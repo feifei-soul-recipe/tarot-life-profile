@@ -1,6 +1,6 @@
 /* 開機、選單，還有最後「換你去敲一個人的門」。
    一整晚的流程在 night.js，按鈕和字幕在 ui.js；要改字，改 story.js 和 cards.js。 */
-import { createWorld, SHOTS } from './world.js';
+import { createWorld, SHOTS, clamp } from './world.js';
 import { createSound } from './sound.js';
 import { createNight } from './night.js';
 import { createUI, progress, el, lines, btn, link, ICON } from './ui.js';
@@ -79,10 +79,13 @@ function ending(S, { W, ui, snd, restart }) {
   });
   const pick = el('div', 'pick'), row = el('div', 'row'), site = el('div', 'site'), a = el('a', 'link', T.siteGo), box = el('div', 'panel end'); a.href = SITE; a.target = '_blank'; a.rel = 'noopener';
   pick.append(prev, deck, next); row.append(link(T.ui.cardGo, () => picture(S, W)), link(T.again, () => restart({}))); site.append(lines('span', '', T.site), a);
-  // 直式：湯往上移，把下半邊讓給紙條。手機轉方向時，重新取景
-  const tall = () => innerHeight > innerWidth, frame = (dur) => W.shoot(tall() ? { ...SHOTS.bowl, w: 0.285, h: 0.285, full: 1, lift: 0.50 } : 'bowl', dur); let was = tall(); if (was) frame(2.4);
+  // 直式：湯往上移，把下半邊讓給紙條。矮的手機，碗要讓到標題上面：再高一點，還是不夠就小一點（0.1075 是碗看起來的高度，0.075 是中心到碗底，公尺）。面板變高變矮、手機轉方向時，重新取景
+  const tall = () => innerHeight > innerWidth, frame = (dur) => {
+    const up = box.offsetParent; if (!up) return; if (!tall()) return W.shoot('bowl', dur); const top = box.offsetTop + up.offsetTop, w = clamp(0.1075 * innerWidth / Math.max(1, top - 33), 0.285, 0.42);
+    return W.shoot({ ...SHOTS.bowl, w, h: w, full: 1, lift: 1 - 2 * Math.min(innerHeight / 4, top + 13 - 0.075 * innerWidth / w) / innerHeight }, dur);
+  }; let was = tall();
   const turned = () => { if (!box.isConnected) removeEventListener('resize', turned); else if (tall() !== was) { was = tall(); frame(0.9); } }; addEventListener('resize', turned);
-  box.append(el('h2', 'ask', T.shareTitle), el('p', 'note', T.shareAsk), pick, go, note, extra, row, site); ui.panel(box);
+  box.append(el('h2', 'ask', T.shareTitle), el('p', 'note', T.shareAsk), pick, go, note, extra, row, site); ui.panel(box); let sec = 2.4; new ResizeObserver(() => { if (tall()) { frame(sec); sec = 0.9; } }).observe(box);
 }
 
 /* 圖卡：門外的影子，和你們各說的一句話。你自己寫的句子，預設不放上去，先放他今晚說過的另一句 */

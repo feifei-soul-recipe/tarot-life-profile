@@ -87,10 +87,21 @@ vec3 iblF(vec3 F0,float r,float nv){vec4 c=r*vec4(-1.,-.0275,-.572,.022)+vec4(1.
 `;
 export const shadowDefs = (nb, nf) => ({ NB: nb, NF: nf, DISK_B: disk(nb), DISK_F: disk(nf) });
 
+/* 貼著門的金屬（門把、鑰匙）：環境的倒影是從屋子中間拍的，往門那邊照只剩一塊灰。這裡直接算倒影會落在門上的哪裡：鎖片、木頭，還是玻璃 */
+const BACK = `
+uniform vec4 uBk;uniform vec3 uBp,uPane;uniform float uBe;
+vec3 mirror(vec3 p,vec3 d,float r){if(uBe<=0.)return env(p,d,r);
+ float c=dot(d,uBk.xyz),a=.06+.35*r;vec3 e=env(p,normalize(d+uBk.xyz*max(.04-c,0.)),r);if(c>a)return e;
+ float t=min(max(dot(p,uBk.xyz)-uBk.w,0.)/max(-c,.06),.30),s=.003+t*r*.8;vec3 w=p+d*t,q=w-uBp,L;vec2 u=vec2(dot(q,vec3(uBk.z,0.,-uBk.x)),q.y);
+ vec3 l=lamp(w,L),E=l*max(dot(uBk.xyz,L),0.),b=vec3(.114,.056,.024)*(E+irr(uBk.xyz)*.45);
+ b=mix(b,vec3(.50,.27,.085)*(E*.55+env(w,d-2.*c*uBk.xyz,.6)),(1.-smoothstep(.0235-s,.0235+s,abs(u.x)))*(1.-smoothstep(.095-s,.095+s,abs(u.y))));
+ b=mix(b,uPane,(1.-smoothstep(-.053-s,-.053+s,u.x))*smoothstep(-.009-s,-.009+s,u.y));
+ return mix(e,b*t/(t+.010),uBe*smoothstep(a,-a,c));}`;
+
 /* 一般材質：木、陶、鐵、食材；LM=烘焙光照，LIQ=蜂蜜與麻油，GLASS=玻璃罐 */
-export const FS_OBJ = LIT + `
+export const FS_OBJ = LIT + BACK + `
 in vec3 vW,vN;in vec2 vU,vL;in vec4 vC;in float vS;out vec4 o;
-uniform sampler2D tA,tN;uniform float uMetal,uGlow,uNS,uRg,uAmb;uniform vec3 uGain;uniform vec3 uCol,uAdd;uniform vec4 uOcc[12];uniform int uOccN;
+uniform sampler2D tA,tN;uniform float uMetal,uGlow,uNS,uRg,uAmb,uTh;uniform vec3 uGain;uniform vec3 uCol,uAdd;uniform vec4 uOcc[12];uniform int uOccN;
 #ifdef LM
 uniform sampler2D tLL,tLW;uniform vec2 uLS;
 #endif
@@ -105,7 +116,9 @@ void main(){
  vec3 p1=dFdx(vW),p2=dFdy(vW);vec2 t1=dFdx(vU),t2=dFdy(vU);vec3 c2=cross(p2,N0),c1=cross(N0,p1),T=c2*t1.x+c1*t2.x,B=c2*t1.y+c1*t2.y;float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));
  vec2 m=(nr.xy*2.-1.)*uNS;vec3 N=normalize(T*im*m.x+B*im*m.y+N0*sqrt(max(.05,1.-dot(m,m))));
  float ao=C.a,sss=clamp(vS,0.,1.),nv=max(dot(N,V),.02),r=clamp(nr.b*uRg,.05,1.);vec3 dn=fwidth(N);r=min(1.,sqrt(r*r+min(.14,.32*dot(dn,dn))));
- vec3 L;vec3 lc=lamp(vW,L);float nl=dot(N,L),sh=nl>-.45?shadow(vW,N0,max(dot(N0,L),0.)):1.;
+ vec3 L;vec3 lc=lamp(vW,L);float nl=dot(N,L),n0=dot(N0,L),sh=1.;
+ // 會透光的圓東西（蘿蔔）：背光面的光是從另一邊穿過來的，影子要看進光的那一面，不然會在交界線上斷掉。uTh：穿過去大約多厚
+ float thru=uTh>0.?1.-smoothstep(.06,.24,n0):0.;if(thru<1.&&nl>-.45)sh=shadow(vW,N0,max(n0,0.));if(sss>.001&&uSR.z>=1.)sh=mix(1.,sh,smoothstep(0.,.06,n0));if(thru>0.)sh=mix(sh,shadow(vW+L*(.004+uTh*max(-n0,0.)),L,1.),thru);
  vec3 F0=mix(vec3(.04),alb,uMetal);
  // 透光的食材：光會滲進暗部，顏色跟著食材走
  vec3 ct=pow(alb/(max(alb.r,max(alb.g,alb.b))+1e-3),vec3(1.4)),wr=mix(vec3(lum(ct)),ct,.8)*sss*.52,df=max(vec3(0.),(nl+wr)/(1.+wr))/(1.+wr*.6);df*=mix(vec3(sh),vec3(sh)+(1.-vec3(sh))*ct*.22*sss,step(.001,sss));
@@ -127,7 +140,7 @@ void main(){
  vec3 c=alb*(1.-uMetal)*(lc*df+gi+fl);
  float bt=pow(clamp(dot(V,-normalize(L+N*.35)),0.,1.),3.)*sss;c+=alb*alb*lc*bt*.55*(.3+.7*sh);
 #endif
- c+=spec(vW,N,V,L,F0,r)*sh+env(vW,reflect(-V,N),r)*iblF(F0,r,nv)*so*mix(1.,.86,r);
+ c+=spec(vW,N,V,L,F0,r)*sh+mirror(vW,reflect(-V,N),r)*iblF(F0,r,nv)*so*mix(1.,.86,r);
  c+=uGlow*alb*uLC*vec3(1.,.93,.80)+uAdd*alb;
  o=vec4(clamp(c,0.,64.),coc(vW));
 #endif
@@ -167,7 +180,8 @@ void main(){vec2 p0=vW.xz-uC.xz;float px=length(fwidth(p0))*.55,rr=length(p0)/uR
  float lr=min(-log(max(rr,.05)),2.2);vec2 sv=vec2((atan(p0.y,p0.x)-uSpin.x)/6.2831853-uWind*lr*.32,-lr*.42);float sw=smoothstep(uMix-.09,uMix+.09,textureLod(tNo,sv,2.6).r*.72+textureLod(tNo,sv*2.+vec2(.37,.11),3.).g*.28)*smoothstep(.02,.16,rr)*.8;vec3 alb=mix(uBroth,uSwirl,sw);
  float dp=smoothstep(1.,.45,rr);alb*=mix(vec3(1.06),alb/(max(alb.r,max(alb.g,alb.b))+.02),uDeep*(.45+.75*dp)*(1.-oil*.4));alb*=.92+.22*(n2.z+n1.z);alb=mix(alb,alb*vec3(1.22,1.06,.66)+vec3(.05,.030,.0),oil*.75);alb*=1.-.30*clamp(length(on),0.,1.);alb=mix(alb,mix(vec3(.86,.80,.68),alb,.28)*(.72+.5*fc.r),fo*.92);alb+=rim*.05;
  float wall=mix(1.,.62,smoothstep(.55,1.,rr))*uShade;vec3 c=alb*(lc*nl*mix(sh,1.,.12)+irr(N)*wall);
- c+=spec(vW,N,V,L,vec3(.022),mix(.07,.6,fo))*sh*.9+env(vW,reflect(-V,N),mix(.05,.7,fo))*iblF(vec3(.022),mix(.08,.7,fo),nv)*mix(1.,.6,smoothstep(.8,1.,rr))*uShade;
+ // 看得越平，倒影越糊：門上的玻璃映在湯面上是一片柔柔的亮，不是一條直線把湯切成兩個顏色
+ c+=spec(vW,N,V,L,vec3(.022),mix(.07,.6,fo))*sh*.9+env(vW,reflect(-V,N),mix(.05+.45*(1.-smoothstep(.32,.72,nv)),.7,fo))*iblF(vec3(.022),mix(.08,.7,fo),nv)*mix(1.,.6,smoothstep(.8,1.,rr))*uShade;
  o=vec4(c,coc(vW));}`;
 
 export const VS_SOUP = `
@@ -258,10 +272,10 @@ export const FS_FLAME = `
 in vec2 vU;in vec3 vW;out vec4 o;uniform float uA,uSeed,uT;uniform sampler2D tNo;void main(){vec2 u=vU;float n=texture(tNo,vec2(uSeed*.31+u.x*.12,u.y*.22-uT*.9)).r-.5;float x=(u.x-.5)*2.+n*.55*u.y;float w=.60*pow(1.-u.y,.62)*smoothstep(-.12,.16,u.y);float d=smoothstep(w,w*.25,abs(x));float core=smoothstep(w*.62,w*.1,abs(x))*smoothstep(.62,.05,u.y);
  vec3 c=mix(vec3(.05,.22,1.25),vec3(.55,.95,1.5),core)*d+vec3(1.4,.50,.10)*d*smoothstep(.45,1.,u.y)*.55;o=vec4(c*uA*1.6,0.);}`;
 export const VS_STREAM = `
-uniform mat4 uVP;uniform vec3 uEye,uA0,uA1;uniform float uT,uW,uCut0,uCut1;out vec2 vU;out vec3 vW,vN;void main(){float k=float(gl_VertexID>>1)/40.;float s=float(gl_VertexID&1)*2.-1.;float t=mix(uCut0,uCut1,k);vec3 p=vec3(mix(uA0.x,uA1.x,1.-pow(1.-t,2.6)),mix(uA0.y,uA1.y,t*t*.75+t*.25),mix(uA0.z,uA1.z,1.-pow(1.-t,2.6)));p.xz+=vec2(sin(t*9.-uT*5.),cos(t*7.-uT*4.))*.0011*t;float w=uW*mix(1.25,.62,smoothstep(0.,.45,t))*(1.+.10*sin(t*26.-uT*17.))*(1.+1.4*smoothstep(.965,1.,t));vec3 V=normalize(uEye-p),T=normalize(vec3(.0001,-1.,0.)),S=normalize(cross(T,V));vN=S;vU=vec2(s,t);vW=p+S*s*w;gl_Position=uVP*vec4(vW,1.);}`;
+uniform mat4 uVP;uniform vec3 uEye,uA0,uA1;uniform float uT,uW,uCut0,uCut1;out vec2 vU;out vec3 vW,vN;void main(){float k=float(gl_VertexID>>1)/40.;float s=float(gl_VertexID&1)*2.-1.;float t=mix(uCut0,uCut1,k);vec3 p=vec3(mix(uA0.x,uA1.x,1.-pow(1.-t,2.6)),mix(uA0.y,uA1.y,t*t*.75+t*.25),mix(uA0.z,uA1.z,1.-pow(1.-t,2.6)));p.xz+=vec2(sin(t*9.-uT*5.),cos(t*7.-uT*4.))*.0011*t;float w=uW*mix(1.25,.62,smoothstep(0.,.45,t))*(1.+.10*sin(t*26.-uT*17.))*(1.+1.4*smoothstep(.965,1.,t))*(uCut0>.002?sqrt(clamp(k*7.,0.,1.)):1.)*(uCut1<.998?sqrt(clamp((1.-k)*9.,0.,1.)):1.);vec3 V=normalize(uEye-p),T=normalize(vec3(.0001,-1.,0.)),S=normalize(cross(T,V));vN=S;vU=vec2(s,t);vW=p+S*s*w;gl_Position=uVP*vec4(vW,1.);}`;
 export const FS_STREAM = LIT + `
-in vec2 vU;in vec3 vW,vN;out vec4 o;uniform vec3 uCol;uniform float uSolid;void main(){vec3 V=normalize(uEye-vW);float x=vU.x;vec3 N=normalize(vN*x+V*sqrt(max(.02,1.-x*x)));vec3 L;vec3 lc=lamp(vW,L);float nv=max(dot(N,V),.05);vec3 tr=pow(uCol,vec3(mix(1.6,.55,nv)));
- vec3 c=mix(env(vW,refract(-V,N,.75),.5)*tr*1.4+tr*lc*.42,uCol*(lc*max(dot(N,L)*.7+.3,0.)+irr(N)),uSolid);c+=spec(vW,N,V,L,vec3(.04),.08)+env(vW,reflect(-V,N),.08)*iblF(vec3(.04),.1,nv);o=vec4(c,coc(vW));}`;
+in vec2 vU;in vec3 vW,vN;out vec4 o;uniform vec3 uCol;uniform float uSolid,uTint;void main(){vec3 V=normalize(uEye-vW);float x=vU.x;vec3 N=normalize(vN*x+V*sqrt(max(.02,1.-x*x)));vec3 L;vec3 lc=lamp(vW,L);float nv=max(dot(N,V),.05);vec3 tr=pow(uCol,vec3(mix(1.6,.55,nv)))*(1.-uSolid);if(uTint>.5){o=vec4(tr,1.);return;}
+ vec3 c=tr*lc*.2+uCol*(lc*max(dot(N,L)*.7+.3,0.)+irr(N))*uSolid;c+=spec(vW,N,V,L,vec3(.04),.08)+env(vW,reflect(-V,N),.08)*iblF(vec3(.04),.1,nv);o=vec4(c,coc(vW));}`;
 
 /* 後製：縮圖、景深、光暈、合成 */
 export const FS_DOWN = 'in vec2 vU;out vec4 o;uniform sampler2D t;uniform vec2 uPx;uniform float uTh;void main(){vec4 a=texture(t,vU+uPx*vec2(-.5,-.5)),b=texture(t,vU+uPx*vec2(.5,-.5)),c=texture(t,vU+uPx*vec2(-.5,.5)),d=texture(t,vU+uPx*vec2(.5,.5));vec4 s=(a+b+c+d)*.25;if(uTh>0.){float l=max(s.r,max(s.g,s.b));s.rgb*=smoothstep(uTh*.35,uTh,l);s.rgb=min(s.rgb,vec3(24.));}o=s;}';
