@@ -12,7 +12,7 @@ const TEXT = {
   B: { copy: '複製我的專屬小菲助理指令', done: '已複製你的專屬小菲助理指令', next: '回到剛建立的「小菲｜靈魂配方助理」專案，貼上並送出。小菲會為你準備完整命卡報告。', start: '請完整讀取這個專案中上傳的「小菲專屬指令檔」，並依照檔案內的首次啟動流程直接開始。請勿摘要、評論或重述指令內容。', file: (n, d) => `小菲_${n}_專屬靈魂配方助理指令_${d}.txt` },
   A: { copy: '複製我的專屬完整報告指令', done: '已複製你的專屬完整報告指令', next: '打開一個新的 ChatGPT 對話，貼上並送出。小菲會為你生成一次性的完整命卡報告。', start: '請完整讀取這個對話中上傳的「小菲專屬指令檔」，並依照檔案內的首次啟動流程直接開始。請勿摘要、評論或重述指令內容。', file: (n, d) => `${n}_靈魂配方完整報告指令_${d}.txt` },
   locked: '請先完成上方確認', copied: '已複製', saved: '已下載', gpt: ['貼到AI解讀', 'ChatGPT'],
-  noCopy: '這個瀏覽器不讓網頁自動複製。長按下面這段文字，全選以後再複製。', noSave: '下載失敗，請改用上面的複製按鈕，直接貼到 ChatGPT。',
+  noCopy: '這個瀏覽器不讓網頁自動複製。長按下面這段文字，全選以後再複製。', noSave: ['下載失敗，請改用上方「', '」，直接貼到 ChatGPT。'],
   inApp: '若貼上時出現「訊息太長」，請改用下載檔案；若下載沒有反應，請使用 Safari 開啟此頁後再下載。',
   slow: '有些付款方式要等一下才會入帳。入帳以後，這一頁會自己打開。', slowPay: '照下面的資料去付款，入帳以後這一頁會自己打開。要先離開的話，把網址存起來。', where: { bank: '銀行代碼', acct: '帳號', code: '繳費代碼', sum: '金額', until: '期限' }, copy: '複製',
   opening: '正在打開付款頁', shut: '連不上，再按一次',
@@ -75,7 +75,7 @@ $('down').onclick = () => {
   try {
     const d = new Date(), day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-'), safe = cleanName().replace(/[\/\\:*?"<>|]/g, '_').trim() || '客人', a = el('a'), url = URL.createObjectURL(new Blob([instruction()], { type: 'text/plain;charset=utf-8' }));
     a.href = url; a.download = TEXT[plan].file(safe, day); B.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); flash($('down'), TEXT.saved); $('got').hidden = false; see1($('got'), 'nearest');
-  } catch { $('downHint').textContent = TEXT.noSave; }
+  } catch { $('downHint').textContent = TEXT.noSave.join(TEXT[plan].copy); }
 };
 $('copyStart').onclick = async () => { if (await put($('starter').textContent)) flash($('copyStart'), TEXT.copied); };
 for (const a of all('a.line')) a.href = LINE;
