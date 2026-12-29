@@ -81,7 +81,7 @@ def build(wool, dark, horn, skin, lin_, knit, hairm, lean=0):
     # ---- 手、臉（只留看得到的地方）
     hw = r.W[:, [k for k, n in enumerate(r.names) if n.startswith(('wrist', 'metacarpal', 'finger'))]].sum(1); hand = [f for f in bf if all(hw[i] > .30 for i in f)]; P['hand'] = [mesh('hand', BP, hand, skin, True, True)]; clean(P['hand'][0]); hv = BP[sorted({i for f in bf for i in f})]; hv = hv[(hv[:, 1] > 1.40) & (np.abs(hv[:, 0]) < .12)]
     face = [f for f in bf if all(BP[i][1] > 1.36 and abs(BP[i][0]) < .13 for i in f)]; P['face'] = [mesh('face', BP, face, skin, True, True)]; clean(P['face'][0]); lowres(P['face'][0], faces=900)
-    P['scarf'] = [scarf(tree, knit, n=92, K=26)]; P['hair'] = [hair(hv, bvh([(BP, bf)]), hairm, seg=8, kk=3)]; return P
+    P['scarf'] = [scarf(tree, knit, n=92, K=26)]; P['hair'] = [hair(hv, bvh([(BP, bf)]), hairm, seg=10, kk=3, hole=bvh([(to_w(verts(P['scarf'][0])), [tuple(q.vertices) for q in P['scarf'][0].data.polygons])]))]; return P
 def clean(o):
     with bm(o) as b: bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context='VERTS')
 def tex(name, col, sc=1.0):
@@ -118,6 +118,6 @@ if __name__ == '__main__' and sys.argv[1] == 'bake':
     for q in LG: set_verts(q, to_b(to_w(verts(q)) + np.array([1.688, 0, .0])))   # 烘的時候站遠一點，腿的影子才不會印在大衣上
     fl = grid('floor', 2, 2, lambda u, v: ((u - .5) * 4, 0 * u, (v - .5) * 4), None); N = [*P['coat'], *P['trim'], *P['hand'], *P['face']]; 
     for o, t_, k in ((P['scarf'][0], '#7d4a46', 1.0), (P['hair'][0], '#5a4a42', .92)): n = len(o.data.vertices); set_attr(o, 'tint', np.tile(np.array([int(t_[i:i + 2], 16) / 255 for i in (1, 3, 5)]) * .5 * k, (n, 1))); set_attr(o, 'ext', np.zeros((n, 2)))
-    vertex_ao([P['scarf'][0]], n=24, dist=.12, also=[c]); vertex_ao([P['hair'][0]], n=24, dist=.05, also=[P['scarf'][0]]); hr = P['hair'][0]; log('遮蔽好了', len(hr.data.vertices), len(P['scarf'][0].data.vertices))
+    set_attr(P['hair'][0], 'tint', attr(P['hair'][0], 'tint', 3)[:, :3] * (1 - .5 * attr(P['hair'][0], 'deep'))[:, None]); vertex_ao([P['scarf'][0]], n=24, dist=.12, also=[c]); vertex_ao([P['hair'][0]], n=24, dist=.05, also=[P['scarf'][0]]); hr = P['hair'][0]; log('遮蔽好了', len(hr.data.vertices), len(P['scarf'][0].data.vertices))
     J, A_, B = prop('man', N, int(sys.argv[2]), keep=[('leg', LG)], floor=[fl], smart=80, margin=.002, ao_dist=.30, aospp=40, wn=False, q=70, nq=74); drop(A_); set_verts(J[1], to_b(to_w(verts(J[1])) - np.array([1.688, 0, .0]))); ly = to_w(verts(J[1]))[:, 1]; set_attr(J[1], 'ao', 1 - .72 * st(.30, .50, ly))
     export('man', [dict(o=J[0], name='man'), dict(o=J[1], name='leg'), dict(o=P['scarf'][0], tex='knit', name='scarf'), dict(o=hr, tex='hair', name='hair')])

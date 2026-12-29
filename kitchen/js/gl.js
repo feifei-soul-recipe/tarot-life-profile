@@ -72,13 +72,31 @@ export function createGL(canvas) {
   const par = (min, mag, wrap) => { for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, min], [gl.TEXTURE_MAG_FILTER, mag], [gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, wrap]]) gl.texParameteri(gl.TEXTURE_2D, k, v); };
   G.texImage = (img, { srgb = false, wrap = true, mips = true } = {}) => {
     const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    const f = srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8; if (img.data) gl.texImage2D(gl.TEXTURE_2D, 0, f, img.width, img.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, img.data); else gl.texImage2D(gl.TEXTURE_2D, 0, f, gl.RGBA, gl.UNSIGNED_BYTE, img);      // 圖片，或是已經排好的一排排數字
     par(mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR, gl.LINEAR, wrap ? gl.REPEAT : gl.CLAMP_TO_EDGE); if (mips) { gl.generateMipmap(gl.TEXTURE_2D); if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 6); }
     return t;
   };
   // 半精度浮點貼圖，可自備每一層（環境反射用）
   G.texHalf = (levels) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); levels.forEach((l, i) => gl.texImage2D(gl.TEXTURE_2D, i, gl.RGBA16F, l.w, l.h, 0, gl.RGBA, gl.FLOAT, l.d)); par(levels.length > 1 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, levels.length - 1); return t; };
   G.loadImage = (url) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('載入失敗 ' + url)); i.src = url; });
+
+  /* 旁邊的執行緒（aside.js）：進場以後才載的模型和圖片在那裡解開，走路的時候畫面才不會頓。base 是貼圖放在哪裡。
+     有的瀏覽器解開圖片會動到顏色，所以先拿兩張很小的圖試：四塊顏色和透明度是知道的，對得上才放心用。不支援、被擋住、解不開、等太久，都回到原來的辦法 */
+  let crew = null, count = 0, idle = 0, watch = 0; const jobs = new Map(), fast = G.fast = { model: false, pic: false }, TRY = { 'try_n.jpg': [[128, 128, 200, 255], [169, 90, 60, 255], [60, 180, 240, 255], [230, 40, 110, 255]], 'try_a.webp': [[226, 168, 65, 0], [64, 161, 221, 40], [235, 231, 228, 128], [48, 41, 32, 255]] };
+  const done = (id, out) => { const f = jobs.get(id); jobs.delete(id); f?.(out); }, quit = () => { clearInterval(watch); watch = 0; crew?.terminate(); crew = null; fast.model = fast.pic = false; for (const id of [...jobs.keys()]) done(id, null); };
+  const ask = (url, type) => new Promise((ok) => {
+    if (!crew) return ok(null); const id = ++count; jobs.set(id, ok); crew.postMessage({ id, type, url: new URL(url, document.baseURI).href });
+    if (!watch) { idle = 0; watch = setInterval(() => { if (!jobs.size) { clearInterval(watch); watch = 0; } else if (++idle > 4) quit(); }, 5000); }      // 還有事沒做完，卻二十五秒沒有動靜，就不等了
+  });
+  const kind = (url) => (/\.webp$/.test(url) ? 'image/webp' : 'image/jpeg'), right = async (base, f) => { const t = await ask(base + f, kind(f)); return !!t && TRY[f].every((c, i) => c.every((v, k) => Math.abs(t.data[((i >> 1) * 128 + (i & 1) * 8 + 68) * 4 + k] - v) <= (k < 3 ? 8 : 1))); };
+  // 回傳的是「準備好了，或確定用不了」
+  G.aside = (base) => new Promise((ok) => {
+    try { crew = new Worker(new URL('./aside.js', import.meta.url), { type: 'module' }); } catch { return ok(); }
+    setTimeout(ok, 3000); crew.onerror = crew.onmessageerror = () => { quit(); ok(); };
+    crew.onmessage = async ({ data: { up, id, out } }) => { idle = 0; if (!up) return done(id, out); fast.model = true; const y = up > 1 && (await Promise.all(Object.keys(TRY).map((f) => right(base, f)))).every(Boolean); fast.pic = y && !!crew; ok(); };
+  });
+  G.loadModel = async (url) => (fast.model ? ask(url, 'model') : null);      // 在旁邊解好的模型 { list, hair }；解不了就是 null
+  G.loadTex = async (url) => (fast.pic && await ask(url, kind(url))) || G.loadImage(url);      // 貼圖用的圖片
 
   // 畫布：half 浮點；samples>0 時多重取樣後再合併
   G.target = (w, h, { samples = 0, depth = false, half = true, filter = gl.LINEAR } = {}) => {
@@ -104,12 +122,12 @@ export function createGL(canvas) {
   G.strip = (n) => { gl.bindVertexArray(emptyVAO); gl.drawArrays(gl.TRIANGLE_STRIP, 0, n); };
   G.points = (n) => { gl.bindVertexArray(emptyVAO); gl.drawArrays(gl.POINTS, 0, n); };
   const buf = (target, data, loc, n, type, norm) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); if (loc != null) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, type, !!norm, 0, 0); } return b; };
-  G.mesh = ({ P, N, U, C, S, L, I }) => {
+  G.mesh = ({ P, N, U, C, S, L, I, J }) => {                                  // J：遠看用的，點一樣、三角形少很多
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
     const bufs = [buf(gl.ARRAY_BUFFER, P, 0, 3, gl.FLOAT), N && buf(gl.ARRAY_BUFFER, N, 1, 3, gl.FLOAT), U && buf(gl.ARRAY_BUFFER, U, 2, 2, gl.FLOAT), C && buf(gl.ARRAY_BUFFER, C, 3, 4, gl.UNSIGNED_BYTE, true), S && buf(gl.ARRAY_BUFFER, S, 4, 1, gl.UNSIGNED_BYTE, true), L && buf(gl.ARRAY_BUFFER, L, 5, 2, gl.UNSIGNED_SHORT, true)];
-    bufs.push(buf(gl.ELEMENT_ARRAY_BUFFER, I)); gl.bindVertexArray(null);
+    let all = I; if (J) { all = new I.constructor(I.length + J.length); all.set(I); all.set(J, I.length); } bufs.push(buf(gl.ELEMENT_ARRAY_BUFFER, all)); gl.bindVertexArray(null);
     const type = I instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, bpe = I.BYTES_PER_ELEMENT;
-    return { vao, type, bpe, count: I.length, draw(start = 0, count = I.length) { gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, count, type, start * bpe); }, free() { gl.deleteVertexArray(vao); bufs.forEach((b) => b && gl.deleteBuffer(b)); } };
+    return { vao, type, bpe, count: I.length, far: J ? [I.length, J.length] : null, draw(start = 0, count = I.length) { gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, count, type, start * bpe); }, free() { gl.deleteVertexArray(vao); bufs.forEach((b) => b && gl.deleteBuffer(b)); } };
   };
   return G;
 }
@@ -170,6 +188,10 @@ export async function decodeModel(j, slow = false) {
     for (let k = 0; k < 2; k++) { const m = g.us[k] / 8191, o = g.ulo[k]; col(n, (i, v) => { U[i * 2 + k] = v * m + o; }); }
     for (let k = 0; k < 4; k++) byte(n, C, 4, k); byte(n, S, 1, 0); if (g.L) { L = new Uint16Array(n * 2); for (let k = 0; k < 2; k++) col(n, (i, v) => { L[i * 2 + k] = v * 16.0039; }); }
     { const m = g.ni; let hi = 0; for (let i = 0; i < m; i++) { const v = hi - (a[at + i] | a[at + m + i] << 8 | (g.w === 2 ? 0 : a[at + m * 2 + i] << 16)); I[i] = v; if (v === hi) hi++; } at += m * (g.w === 2 ? 2 : 3); }
-    pieces(g, P, I); return { g, P, N, U, C, S, L, I };
+    let J = null; if (g.nj) {                                                   // 遠看用的：第一個點跟前一個三角形比，另外兩個點跟前面那個點比
+      const m = g.nj / 3, w = g.w === 2 ? 2 : 3, rd = (i) => a[at + i] | a[at + m + i] << 8 | (w === 3 ? a[at + m * 2 + i] << 16 : 0); J = new I.constructor(g.nj); let v = 0; for (let i = 0; i < m; i++) J[i * 3] = v += rd(i); at += m * w;
+      for (let k = 1; k < 3; k++) { for (let i = 0; i < m; i++) { const x = rd(i); J[i * 3 + k] = J[i * 3 + k - 1] + ((x >>> 1) ^ -(x & 1)); } at += m * w; }
+    }
+    pieces(g, P, I); return { g, P, N, U, C, S, L, I, J };
   });
 }

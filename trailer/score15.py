@@ -25,7 +25,7 @@ put('fx',whoosh(1.5,900,120,.75,-.7,.7,.55,.8,31),94,1,hall=.5); pat('fx','drop'
 # ===== 前面有人 =====
 put('low',boom(.6,90,38,.8,.5,.3),130,hall=.3)
 for f in (138,): put('low',boom(.42,74,42,.34,.8,.15),f); put('low',boom(.26,66,40,.30,.8,.1),f+4.4)
-for i,f in enumerate((132.4,142)): put('fx',hp(stem(f'step{i%4+1}'),90),f,2.0,.0,hall=1.1)
+put('fx',hp(stem('step3'),90),138.2,2.0,.0,hall=1.1)                                                            # 前面那個人的腳步（踩下去的格子用 steps.mjs 算）
 b0=A('a10',36); put('fx',stem('buzz'),b0-1,1.2,.05,hall=.4); pat('fx','click0',b0,2.4,.05,hall=1.0); put('low',boom(.95,64,30,1.1,.35,.4),b0,hall=.5)
 x=rev(brass([50,51,57],.6,.5,12,300,3200)); put('music',x,b0+8.6-12,.34,hall=.3); put('fx',stem('buzz'),b0+7.6,1.1,.05,hall=.4); pat('fx','click',b0+8,1.8,.05,hall=.7); put('low',boom(.6,90,36,.9,.6,.5),b0+9,hall=.4)
 d=sec(80); put('music',shepard(d,.30)*line([(0,0),(10,.45),(40,.9),(74,1.4),(79.5,1.5),(80,0)],int(d*SR))[:,None],150,.95,hall=.12)
@@ -59,5 +59,5 @@ for i,(m,g) in enumerate(((38,.95),(50,.85),(57,.72),(62,.66),(66,.6),(69,.55)))
 put('low',boom(.8,80,36.7,1.6,.25,.1),310,hall=.4); x=sum(air(m,sec(54),1,.4,.3,900) for m in (38,45,50,57,62,66)); put('music',x,310,.13,hall=.3)
 for f,m,g in ((322,74,.56),(331,78,.60),(341,71,.50)): put('music',piano(m),f,g*1.5,.18*np.sin(f),hall=.6)
 for i in range(11): put('key',hp(stem('key' if i%2 else 'key2'),500),312+18+i-.3,6.5+(i%3),.25,room=.5)
-for i,f in enumerate((327,341)): pat('fx',f'step{i%4+1}',f-.6,2.3,.25-.12*i,hall=.35)
+for i,(f,g,p) in enumerate(((322,2.3,.22),(341,1.9,.10),(357.3,.7,.08))): pat('fx',f'step{i%4+1}',f-.6,g,p,hall=.35)
 put('fx',lp(stem('ring'),4200),346,6.5,.3,hall=1.1)

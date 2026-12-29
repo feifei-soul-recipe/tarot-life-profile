@@ -1,15 +1,14 @@
 /* 對面那排房子，和兩頭空的巷子。站在巷子裡轉過身看，+x 在右邊。
-   own(名字)：會動的東西各自一塊，另外畫；face 用的圖在 signs.js 的大圖上。 */
+   有字的東西（海報、門牌、招牌）在 ink.js。 */
 import { v3, mix, clamp } from '../world.js';
-import { ZW, ZB, GY, TOP, M0, M1, face, plate, wall, blob, tube, rod, ring, wire } from './shape.js';
-import { CELL, PHONE_AT } from './signs.js';
+import { ZW, ZB, GY, TOP, M0, M1, face, wall, blob, tube, rod, wire } from './shape.js';
+import { PANE } from './signs.js';
 
 const CON = [0.58, 0.57, 0.54], IRON = [0.24, 0.23, 0.22], WOOD = [0.36, 0.29, 0.235], DARK = [0.10, 0.10, 0.10], STEEL = [0.62, 0.64, 0.64], W1 = [1, 1, 1];
 const TILE = { green: [0.57, 0.58, 0.53], sand: [0.66, 0.59, 0.52], blue: [0.60, 0.61, 0.58], pine: [0.40, 0.46, 0.42], grey: [0.62, 0.61, 0.57] };
-const UP = 0.02;
 
 /* 每一樣東西在哪裡：main.js、things.js 也用這些數字 */
-export const VEND = [1.36, 2.36, ZB + 0.76], SCALE = [-4.60, GY + 0.42, -7.45], DIALC = [SCALE[0], SCALE[1] + 0.155, SCALE[2] + 0.128], METER = [0.86, 0.22, ZB], LOST = [-1.52, -1.04, 0.06, 0.732], NET = [-7.06, 0.055, ZB + 0.13], PARCEL = [0.98, GY, -7.50], STOOL = [2.90, GY, -7.46], SACK = [-5.92, GY, -7.50], TOMATO = [4.30, 0, ZB + 0.16], MIR = { c: [7.10, 1.62, ZB + 0.42], n: v3.norm([-0.78, -0.16, 0.60]), r: 0.29 }, PHONE = [0.58, 0.20, ZB + 0.10], BIKE = -2.62, RICE = [-5.075, 1.50, ZB + 0.36];
+export const VEND = [1.36, 2.36, ZB + 0.76], SCALE = [-4.60, GY + 0.42, -7.45], DIALC = [SCALE[0], SCALE[1] + 0.155, SCALE[2] + 0.128], METER = [0.86, 0.22, ZB], LOST = [-1.4565, -1.1035, 0.20, 0.70], NET = [-7.06, 0.055, ZB + 0.13], PARCEL = [0.98, GY, -7.50], STOOL = [2.90, GY, -7.46], SACK = [-5.92, GY, -7.50], TOMATO = [4.30, 0, ZB + 0.16], MIR = { c: [7.10, 1.62, ZB + 0.42], n: v3.norm([-0.78, -0.16, 0.60]), r: 0.29 }, PHONE = [0.58, 0.20, ZB + 0.10], BIKE = -2.62, RICE = [-5.075, 1.50, ZB + 0.36];
 export const DISPLAY = [VEND[0] + 0.07, VEND[1] - 0.07, -0.26, 0.80];
 
 const sheet = (s, x0, x1, y1, z, d, c) => { const q = d < 0 ? [x0, x1] : [x1, x0]; s.quad([q[0], GY, z - d * 0.022], [q[1], GY, z - d * 0.022], [q[1], y1, z - d * 0.022], [q[0], y1, z - d * 0.022], [0, 0, d], [[q[0], GY], [q[1], GY], [q[1], y1], [q[0], y1]], c, 5); };   // 鐵捲門那一片；軌道、底桿、上面的箱子是另外的模型
@@ -20,7 +19,7 @@ export const UPS = {
     [6.3, 0.8, -1, [0.96, 0.74, 0.46], 1, 'a'], [-7.2, 0.9, -1, [0.52, 0.66, 0.80], 1, ''], [2.5, 0.9, -1, [0.46, 0.58, 0.72], 1, 'c'], [-3.0, 0.8, -1, [0.88, 0.66, 0.42], 1, 'a']],
   gap: [[-3.5, 0.9, -1, [0.09, 0.12, 0.15], 0, 'a'], [3.0, 0.9, -1, OFF, 0, ''], [-4.4, 0.9, 1, OFF, 0, 'c'], [3.6, 1.0, 1, [0.46, 0.60, 0.74], 1, 'a']],
 };
-export const upper = (s, [x, w, d, c, lit]) => face(s, x - w / 2, x + w / 2, 2.95, 3.75, (d > 0 ? ZB : ZW) + d * 0.012, lit ? 13 : 8, { c, d, uv: lit ? CELL.pane : [0, 0, 1, 1] });
+export const upper = (s, [x, w, d, c, lit]) => face(s, x - w / 2, x + w / 2, 2.95, 3.75, (d > 0 ? ZB : ZW) + d * 0.012, lit ? 13 : 8, { c, d, uv: lit ? PANE : [0, 0, 1, 1] });
 // 電線掛在哪裡：牆上伸出來的鐵架、斜撐、一顆白瓷礙子
 const hook = (s, x, y, z) => { const w = z < -5 ? ZB : ZW; rod(s, [x, y + 0.045, w], [x, y + 0.045, z + (w - z) * -0.06], 0.011, IRON); rod(s, [x, y - 0.20, w], [x, y + 0.04, mix(w, z, 0.7)], 0.008, IRON); blob(s, [x, y + 0.012, z], [0.017, 0.026, 0.017], [0.86, 0.86, 0.82], 6); };
 const lampOn = (s, x) => { // 掛在巷子中間的路燈：一條鋼索從這邊牆拉到對面。燈罩是模型（high）
@@ -33,33 +32,21 @@ export const HIGH = {
 };
 
 /* 有門的這一段：對面 */
-export function buildBack(s, own, R) {
-  const F = ZB + UP, B = (a, b, c, m, l = 1) => s.box(a, b, c, m, { long: l });
+export function buildBack(s, R) {
+  const B = (a, b, c, m, l = 1) => s.box(a, b, c, m, { long: l });
   const row = [[M0, -6.47, TILE.green, 14, [[-7.95, -6.95, 0.05, 1.05]]], [-6.47, -3.62, TILE.pine, 14, [[-6.28, -3.86, GY, 1.36]]], [-3.62, -0.92, TILE.sand, 14, []], [-0.92, 1.24, W1, 0, [[-0.50, 0.50, GY, 1.16]]], [1.24, 3.36, TILE.blue, 14, []], [3.36, 5.78, TILE.grey, 14, [[3.95, 5.05, 0.02, 1.02]]], [5.78, M1, TILE.pine, 14, [[5.95, 7.00, GY, 1.26]]]];
   for (const [a, b, c, m, h] of row) { wall(s, a, b, GY, 2.28, ZB, 1, c, m, h); wall(s, a, b, 2.28, TOP, ZB, 1, m ? v3.mul(c, 0.94) : c, m); if (a !== M0) B([a - 0.055, GY, ZB], [a + 0.055, TOP, ZB + 0.055], CON, 2); }
   B([M0, 2.28, ZB], [M1, 2.50, ZB + 0.07], CON, 2, 0); B([M0, TOP - 0.05, ZB - 0.12], [M1, TOP + 0.05, ZB + 0.06], CON, 2, 0); B([M0, TOP - 0.05, ZW - 0.06], [M1, TOP + 0.05, ZW + 0.12], CON, 2, 0);
-  /* 米行：招牌上的字、燈泡、磅秤的刻度 */
-  face(s, -6.29, -3.85, GY, 1.37, ZB - 0.090, 6, { d: 1, c: [0.10, 0.09, 0.08] }); face(s, -5.92, -4.23, 1.605, 2.075, ZB + 0.054, 9, { d: 1, uv: CELL.rice });      // 門板、門框、招牌的木頭是模型（rice）
+  /* 米行：招牌、燈泡 */
+  face(s, -6.29, -3.85, GY, 1.37, ZB - 0.090, 6, { d: 1, c: [0.10, 0.09, 0.08] });      // 門板、門框、招牌的木頭是模型（rice），字在 ink.js
   blob(s, [RICE[0], RICE[1] + 0.012, RICE[2]], [0.027, 0.032, 0.027], [1, 0.80, 0.52], 11, 0, 12);
-  s.grid(28, 1, (u, v) => { const a = u * 6.28318, r = v * 0.108, [u0, v0, u1, v1] = CELL.dial; const p = [DIALC[0] + Math.cos(a) * r, DIALC[1] + Math.sin(a) * r, DIALC[2]]; p.uv = [mix(u0, u1, 0.5 + Math.cos(a) * v * 0.44), mix(v1, v0, 0.5 + Math.sin(a) * v * 0.44)]; return p; }, W1, 9);
-  /* 尋人啟事：掀得起來 */
-  { const q = own('lost'), [a, b, c, d] = LOST, w = b - a, h = d - c; q.grid(6, 10, (u, v) => { const k = 1 - v; const p = [(u - 0.5) * w, -h * k, 0.004 + 0.010 * Math.sin(u * 3.1) * k + 0.012 * k * k]; p.uv = [u, k]; return p; }, W1, 10); } for (const x of [LOST[0] + 0.03, LOST[1] - 0.03]) B([x - 0.035, LOST[3] - 0.018, ZB + 0.004], [x + 0.035, LOST[3] + 0.018, ZB + 0.008], [0.72, 0.68, 0.52], 6, 0);
-  face(s, -0.985, -0.945, 0.2, 0.21, ZB + 0.004, 6, { d: 1 });
   /* 21 號：紅色的鐵門、春聯 */
   for (const [a, b, c, d] of [[-0.56, -0.49, GY, 1.22], [0.49, 0.56, GY, 1.22], [-0.56, 0.56, 1.15, 1.22]]) B([a, c, ZB - 0.05], [b, d, ZB + 0.03], CON, 2);
-  face(s, -0.735, -0.595, -0.30, 0.60, F, 10, { d: 1, uv: CELL.coupL }); face(s, 0.595, 0.735, -0.30, 0.60, F, 10, { d: 1, uv: CELL.coupR }); face(s, -0.36, 0.36, 1.255, 1.435, F, 10, { d: 1, uv: CELL.coupT }); B([-0.80, 1.52, ZB], [0.80, 1.60, ZB + 0.55], CON, 2, 0); B([-0.62, GY, ZB], [0.62, -0.915, ZB + 0.40], CON, 2, 0);
-  face(s, 0.85, 1.05, 0.75, 0.86, ZB + 0.0135, 9, { d: 1, uv: CELL.plate21 });
-  /* 電表箱：門是另外一塊 */
-  { const q = own('meter'); face(q, 0.044, 0.256, 0.115, 0.365, -0.0010, 9, { d: 1, uv: CELL.meter }); }
-  /* 紙箱 */
-  { const [x, y, z] = PARCEL, hd = 0.15; face(s, x - 0.13, x + 0.09, y + 0.045, y + 0.20, z + hd + 0.0015, 10, { d: 1, uv: CELL.parcel }); }
-  /* 販賣機 */
-  /* 紅色塑膠椅，上面留了一罐東西 */
-  { const [x, , z] = STOOL, y = GY + 0.462; plate(s, [x + 0.075, y + 0.052, z + 0.055], v3.norm([1, 0, -0.18]), v3.norm([0, 0.95, -0.30]), 0.105, 0.105, 10, { uv: CELL.stool }); }
+  B([-0.80, 1.52, ZB], [0.80, 1.60, ZB + 0.55], CON, 2, 0); B([-0.62, GY, ZB], [0.62, -0.915, ZB + 0.40], CON, 2, 0);
   /* 番茄後面亮著的窗（番茄是另外的模型：plants） */
-  face(s, 3.95, 5.05, 0.02, 1.02, ZB - 0.05, 13, { d: 1, c: [0.98, 0.76, 0.46], uv: CELL.pane });
+  face(s, 3.95, 5.05, 0.02, 1.02, ZB - 0.05, 13, { d: 1, c: [0.98, 0.76, 0.46], uv: PANE });
   /* 車庫的鐵捲門、轉角的圓鏡 */
-  sheet(s, 5.95, 7.00, 1.26, ZB, 1, [0.52, 0.47, 0.38]); face(s, 6.03, 6.92, 0.06, 0.27, ZB - 0.008, 10, { d: 1, uv: CELL.garage });
+  sheet(s, 5.95, 7.00, 1.26, ZB, 1, [0.52, 0.47, 0.38]);
   // 樓上
   for (const w of UPS.main) if (w[2] > 0) upper(s, w); lampOn(s, 3.6);
   for (const [z, y, g] of [[ZB + 0.50, 3.62, 0.30], [ZB + 0.58, 3.46, 0.22], [ZW - 0.52, 3.70, 0.26]]) { wire(s, [M0, y, z], [-0.92, y + 0.05, z], g); wire(s, [-0.92, y + 0.05, z], [M1, y, z], g); hook(s, M0, y, z); hook(s, -0.92, y + 0.05, z); } wire(s, [-6.4, 3.4, ZB], [-3.75, 3.5, ZW], 0.5); wire(s, [0.95, 3.5, ZB], [1.55, 3.42, ZW], 0.42);
@@ -75,11 +62,7 @@ export function buildBlank(s) {
   for (const [a, b, c, d] of [[-3.51, -3.44, GY, 1.11], [-2.61, -2.54, GY, 1.11], [-3.51, -2.54, 1.05, 1.11]]) B([a, c, ZB - 0.05], [b, d, ZB + 0.03], CON, 2);
   for (const z of [ZW, ZB]) { const d = z === ZW ? -1 : 1; B([-X, 2.28, Math.min(z, z + d * 0.07)], [X, 2.50, Math.max(z, z + d * 0.07)], CON, 2, 0); B([-X, TOP - 0.05, Math.min(z + d * 0.06, z - d * 0.12)], [X, TOP + 0.05, Math.max(z + d * 0.06, z - d * 0.12)], CON, 2, 0); }
   for (const w of UPS.gap) upper(s, w);
-  s.quad([-1.42, GY + 0.1135, -7.50], [-1.06, GY + 0.1135, -7.50], [-1.06, GY + 0.1135, -7.74], [-1.42, GY + 0.1135, -7.74], [0, 1, 0], ((u) => [[u[0], u[3]], [u[2], u[3]], [u[2], u[1]], [u[0], u[1]]])(CELL.paper), W1, 10);
-  face(s, 1.42, 1.72, 0.12, 0.52, ZB + 0.006, 10, { d: 1, uv: CELL.cat }); face(s, -1.60, -1.30, 0.20, 0.60, ZB + 0.006, 10, { d: 1, uv: CELL.flyer });
   lampOn(s, 0); for (const [z, y, g] of [[ZB + 0.50, 3.62, 0.34], [ZB + 0.58, 3.46, 0.26], [ZW - 0.52, 3.70, 0.30]]) { wire(s, [-X, y, z], [-0.6, y + 0.04, z], g); wire(s, [-0.6, y + 0.04, z], [X, y, z], g); hook(s, -0.6, y + 0.04, z); }
-  /* 公用電話：電話亭、話機、話筒在 props.js 的 phone；這裡只有會亮的燈片、螢幕和印上去的字 */
-  const [c] = PHONE, on = (x0, x1, y0, y1, z, m, uv) => face(s, c + x0, c + x1, y0, y1, ZB + z, m, { d: 1, uv }); B([c - 0.215, 0.884, ZB + 0.142], [c + 0.215, 0.8905, ZB + 0.218], [0.86, 0.95, 1], 11, 0);
-  on(-0.132, 0.132, 0.9255, 0.9905, 0.4290, 13, PHONE_AT.name); on(-0.080, 0.110, 0.4305, 0.4775, 0.1556, 9, PHONE_AT.name); on(-0.069, 0.085, 0.3630, 0.4070, 0.1489, 13, PHONE_AT.lcd); on(-0.073, 0.165, 0.0610, 0.1030, 0.1556, 9, PHONE_AT.line);
-  for (let i = 0; i < 12; i++) { const x = -0.045 + (i % 3) * 0.040, y = 0.315 - Math.floor(i / 3) * 0.035; on(x - 0.0148, x + 0.0148, y - 0.0124, y + 0.0124, 0.15615, 10, PHONE_AT.key(i)); }
+  /* 公用電話：電話亭、話機、話筒是模型（phone），印上去的字在 ink.js；這裡只有亭子裡的燈管 */
+  const [c] = PHONE; B([c - 0.215, 0.884, ZB + 0.142], [c + 0.215, 0.8905, ZB + 0.218], [0.86, 0.95, 1], 11, 0);
 }

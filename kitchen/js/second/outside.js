@@ -17,7 +17,7 @@ const float ZW=${ZW.toFixed(3)},GY=${GY.toFixed(2)};
 uniform sampler2D tTI,tNo;uniform vec4 uRa,uRb,uGap;uniform vec3 uGa,uGb,uStP,uStC,uSky;uniform float uRain,uOpen,uWet;uniform mat4 uVPx;
 #ifdef HALL
 const float ZB=${ZB.toFixed(3)},TOP=${TOP.toFixed(2)};
-uniform vec4 uOr,uRs[3],uMk[7],uPud,uMist,uRo,uRp[4],uMan[3],uLb[7],uSha;uniform vec3 uGs[3],uLbC[7],uGo;uniform vec2 uCut,uStL[4];uniform float uZo,uCard,uMir,uShine,uFlp;uniform sampler2D tC,tRf;uniform mat4 uVPr;
+uniform vec4 uOr,uRs[3],uMk[7],uPud,uMist,uRo,uRp[6],uMan[3],uLb[7],uSha;uniform vec3 uGs[3],uLbC[7],uGo;uniform vec2 uCut,uStL[4];uniform float uZo,uCard,uMir,uShine,uFlp;uniform sampler2D tC,tRf;uniform mat4 uVPr;
 // 巷子會繞回來，同一段會重複出現。gO：這一點屬於哪一段；LOC：換成那一段自己的座標
 float gO=0.;float org(float x){return x>uOr.y?uOr.z:x<uOr.x?uOr.w:0.;}
 #define LOC(p) ((p)-vec3(gO,0.,0.))
@@ -69,6 +69,7 @@ vec3 warm(vec3 P,vec3 N,vec3 V,float r,float f0,float ao,out vec3 sp){vec3 e=uGa
  sp*=ao;return e*ao+b*max(dot(N,L),0.);}
 `;
 
+export const COVER = [3.12, -3.34];                                                   // 大廳的人孔蓋在哪裡（x、z）
 export const FS_OUT = COMMON + `
 in vec3 vW,vN;in vec2 vU,vL;in vec4 vC;in float vS;out vec4 o;uniform sampler2D tG,tP,tK;
 #ifdef HALL
@@ -79,7 +80,15 @@ uniform sampler2D tA,tN;uniform float uNS,uRg,uMetal;
 #ifdef HALL
 uniform float uKeep;
 #endif
-uniform float uBk,uOff;                                                              // uBk：明暗也烘在貼圖裡，頂點記著哪裡是金屬；2 是會透光的葉子。uOff：剛載好的時候，一點一點出現
+uniform float uBk,uOff;                                                              // uBk：明暗也烘在貼圖裡，頂點記著哪裡是金屬；2 是會透光的葉子；3 是印好的東西（lane/ink.js）：透明度真的是透明度，會亮的記在頂點上。uOff：剛載好的時候，一點一點出現
+#endif
+#ifdef HALL
+uniform sampler2D tD;
+float cap(vec2 p,vec2 a,float w){p=abs(p)-a;return length(max(p,0.))-w;}
+// 人孔蓋的高低：外框、溝、一圈邊、一塊一塊的防滑紋、兩個提孔、中間一滴水
+float lidH(vec2 p){float l=length(p);vec2 q=p/.047,c=floor(q),f=(fract(q)-.5)*.047;if(mod(c.x+c.y,2.)>.5)f=f.yx;float a=smoothstep(.0,-.0035,cap(f,vec2(.0125,.0035),.0045)),b=smoothstep(.0,.004,l-.092)*smoothstep(.0,-.004,l-.283),k=smoothstep(.0,.004,cap(vec2(abs(p.x)-.200,p.y),vec2(.012,.0),.017));
+ a*=b*k;a=max(a,smoothstep(.0045,.0015,abs(l-.0885)));a=max(a,smoothstep(.0100,.0055,abs(l-.2995)));vec2 d=vec2(p.x,-.010-p.y);d.x*=1.+smoothstep(.0,-.052,d.y)*2.2;a=max(a,smoothstep(.0365,.0315,length(d*vec2(1.,d.y<0.?.62:1.))));
+ float g=smoothstep(.0045,.0015,abs(l-.3185));a=mix(a*.62+.34,.62,smoothstep(.318,.3215,l));a*=1.-g;float s=cap(vec2(abs(p.x)-.200,p.y),vec2(.011,.0),.0065);return a*smoothstep(-.002,.002,s);}
 #endif
 // 雨打在積水上：一圈一圈
 vec2 rings(vec2 p,float s,float sd){vec2 q=p*s,c=floor(q),a=vec2(0.);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=c+vec2(x,y);vec3 h=h3(g+sd);float T=uT*(.85+.5*h.z)+h.x*9.,n=floor(T),t=T-n;vec3 k=h3(g+n*7.13+sd);if(k.z>uRain)continue;vec2 d=(q-g-.2-.6*k.xy);float l=length(d)+1e-4,w=(l-t*1.05);a+=d/l*sin(w*34.)*exp(-w*w*70.)*(1.-t)*(1.-t);}return a;}
@@ -98,13 +107,20 @@ void main(){
  // 很細的東西，邊緣的取樣點會落在外面，頂點的顏色和明暗會被推算成很大的負數，畫面上就閃一塊白：先夾在 0 到 1
  vec4 C=clamp(vC,0.,1.);float ao=C.a,r=.6,f0=.04,tr=0.,mt=0.,rf=1.;vec3 alb=pow(C.rgb,vec3(2.2)),em=vec3(0.);int m=int(vS*255.+.5);float px=length(fwidth(P));
 #ifdef TEX
- if(uOff>0.&&ign(gl_FragCoord.xy)<uOff)discard;
+ if(uOff>0.&&uBk<2.5&&ign(gl_FragCoord.xy)<uOff)discard;vec2 uv=vU;float A=1.,gw=0.;
 #ifdef HALL
  if(vW.y<uKeep)discard;                                                             // 人影只借用頭：脖子以下是大衣
 #endif
- vec4 ta=texture(tA,vU);alb=ta.rgb*pow(C.rgb*2.,vec3(2.2))*.62;mt=uMetal;
- if(uBk>.5){ao*=ta.a;alb*=1.6;mt=vS;if(uBk>1.5)tr=.42;}
- vec3 nr=texture(tN,vU).rgb;vec3 p1=dFdx(P),p2=dFdy(P);vec2 t1=dFdx(vU),t2=dFdy(vU);vec3 c2=cross(p2,N),c1=cross(N,p1),T=c2*t1.x+c1*t2.x,B=c2*t1.y+c1*t2.y;float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));vec2 mm=(nr.xy*2.-1.)*uNS;N=normalize(T*im*mm.x+B*im*mm.y+N*sqrt(max(.05,1.-dot(mm,mm))));r=clamp(nr.b*uRg*.80,.10,1.);f0=mix(.04,.5,mt);
+#ifdef HALL
+ if(uBk>2.5&&uFlp>.5)uv.x=2.*vL.x-uv.x;                                              // 字反過來：每一張圖從自己的正中間翻
+#endif
+ vec4 ta=texture(tA,uv);alb=ta.rgb*pow(C.rgb*2.,vec3(2.2))*.62;mt=uMetal;
+ if(uBk>2.5){A=ta.a*(1.-uOff);if(A<.02)discard;alb=ta.rgb*pow(C.rgb,vec3(2.2))*.80;gw=step(.75,vS);mt=gw>.5?0.:min(1.,vS*2.125);if(dot(vN,V)<0.&&mt+gw<.01)alb=mix(vec3(.50,.46,.38),alb,.14);}      // 紙的背面：只透過來一點點
+ else if(uBk>.5){ao*=ta.a;alb*=1.6;mt=vS;if(uBk>1.5)tr=.42;}
+ vec3 nr=texture(tN,uv).rgb;vec3 p1=dFdx(P),p2=dFdy(P);vec2 t1=dFdx(uv),t2=dFdy(uv);vec3 c2=cross(p2,N),c1=cross(N,p1),T=c2*t1.x+c1*t2.x,B=c2*t1.y+c1*t2.y;float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));vec2 mm=(nr.xy*2.-1.)*uNS;N=normalize(T*im*mm.x+B*im*mm.y+N*sqrt(max(.05,1.-dot(mm,mm))));r=clamp(nr.b*uRg*.80,.10,1.);f0=mix(.04,.5,mt);
+#ifdef HALL
+ {vec3 dn=fwidth(N);r=min(1.,sqrt(r*r+min(.20,.40*dot(dn,dn))));}      // 很細的邊，遠看只剩一兩個點：反光攤開一點，才不會閃成一條白線
+#endif
 #else
  if(m==0){ // 二丁掛：小口磚，一塊一塊顏色、角度都差一點
   float w=.227,h=.060,row=floor(vU.y/h);vec2 q=vec2(vU.x/w+.5*mod(row,2.),vU.y/h),id=vec2(floor(q.x),row),f=(fract(q)-.5)*vec2(w,h);vec3 k=h3(id+3.7),k2=h3(floor(vU*vec2(.9,1.3))+9.);vec2 e=vec2(w,h)*.5-.0042-abs(f);float d=min(e.x,e.y),g=smoothstep(-.0010-px*.5,.0014+px*.5,d);
@@ -126,18 +142,28 @@ void main(){
  else if(m==7){float v=abs(vU.x-.5)*2.;alb*=.70+.45*texture(tNo,vU*vec2(3.,.6)).r;r=.30;f0=.045;tr=.55;ao*=mix(.75,1.,v);}
  else if(m==8){r=.35;f0=.05;alb*=.75+.5*texture(tNo,vU*1.7).g;}
  else if(m==9){vec4 t=texture(tP,tu(vU));alb=pow(t.rgb,vec3(2.2))*.80;r=.26;f0=.05;}
- else if(m==10){vec4 t=texture(tK,tu(vU));alb=t.rgb;if(t.a<.5)discard;r=.90;f0=.02;tr=.10;}
+ else if(m==10){vec4 t=texture(tK,tu(vU));alb=pow(t.rgb,vec3(2.2))*vec3(1.02,.98,.92);if(t.a<.5)discard;r=.90;f0=.02;tr=.10;}
 #ifdef HALL
  else if(m==14){ // 馬賽克磚：五公分見方，一塊一塊深淺不同，縫裡卡著灰
   vec2 q=vU/.052,id=floor(q),f=(fract(q)-.5)*.052;vec3 k=h3(id+1.3),no=texture(tNo,vU*.33).rgb,n2=texture(tNo,vU*4.7).rgb;vec2 e=.026-.0021-abs(f);float d=min(e.x,e.y),g=mix(smoothstep(-.0008-px*.5,.0010+px*.5,d),.86,smoothstep(.010,.028,px));
   alb*=(.74+.40*k.x)*(.72+.46*no.r);alb=mix(alb,alb*vec3(.60,.63,.56),smoothstep(.52,.84,no.g+.24*(1.-smoothstep(GY,GY+1.1,P.y))));alb*=mix(1.,.66+.5*texture(tNo,vec2(vU.x*1.9,vU.y*.10)).b,.8);alb=mix(alb*vec3(.62,.60,.56),alb,g);N=normalize(N+vec3((k.xy-.5)*.07,0.));r=mix(.80,.20+.22*k.z+.22*n2.r,g);ao*=mix(.84,1.,g)*(.62+.38*smoothstep(0.,.35,P.y-GY));rf=g;}
- else if(m==15){ // 水溝蓋：一條一條的鐵
-  float s=abs(fract(vU.y/.036)-.5),b=abs(vU.x),rim=smoothstep(.128,.134,b),hole=(1.-smoothstep(.15,.19,s))*(1.-rim)*step(.006,abs(b-.064));hole=mix(hole,.34*(1.-rim),smoothstep(.007,.022,px));   // 遠的時候一格一格看不清楚，用平均的深淺，才不會閃成虛線
-  alb*=mix(.7+.5*texture(tNo,vU*3.).r,.03,hole);r=mix(.34,.9,hole);f0=mix(.22,.0,hole);ao*=1.-.8*hole;}
+ else if(m==15){ // 水溝蓋：鑄鐵的，六十公分一片。有厚度：往格子裡看得到側面，再下面是流過去的水
+  vec3 D=-V,k=h3(vec2(floor(vU.y/.576),7.)),no=texture(tNo,vU*2.7).rgb,n2=texture(tNo,vU*13.).rgb;vec2 fw=vec2(fwidth(vU.x),fwidth(vU.y));float b=abs(vU.x),jt=abs(fract(vU.y/.576+.5)-.5)*.576,lod=max(smoothstep(.007,.019,fw.y),smoothstep(.05,.14,fw.x)),H=.032,ht=length(D.xz),sl=max(-D.y,.03)/max(ht,1e-4);
+  vec2 hs=vec2(b<.064?.058:.029,.0095)-.0085,q0=vec2(vU.x-(b<.064?0.:sign(vU.x)*.099),(fract(vU.y/.036)-.5)*.036),dr=D.xz/max(ht,1e-4),w=abs(q0)-hs;float d=length(max(w,0.))+min(max(w.x,w.y),0.)-.0085;
+  // 格子裡：順著看過去的方向走到側面為止，走得到多深就是多深
+  float h=0.;for(int i=0;i<7;i++){vec2 a=abs(q0+dr*h)-hs;h-=length(max(a,0.))+min(max(a.x,a.y),0.)-.0085;}h=max(h,0.);float y=h*sl;vec2 e=q0+dr*h,g=max(abs(e)-hs,0.);g=g.x+g.y>1e-5?normalize(g)*sign(e):vec2(0.,sign(e.y));
+  vec3 Ni,ai=alb*(.42+.5*no.r);float oi,ri=.42,fi=.16;if(y<H){Ni=normalize(vec3(-g.x,.10,-g.y));oi=mix(.62,.10,sqrt(y/H));}
+  else{vec2 u=vU+dr*.19/sl;vec3 a=texture(tNo,u*vec2(1.1,.5)+vec2(0.,uT*.035)).rgb,c2=texture(tNo,u*vec2(3.7,1.6)+vec2(.3,uT*.06)).rgb;Ni=normalize(vec3((a.x+c2.x-1.)*.42,1.,(a.y+c2.y-1.)*.42));ai=vec3(.010,.011,.011);oi=.20;ri=.09;fi=.04;}
+  // 上面：一根一根是圓的，走久了磨得發亮，角落生鏽
+  float t=clamp((.018-abs(q0.y))/.0085,0.,1.),bev=smoothstep(.0032,.0,d);vec2 o2=g*bev*.75;vec3 Nt=vec3(-o2.x,1.,-sign(q0.y)*t*t*.34*step(b,.128)-o2.y);float ru=smoothstep(.50,.74,no.g*.62+n2.b*.42),gap=smoothstep(.0016,.0006,abs(b-.1345))+smoothstep(.0020,.0010,jt)*step(b,.1345),out1=smoothstep(.1455,.1500,b);
+  Nt.x+=sign(vU.x)*out1*.5;Nt.xz+=(k.xy-.5)*.07+(n2.xy-.5)*.16;vec3 at=mix(alb*(.62+.60*no.r),vec3(.115,.050,.022),ru*.62);float ot=1.-.90*clamp(gap,0.,1.),rt=mix(.20+.22*n2.r,.62,ru),ft=mix(.30,.05,ru);
+  float tp=smoothstep(-.55,.55,d/max(max(fw.x*abs(g.x),fw.y*abs(g.y)),2e-4));tp=b>.128?1.:tp;N=normalize(mix(Ni,normalize(Nt),tp));alb=mix(ai,at,tp);r=mix(ri,rt,tp);f0=mix(fi,ft,tp);float oo=mix(oi,ot,tp);
+  // 遠的時候一格一格看不清楚：用平均的深淺，才不會閃成虛線
+  float hv=b>.128?0.:.36;N=normalize(mix(N,vec3((k.x-.5)*.05,1.,(k.y-.5)*.05),lod));alb=mix(alb,at*(1.-hv*.9),lod);r=mix(r,.52,lod);f0=mix(f0,.20-hv*.42,lod);ao*=mix(oo,1.-hv*1.05,lod);vec3 dn=fwidth(N);r=min(1.,sqrt(r*r+min(.16,.30*dot(dn,dn))));}
  else if(m==13)alb=pow(texture(tP,tu(vU)).rgb*C.rgb,vec3(2.2))*.7;
  else if(m==16){r=vL.x;mt=1.-vL.y;f0=mix(.04,.5,mt);}                                  // 不用貼圖的東西：顏色、粗糙、金屬都記在頂點上
  else if(m==18){ // 印在麻布上的字：只有墨留在線頭上，其他地方看到的是袋子
-  vec4 t=texture(tK,tu(vU));vec2 q=vU*vec2(420.,538.)*6.2832,fw=fwidth(q);float k=clamp((t.r-t.g-.085)*4.6,0.,1.),we=.5+.5*cos(q.x)*cos(q.y)*(1.-smoothstep(1.,2.6,max(fw.x,fw.y)));if(k<.30+.34*we)discard;alb=t.rgb*vec3(.86,.70,.62);r=.88;f0=.02;}
+  vec4 t=texture(tK,tu(vU));vec2 q=vU*vec2(420.,538.)*6.2832,fw=fwidth(q);float k=clamp((t.r-t.g-.03)*7.,0.,1.),we=.5+.5*cos(q.x)*cos(q.y)*(1.-smoothstep(1.,2.6,max(fw.x,fw.y)));if(k<.30+.34*we)discard;alb=t.rgb*vec3(1.1,.95,.90);r=.88;f0=.02;}
  else if(m==17){float s=abs(fract(vU.y/.0036)-.5)*2.;s=mix(s,.5,smoothstep(.0012,.0032,px));ao*=.35+.65*smoothstep(1.,.62,s);r=.30;mt=1.;f0=.5;}      // 一節一節的鎧裝線
  if(m==5&&N0.z>0.)N.z=-N.z;
  if(m==0||m==14)ao*=touch(P,N0.z>0.?2:1);if(m==10||m==11||m==13)rf=0.;
@@ -145,61 +171,67 @@ void main(){
 #endif
  vec3 c;
 #ifndef TEX
+#ifdef HALL
  if(m==1){ // 濕的水泥地
-#ifdef HALL
-  vec2 gp=vU;
-#else
-  vec2 gp=P.xz;
-#endif
-  vec3 a=texture(tG,gp/1.55).rgb,b=texture(tG,gp.yx/.47+.31).rgb,no=texture(tNo,gp*.10+.2).rgb;float lo=a.b*.62+b.b*.10+no.r*.34;float cov=inbox(P.xz,vec4(${EAVE.x0.toFixed(2)},${EAVE.x1.toFixed(2)},${EAVE.z.toFixed(2)},ZW+.1),.05),pud=smoothstep(.565,.49,lo)*(1.-.75*cov);
-#ifdef HALL
-  float pk=length((P.xz-uPud.xy)/uPud.zw+(no.xy-.5)*.9);lo-=.46*smoothstep(1.15,.80,pk);pud=max(max(pud,smoothstep(.565,.49,lo)),uMir);cov*=1.-uMir;
-#endif
-  float dist=length(uEye-vW),far=smoothstep(2.,7.,dist);vec2 n=((a.xy*2.-1.)*.42+(b.xy*2.-1.)*.30)*(1.-pud)*(1.-.45*far);vec2 rg=(rings(gp,5.2,0.)*.55+rings(gp,8.7,31.)*.32)*(1.-cov)*(1.-.55*far);n+=rg*mix(.05,.20,pud);
-#ifdef HALL
-  n*=1.-.92*uMir;for(int i=0;i<4;i++)if(uRp[i].w>.001){vec2 q=vW.xz-uRp[i].xy;float l=length(q)+1e-4,w=l-uRp[i].z*.62;n+=q/l*sin(w*30.)*exp(-w*w*42.)*uRp[i].w*mix(.35,1.,pud)*.16;}   // 腳踩下去的漣漪
-#endif
+  // 水泥地：一塊一塊灌的，中間有伸縮縫；靠對面那一長條挖開來埋過管線，補的是柏油。磨久了露出小石子（tD），縫裡、補過的地方低一點，水先積在那裡
+  vec2 gp=vU;vec3 a=texture(tG,gp/1.55).rgb,b=texture(tG,gp.yx/.47+.31).rgb,no=texture(tNo,gp*.10+.2).rgb,g1=texture(tNo,gp*4.7).rgb,d=texture(tD,gp/.62).rgb;float lo=a.b*.62+b.b*.10+no.r*.34,dist=length(uEye-vW),far=smoothstep(2.,7.,dist),nr=smoothstep(.0075,.0012,px),mi=1.-uMir;
+  float cov=inbox(P.xz,vec4(${EAVE.x0.toFixed(2)},${EAVE.x1.toFixed(2)},${EAVE.z.toFixed(2)},ZW+.1),.05)*mi;
+  vec2 wb=(no.xy-.5)*.012+(g1.xy-.5)*.009,tb=abs(P.xz+wb*1.6-vec2(-.70,-6.62))-vec2(6.30,.30),sl=P.xz/vec2(2.667,3.)+vec2(.5,.633);float td=max(tb.x,tb.y),tc=smoothstep(.004+px*.5,-.004-px*.5,td)*mi,fq=min(1.,.010/(px+.006));
+  float jd=min(abs(fract(sl.x+wb.x*.4)-.5)*2.667,abs(fract(sl.y+wb.y*.4)-.5)*3.),jn=max(smoothstep(.0055+px*.6,.0025,jd)*(1.-tc),smoothstep(.007+px*.6,.0015,abs(td))*.8)*fq*mi;lo-=.05*tc+.14*jn;
+  float pk=length((P.xz-uPud.xy)/uPud.zw+(no.xy-.5)*.9);lo-=.46*smoothstep(1.15,.80,pk);
+  // 水面是平的，地面是粗的：水邊會露出一顆一顆的石子
+  float wd=mix(.0085,.0375,smoothstep(.0012,.0075,px)),lq=lo+(d.b-.41)*.17*nr,pud=max(smoothstep(.5275+wd,.5275-wd,lq)*(1.-.75*cov),uMir),dm=smoothstep(.76,.54,lo)*(1.-cov),dry=cov*(1.-pud);
+  vec2 q0=d.xy*2.-1.,n=(q0*mix(.62,.34,dm)+(a.xy*2.-1.)*.15)*(1.-.35*far)*(1.-pud)+(a.xy*2.-1.)*pud*(1.-pud)*1.1;
+  // 人孔蓋：鑄鐵的，一格一格防滑，中間一滴水
+  vec2 mp=P.xz-vec2(${COVER.join(',')});float ml=length(mp),mo=0.;vec3 mv=vec3(0.);if(ml<.42&&uMir<.5){float ep=.0012+px*.35;vec2 mq=mp+(g1.xy-.5)*.0009;float h0=lidH(mq);vec2 mg=vec2(lidH(mq+vec2(ep,0.)),lidH(mq+vec2(0.,ep)))-h0;mo=smoothstep(.372+px*.5,.370-px*.5,ml);
+   float we=smoothstep(.34,.10,h0+(d.b-.41)*.5)*smoothstep(.62,.45,no.g*.4+g1.b*.6);mv=vec3(h0,we,smoothstep(.46,.72,g1.g*.6+d.b*.5));n=mix(n,(-mg*.0052/ep+q0*.30)*(1.-we),mo);pud=mix(pud*smoothstep(.36,.40,ml),we,mo);}
+  vec2 rg=(rings(gp,5.2,0.)*.55+rings(gp,8.7,31.)*.32)*(1.-cov)*(1.-.55*far);n+=rg*mix(.05,.20,pud);
+  n*=1.-.92*uMir;for(int i=0;i<6;i++)if(uRp[i].w>.001){vec2 q=vW.xz-uRp[i].xy;float l=length(q)+1e-4,w=l-uRp[i].z*.62;n+=q/l*sin(w*30.)*exp(-w*w*42.)*uRp[i].w*mix(.35,1.,pud)*.16;}   // 腳踩下去的漣漪
+  float pd=mix(pud,.45,.55*far),peb=smoothstep(.50,.78,d.b)*nr;vec3 sk=h3(floor(sl)+3.);
+  alb=vec3(.071,.067,.060)*(.86+.28*sk.x)*(.62+.76*no.g)*(.80+.40*g1.r)*mix(vec3(1.),(.52+1.0*g1.b)*mix(vec3(1.),vec3(1.10,.98,.82),g1.g),peb)*mix(1.,.45+.55*smoothstep(.02,.30,d.b),nr);
+  alb=mix(alb,vec3(.031,.031,.033)*(.62+.76*g1.g)*(.70+1.9*peb*g1.b),tc);alb*=mix(1.,.76,dm)*(1.+.42*dry)*(1.-.62*jn);alb=mix(alb,vec3(.032,.031,.029)*(.65+.70*no.g),pd);
+  r=mix(mix(.40+.14*b.b,.25,dm),.055,pud);r=min(.9,r+.10*(1.-nr)*(1.-pud));r=mix(r,.68,dry*.8);f0=mix(.030,.034,pud);ao=mix(1.,.72+.28*smoothstep(.10,.45,d.b),nr*(1.-pud));
+  if(mo>0.){float iw=(1.-mv.y);alb=mix(alb,mix(mix(vec3(.047,.049,.051),vec3(.080,.037,.018),mv.z*(.85-.65*smoothstep(.5,.9,mv.x)))*(.55+.45*mv.x),vec3(.018,.018,.018),mv.y),mo);r=mix(r,mix(mix(.30,.62,mv.z),.06,mv.y),mo);f0=mix(f0,mix(mix(.17,.05,mv.z),.036,mv.y),mo);ao*=mix(1.,mix(.30,1.,smoothstep(.0,.42,mv.x)),mo);}ao*=1.-.55*smoothstep(.012,.0,abs(ml-.374))*mi;
+  // 幾片濕掉的落葉貼在地上，邊緣捲起來一點
+  {vec2 q=gp/1.13+vec2(.27,.61),id=floor(q);vec3 k=h3(id+17.),k2=h3(id+41.);if(k.z<.24&&uMir<.5){vec2 f0_=(fract(q)-.18-.64*k.xy)*1.13;float an=k2.x*6.2832,sz=.024+.020*k2.y,sn=sin(an),cs=cos(an);vec2 f=mat2(cs,-sn,sn,cs)*f0_/sz;f.y+=(.10+.16*k2.z)*f.x*f.x-.05;float w=.44*pow(max(1.-f.x*f.x,0.),.72)*(1.+.28*f.x),e=(abs(f.x)<1.?min(w-abs(f.y),1.):-length(vec2(abs(f.x)-1.,f.y)))*sz,lf=smoothstep(-px*.5,.0005+px*.5,e);
+   float st=smoothstep(.0011+px*.5,.0003,abs(f.y)*sz)*step(f.x,-.9)*smoothstep(-1.42,-1.36,f.x);if(e>-.03||st>0.){float vn=abs(fract(f.x*3.4-abs(f.y)*2.6)-.5)*2.,ve=smoothstep(.80,1.,vn)*step(0.,e),mid=smoothstep(.0022,.0004,abs(f.y)*sz),ed=smoothstep(.007,.0,e),sp=smoothstep(.60,.72,g1.r*.7+d.b*.45);
+    vec3 lc=mix(vec3(.135,.052,.014),vec3(.130,.094,.018),k2.z)*(.62+.76*g1.b);lc=mix(lc,vec3(.040,.020,.010),max(sp*.75,ed*.55));lc=mix(lc,lc*1.45+.006,max(ve*.45,mid*.8));lf=max(lf,st);
+    vec2 ln=vec2(cos(f.x*3.4*6.2832)*.10,sign(f.y)*(.30*ed*1.6-.20*mid)+f.y*.30);ln=mat2(cs,sn,-sn,cs)*ln;float sh=smoothstep(-.013,.001,e)*(1.-lf);alb=mix(alb*(1.-.45*sh),lc,lf);ao*=1.-.40*sh;r=mix(r,.24+.20*sp,lf);f0=mix(f0,.04,lf);n=mix(n,ln+rg*.06+q0*.10,lf);pud*=1.-lf;}}}
   N=normalize(vec3(n.x,1.,n.y));
-#ifdef HALL
-  float pd=mix(pud,.45,.55*far);alb=mix(vec3(.066,.062,.056),vec3(.032,.031,.029),pd)*(.65+.70*no.g);r=mix(.30+.22*b.b,.07,pud);
-#else
-  alb=mix(vec3(.078,.072,.064),vec3(.030,.029,.027),pud)*(.65+.70*no.g);r=mix(.30+.22*b.b,.045,pud);
-#endif
-  f0=mix(.030,.034,pud);vec3 sp;ao=.55+.45*smoothstep(0.,.45,ZW-P.z);
-#ifdef HALL
+  vec3 sp;ao*=.55+.45*smoothstep(0.,.45,ZW-P.z);
   ao*=(.60+.40*smoothstep(0.,.45,P.z-ZB))*touch(P,0);for(int i=0;i<3;i++)ao*=1.-uMan[i].w*exp(-dot(vW.xz-uMan[i].xy,vW.xz-uMan[i].xy)/(uMan[i].z*uMan[i].z));     // 腳邊的影子
-#endif
   vec3 e=warm(P,N,V,max(r,.16),.02,ao,sp);vec3 L;vec3 st=street(P,L);
-#ifdef HALL
   // 光在背後的時候，自己的影子長長地鋪在前面：人的身體，和一把傘
   if(uSha.w>.001){float s=(vW.x-uSha.x)*sign(uSha.z),l=abs(uSha.z),k=clamp(s/l,0.,1.),z=abs(vW.z-uSha.y),w=mix(.13,.30,k),b=smoothstep(w+.04+.14*k,w-.05,z)*smoothstep(-.05,.10,s)*smoothstep(l*.88,l*.80,s),h=length(vec2((s-l*.90)/(l*.12),z/.74));b=max(b,smoothstep(1.20,.80,h));e*=1.-b*uSha.w;sp*=1.-b*uSha.w;}
-#endif
 
-#ifdef HALL
   c=alb*(uSky*2.*ao+st*max(L.y,0.)+e*1.0)+st*ggx(normalize(vec3(N.x*.5,1.,N.z*.5)),V,L,max(r,.26),f0)*(1.-uMir);
-#else
-  c=alb*(uSky*2.*ao+st*max(L.y,0.)+e*1.0)+st*ggx(N,V,L,max(r,.10),f0)*1.6;
-#endif
-#ifdef HALL
   // 倒影：整條巷子倒過來真的畫過一次（tRf），這裡照著水面的起伏去看它
-  {vec3 h=normalize(vec3(V.x,0.,V.z)+1e-4),re=vec3(0.);float ws=0.,sr=mix(mix(.075,.016,pud),.0008,uMir),lod=mix(mix(4.6,2.9,pud),0.,uMir),j=(ign(gl_FragCoord.xy+uFr*3.1)-.5)*(1.-.6*pud);
+  {vec3 h=normalize(vec3(V.x,0.,V.z)+1e-4),re=vec3(0.);float ws=0.,sr=mix(mix(.066,.0050,pud),.0008,uMir),lod=mix(mix(4.3,1.15,pud),0.,uMir),j=(ign(gl_FragCoord.xy+uFr*3.1)-.5)*(1.-.6*pud);
   for(int i=0;i<6;i++){float k=(float(i)-2.5+j)/2.5,w=exp(-k*k*1.4);vec3 Nn=normalize(N+h*k*sr*2.2),R=reflect(-V,Nn);R.y=abs(R.y)+.01;float t=clamp(R.z>0.?(ZW-P.z)/max(R.z,.08):(ZB-P.z)/min(R.z,-.08),.25,7.);vec3 Q=vW+R*t;vec4 q=uVPr*vec4(Q.x,2.*GY-Q.y,Q.z,1.);vec2 u=q.xy/max(q.w,.05)*.5+.5;float F=f0+(1.-f0)*pow(1.-max(dot(V,Nn),0.),5.);re+=textureLod(tRf,clamp(u,.003,.997),lod).rgb*mix(F*mix(1.5,2.1,pud),.80,uMir)*w;ws+=w;}
   c=c*mix(1.,.30,uMir)+(re/ws*mix(ao,1.,uMir)+sp*.30*(1.-uMir))*uShine;
   // 巷口的光映在濕地上：一長條
   if(uLbC[4].g>.0005){vec3 Nn=normalize(vec3(N.x*.35,1.,N.z*.35)),R=reflect(-V,Nn);float t=(uLb[4].x-vW.x)/(abs(R.x)<.02?.02*sign(R.x+1e-5):R.x);if(t>0.&&t<40.){vec3 Q=vW+vec3(R.x,abs(R.y),R.z)*t;float F=f0+(1.-f0)*pow(1.-max(dot(V,Nn),0.),4.);c+=dawnAt(Q)*F*mix(.75,1.15,pud)*uShine;}}}
+  // 水窪裡映出來的牌：跟著漣漪晃
+  if(uCard>.001){vec2 q=(P.xz-uPud.xy+n*.030+vec2(sin(uT*1.3+P.z*17.),cos(uT*1.1+P.x*15.))*.0045)/vec2(.50,.86);q=vec2(-q.x,q.y)+.5;if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){vec3 k=pow(texture(tC,vec2(q.x,1.-q.y)).rgb,vec3(2.2));vec2 e2=smoothstep(vec2(0.),vec2(.05,.03),q)*smoothstep(vec2(0.),vec2(.05,.03),1.-q);c=mix(c,k*.62,e2.x*e2.y*uCard*pud*.92*uShine);}}
+  // 可以走過去的地方：地上一圈很淡的光
+  for(int i=0;i<7;i++)if(uMk[i].w>.001){float l=length(P.xz-uMk[i].xy+n*.05),w=uMk[i].z;c+=vec3(1.,.70,.42)*uMk[i].w*(exp(-pow((l-w)*26.,2.))+.10*smoothstep(w,0.,l));}
 #else
+ if(m==1){ // 濕的水泥地
+  vec2 gp=P.xz;
+  vec3 a=texture(tG,gp/1.55).rgb,b=texture(tG,gp.yx/.47+.31).rgb,no=texture(tNo,gp*.10+.2).rgb;float lo=a.b*.62+b.b*.10+no.r*.34;float cov=inbox(P.xz,vec4(${EAVE.x0.toFixed(2)},${EAVE.x1.toFixed(2)},${EAVE.z.toFixed(2)},ZW+.1),.05),pud=smoothstep(.565,.49,lo)*(1.-.75*cov);
+  float dist=length(uEye-vW),far=smoothstep(2.,7.,dist);vec2 n=((a.xy*2.-1.)*.42+(b.xy*2.-1.)*.30)*(1.-pud)*(1.-.45*far);vec2 rg=(rings(gp,5.2,0.)*.55+rings(gp,8.7,31.)*.32)*(1.-cov)*(1.-.55*far);n+=rg*mix(.05,.20,pud);
+  N=normalize(vec3(n.x,1.,n.y));
+  alb=mix(vec3(.078,.072,.064),vec3(.030,.029,.027),pud)*(.65+.70*no.g);r=mix(.30+.22*b.b,.045,pud);
+  f0=mix(.030,.034,pud);vec3 sp;ao=.55+.45*smoothstep(0.,.45,ZW-P.z);
+  vec3 e=warm(P,N,V,max(r,.16),.02,ao,sp);vec3 L;vec3 st=street(P,L);
+
+  c=alb*(uSky*2.*ao+st*max(L.y,0.)+e*1.0)+st*ggx(N,V,L,max(r,.10),f0)*1.6;
   // 倒影：沿著視線的方向上下拉長，像濕地上看到的燈
   vec3 h=normalize(vec3(V.x,0.,V.z)),re=vec3(0.);float ws=0.,sr=mix(.115,.020,pud),j=ign(gl_FragCoord.xy+uFr*3.1)-.5;
   for(int i=0;i<7;i++){float k=(float(i)-3.+j)/3.,w=exp(-k*k*1.4);vec3 Nn=normalize(N+h*k*sr*2.2),R=reflect(-V,Nn);R.z=max(R.z,.04);R.y=abs(R.y);vec3 Q=P+R*((ZW-P.z)/R.z);float up=1.-smoothstep(1.38,1.62,Q.y)*step(${EAVE.x0.toFixed(2)},Q.x)*step(Q.x,${EAVE.x1.toFixed(2)});vec2 u=scr(Q);float lod=mix(3.4,1.3,pud);vec3 q=inside(u,lod);
    float dr=inbox(Q.xy,vec4(${LEAF[0]},${LEAF[1]},-.905,1.105),.012),gl=inbox(Q.xy,vec4(${GLASS.join(',')}),.012),gp=inbox(Q.xy,uGap,.015)*step(.001,uOpen);vec3 shut=mix(vec3(.010,.007,.004),q*vec3(.80,.78,.72)+uGa*.10,gl);q=mix(q,mix(shut,q,gp),dr);q=mix(q,q*.4,(1.-dr)*step(Q.y,1.15)*0.);
    float F=f0+(1.-f0)*pow(1.-max(dot(V,Nn),0.),5.);re+=q*up*F*w;ws+=w;}
   c+=re/ws*mix(1.5,2.1,pud)*ao+sp*.35;
-#endif
-#ifdef HALL
-  // 水窪裡映出來的牌：跟著漣漪晃
-  if(uCard>.001){vec2 q=(P.xz-uPud.xy+n*.030+vec2(sin(uT*1.3+P.z*17.),cos(uT*1.1+P.x*15.))*.0045)/vec2(.50,.86);q=vec2(-q.x,q.y)+.5;if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){vec3 k=pow(texture(tC,vec2(q.x,1.-q.y)).rgb,vec3(2.2));vec2 e2=smoothstep(vec2(0.),vec2(.05,.03),q)*smoothstep(vec2(0.),vec2(.05,.03),1.-q);c=mix(c,k*.62,e2.x*e2.y*uCard*pud*.92*uShine);}}
-  // 可以走過去的地方：地上一圈很淡的光
-  for(int i=0;i<7;i++)if(uMk[i].w>.001){float l=length(P.xz-uMk[i].xy+n*.05),w=uMk[i].z;c+=vec3(1.,.70,.42)*uMk[i].w*(exp(-pow((l-w)*26.,2.))+.10*smoothstep(w,0.,l));}
 #endif
  }
  else
@@ -221,7 +253,11 @@ void main(){
  if(m==11){c=vec3(0.);em=alb*2.4*mix(.20,1.,fg)*uOn;}else if(m==13){em=pow(texture(tP,tu(vU)).rgb*C.rgb,vec3(2.2))*.42*mix(.20,1.,fg)*uOn;}if((vW.x-uLb[4].x)*(uEye.x-uLb[4].x)<0.)em*=1.-min(uLbC[4].g*.16,.96);   // 光的後面，燈看不見了
 #endif
 #endif
- o=vec4(clamp(c+em,0.,64.),coc(vW));}`;
+ o=vec4(clamp(c+em,0.,64.),coc(vW));
+#if defined(HALL)&&defined(TEX)
+ if(uBk>2.5){em=alb*gw*.525*mix(.20,1.,fg)*uOn;if((vW.x-uLb[4].x)*(uEye.x-uLb[4].x)<0.)em*=1.-min(uLbC[4].g*.16,.96);o=vec4(clamp(c*(1.-.5*gw)+em,0.,64.)*A,A);}      // 顏色先乘上透明度；失焦多少留著底下那一層的
+#endif
+}`;
 
 /* 從外面看壓花玻璃：屋裡的人和燈，被一朵一朵的花打散 */
 const FS_PANE = COMMON + `
@@ -341,8 +377,8 @@ const FS_HAZE = 'in vec2 vQ;out vec4 o;uniform vec3 uCol;uniform sampler2D tNo;u
 
 /* ---------- 形狀 ---------- */
 export class Shape {
-  constructor() { this.P = []; this.N = []; this.U = []; this.C = []; this.S = []; this.I = []; }
-  vert(p, n, u, c, m, ao = 1) { this.P.push(...p); this.N.push(...n); this.U.push(...u); this.C.push(Math.round(c[0] * 255), Math.round(c[1] * 255), Math.round(c[2] * 255), Math.round(clamp(ao) * 255)); this.S.push(m); return this.P.length / 3 - 1; }
+  constructor() { this.P = []; this.N = []; this.U = []; this.C = []; this.S = []; this.I = []; this.L = []; }      // l：接下來的點都帶著這兩個數字（lane/ink.js 用來記一張圖的正中間在哪裡）
+  vert(p, n, u, c, m, ao = 1) { this.P.push(...p); this.N.push(...n); this.U.push(...u); this.C.push(Math.round(c[0] * 255), Math.round(c[1] * 255), Math.round(c[2] * 255), Math.round(clamp(ao) * 255)); this.S.push(m); if (this.l) this.L.push(...this.l); return this.P.length / 3 - 1; }
   quad(a, b, c, d, n, us, col, m, ao = [1, 1, 1, 1]) { const i = [a, b, c, d].map((p, k) => this.vert(p, n, us[k], col, m, ao[k])); this.I.push(i[0], i[1], i[2], i[0], i[2], i[3]); }
   // 牆上的一塊（面向巷子）
   wall(x0, x1, y0, y1, z, col, m) { this.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], [0, 0, -1], [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], col, m); }
@@ -352,7 +388,7 @@ export class Shape {
   }
   grid(nu, nv, f, col, m) { const i0 = this.P.length / 3, e = 1e-3; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = i / nu, v = j / nv, p = f(u, v), a = v3.sub(f(u + e, v), f(u - e, v)), b = v3.sub(f(u, v + e), f(u, v - e)), n = v3.norm(v3.cross(a, b)); this.vert(p, n, p.uv || [u, v], typeof col === 'function' ? col(u, v) : col, m, p.ao ?? 1); } for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = i0 + j * (nu + 1) + i; this.I.push(a, a + 1, a + nu + 2, a, a + nu + 2, a + nu + 1); } }
   lathe(c, prof, col, m, n = 28) { this.grid(n, prof.length - 1, (u, v) => { const t = clamp(v) * (prof.length - 1), i = Math.min(prof.length - 2, Math.floor(t)), k = t - i, r = mix(prof[i][0], prof[i + 1][0], k), y = mix(prof[i][1], prof[i + 1][1], k), a = u * Math.PI * 2; const p = [c[0] + Math.cos(a) * r, c[1] + y, c[2] + Math.sin(a) * r]; p.uv = [u * 0.6, y]; return p; }, col, m); }
-  mesh(G) { return G.mesh({ P: new Float32Array(this.P), N: new Float32Array(this.N), U: new Float32Array(this.U), C: new Uint8Array(this.C), S: new Uint8Array(this.S), I: this.P.length / 3 > 65535 ? new Uint32Array(this.I) : new Uint16Array(this.I) }); }
+  mesh(G) { return G.mesh({ P: new Float32Array(this.P), N: new Float32Array(this.N), U: new Float32Array(this.U), C: new Uint8Array(this.C), S: new Uint8Array(this.S), L: this.L.length ? new Uint16Array(this.L) : null, I: this.P.length / 3 > 65535 ? new Uint32Array(this.I) : new Uint16Array(this.I) }); }
 }
 export const rnd = (s) => () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
 
@@ -386,16 +422,12 @@ function build(G, hall) {
 }
 
 /* ---------- 組起來 ---------- */
-export async function createOutside(W, { base = './assets/', plate = '配方巷', no = '22', note = '', font = '"LXGW WenKai TC","Klee One",serif', hall = null } = {}) {
+export async function createOutside(W, { base = './assets/', plate = 'plate22', slip = 'slip0', hall = null } = {}) {
   const { G, st, nodes, prog, use, plug, T, M, cam } = W, { gl } = G;
   const D = hall ? { HALL: 1 } : {}, wide = hall ? { AROUND: 1 } : {}; prog('out', VS, FS_OUT, D); prog('outTex', VS, FS_OUT, { TEX: 1, ...D }); prog('outPane', VS, FS_PANE, D); prog('outWin', VS, FS_WIN, D); prog('rain', VS_RAIN, FS_RAIN, wide); prog('drip', VS_RAIN, FS_RAIN, { DRIP: 1, ...wide }); prog('splash', VS_SPLASH, FS_SPLASH, wide); hall?.programs(prog, COMMON, VS); prog('haze', VS_HAZE, FS_HAZE);
   const lane = G.texImage(await G.loadImage(base + 't/lane_n.jpg')), { mesh, stand } = build(G, hall), props = hall ? null : createProps(W, { move: {}, seen: () => true });
-  const paint = (w, h, f, o) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return G.texImage(c, { wrap: false, ...o }); };
-  // 門牌：台灣巷子裡那種藍綠色的小牌子
-  const sign = () => paint(512, 288, (x, w, h) => { x.fillStyle = '#12544c'; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(240,244,236,.92)'; x.lineWidth = 7; x.strokeRect(14, 14, w - 28, h - 28); x.fillStyle = '#eef1e8'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '600 58px "Noto Sans TC",sans-serif'; x.fillText(plate, w / 2, 78); x.font = '700 142px "Noto Sans TC",sans-serif'; x.fillText(no, w / 2 - 26, 188); x.font = '600 50px "Noto Sans TC",sans-serif'; x.fillText('號', w / 2 + 104, 214); for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(${i % 3 ? '30,20,14' : '190,196,186'},${0.05 + (i * 37 % 10) / 90})`; x.fillRect((i * 7919) % w, (i * 104729) % h, 2 + i % 9, 1 + i % 4); } x.fillStyle = 'rgba(70,40,22,.55)'; for (const [a, b] of [[30, 30], [w - 30, 30], [30, h - 30], [w - 30, h - 30]]) { x.beginPath(); x.arc(a, b, 9, 0, 7); x.fill(); } });
-  const slip = async () => { const img = await G.loadImage(base + 't/slip_a.webp'); return paint(640, 400, (x, w, h) => { x.save(); x.beginPath(); x.moveTo(8, 12); x.lineTo(w - 10, 6); x.lineTo(w - 5, h - 14); x.lineTo(w * 0.62, h - 8); x.lineTo(10, h - 12); x.closePath(); x.clip(); x.drawImage(img, 0, 0, 128, 128, 0, 0, w, h); x.restore(); x.fillStyle = 'rgba(40,28,24,.90)'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `400 78px ${font}`; const ls = note.split('\n'); ls.forEach((l, i) => x.fillText(l, w / 2, h / 2 + (i - (ls.length - 1) / 2) * 104)); x.fillStyle = 'rgba(176,190,176,.62)'; x.save(); x.translate(w / 2, 20); x.rotate(-0.04); x.fillRect(-62, -20, 124, 40); x.restore(); }, { srgb: true }); };
-  if (document.fonts?.load) await Promise.allSettled([document.fonts.load('700 60px "Noto Sans TC"', plate + no + '號'), document.fonts.load(`60px ${font}`, note)]);
-  const tSign = sign(), tSlip = await slip();
+  // 門牌、門上的紙條：印好的圖（models/signs.py）。大廳的門牌會翻面，另外畫（lane/ink.js）
+  const [tSign, tSlip] = await Promise.all([hall ? null : `${plate}.webp`, `${slip}.webp`].map((f) => f && G.loadImage(base + 't/' + f).then((i) => G.texImage(i, { wrap: false }))));
   // 紙條貼在門板上：玻璃下面，眼睛往下一點就看得到
   const noteMesh = G.mesh({ P: new Float32Array([0.545, -0.255, -0.0235, 0.265, -0.250, -0.0235, 0.267, -0.078, -0.0245, 0.547, -0.083, -0.0245]), N: new Float32Array([0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1]), U: new Float32Array([0, 1, 1, 1, 1, 0, 0, 0]), C: new Uint8Array(16).fill(255), S: new Uint8Array(4).fill(10), I: new Uint16Array([0, 1, 2, 0, 2, 3]) });
   props?.add('main', 'door22', 99); props?.add('main', 'front', 99);
@@ -417,9 +449,9 @@ export async function createOutside(W, { base = './assets/', plate = '配方巷'
   const quads = (n) => { gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, n * 6); };
   const at = (x, m) => (x ? m4.mul(m4.trs([x, 0, 0], [0, 0, 0, 1], 1), m) : m);
   const leaf = (x = 0, o = {}) => {                                          // 門板、門把：用外面的光來照
-    const p = use('outTex'); p.set({ ...U, ...o, tG: lane, tP: tSign, tK: tSlip }); const parts = (o, mat) => { for (const q of o.parts) { const t = T[q.tex]; if (t) { p.set({ uM: mat, tA: t.a, tN: t.n, uNS: 0.8, uRg: 1, uMetal: q.g.metal }); q.mesh.draw(); } } }, D = at(x, door.world());
+    const p = use('outTex'); p.set({ ...U, ...o, tG: lane, tP: tSign || tSlip, tK: tSlip }); const parts = (o, mat) => { for (const q of o.parts) { const t = T[q.tex]; if (t) { p.set({ uM: mat, tA: t.a, tN: t.n, uNS: 0.8, uRg: 1, uMetal: q.g.metal }); q.mesh.draw(); } } }, D = at(x, door.world());
     parts(door, D); parts(knob, m4.mul(D, m4.trs([0.751, 0.045 + X.turnY, -0.021], quat.mul(quat.euler(0, 180, 0), quat.axis([0, 0, 1], X.turn)), 1)));
-    const n = use('out'); n.set({ ...U, ...o, uM: D, tG: lane, tP: tSign, tK: tSlip }); noteMesh.draw();
+    const n = use('out'); n.set({ ...U, ...o, uM: D, tG: lane, tP: tSign || tSlip, tK: tSlip }); noteMesh.draw();
   };
   X.turn = 0; X.turnY = 0;
   const glass = (x = 0, o = {}) => {

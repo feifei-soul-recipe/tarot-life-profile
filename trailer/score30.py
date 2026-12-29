@@ -39,7 +39,7 @@ for f in (213,231): pat('fx','drop',f,1.4,(-.4,.4)[f%2],hall=1.6)
 # ===== 前面有人 =====
 put('low',boom(.55,90,38,.9,.5,.3),250,hall=.35)
 for f in (260,270,280): put('low',boom(.42,74,42,.34,.8,.15),f); put('low',boom(.26,66,40,.30,.8,.1),f+4.4)
-for i,f in enumerate((253,262.6,272.2,281.8)): put('fx',hp(stem(f'step{i%4+1}'),90),f,2.0,.0,hall=1.1)          # 前面那個人的腳步
+for i,f in enumerate((251,265,278.2)): put('fx',hp(stem(f'step{i%4+1}'),90),f,2.0,.0,hall=1.1)                  # 前面那個人的腳步（踩下去的格子用 steps.mjs 算）
 for i,f in enumerate((260.6,275.4)): pat('fx',f'step{(i+2)%4+1}',f,2.2,(-.15,.15)[i%2],hall=.2)                   # 自己的
 put('fx',stem('buzz'),285.4,1.2,.05,hall=.4); pat('fx','click0',286.4,2.4,.05,hall=1.0); put('low',boom(.95,64,30,1.2,.35,.4),286.4,hall=.5)
 x=rev(brass([50,51,57],.6,1.0,12,300,3200)); put('music',x,294.6-24,.34,hall=.3); put('fx',stem('buzz'),293.6,1.1,.05,hall=.4); pat('fx','click',294,1.8,.05,hall=.7); put('low',boom(.7,90,36,1.3,.6,.5),295,hall=.6)
@@ -50,10 +50,10 @@ t=t_(.12); tap=np.sin(2*np.pi*(1050+700*np.exp(-t*90))*t)*np.exp(-t*48); put('fx
 for f,m,g in ((16.5,59,.95),(20.3,71,.75),(25.1,78,.55)): put('music',piano(m),A('a11',f),g,(0,-.25,.25)[int(f)%3],hall=.35)
 put('low',boom(.5,92,40,.8,.5,.3),A('a11',17),hall=.3)
 # ===== 看到的都能打開：一剪一下 =====
-CU=[360,370,380,390,400,405,410,415]
+CU=[360,370,375,380,390,400,405,410,415]
 for i,f in enumerate(CU): put('low',boom(.55+.05*i,96+4*i,40,.42,.95,.8),f,hall=.18)
 for i,f in enumerate(range(360,460,5)): pat('fx','tock' if i%2 else 'tick',f-2.2,.55+.06*i,(-.55,.55)[i%2],hall=.12)
-z=stem('ring')[:int(.46*SR)]; put('fx',hp(z,300),360.2,8.0,-.1,hall=.5,room=.8); put('fx',stem('buzz'),370.6,1.5,.1,room=.4); pat('fx','click',372.4,2.0,.1,room=.4); pat('fx','paper',380.4,2.0,0,room=.5); pat('fx','stamp',390,2.0,0,hall=.3)
+z=stem('ring')[:int(.46*SR)]; put('fx',hp(z,300),360.2,8.0,-.1,hall=.5,room=.8); put('fx',stem('buzz'),370.6,1.5,.1,room=.4); pat('fx','click',372.4,2.0,.1,room=.4); pat('fx','unl',375.2,1.5,-.05,room=.5); pat('fx','clink',376.6,1.3,.1,room=.5); pat('fx','paper',380.4,2.0,0,room=.5); pat('fx','stamp',390,2.0,0,hall=.3)
 pat('fx','lid',400.2,4.2,-.1,hall=.3); pat('fx','meow',404.6,1.5,.15,hall=.4); pat('fx','ignite',409.8,1.0,0,room=.3); x=stem('soup')[SR*2:SR*2+int(.5*SR)]; put('fx',x*np.linspace(1,0,len(x))[:,None]**.5,414.6,2.6)
 put('fx',riser(sec(100),.42),360,1,hall=.12)
 # ===== 二十二樣，一樣一個音，越來越快 =====
@@ -81,5 +81,5 @@ for i,(m,g) in enumerate(((38,.95),(50,.85),(57,.72),(62,.66),(66,.6),(69,.55)))
 put('low',boom(.8,80,36.7,2.2,.25,.1),630,hall=.4); x=sum(air(m,sec(96),1,.5,.6,900) for m in (38,45,50,57,62,66)); put('music',x,630,.13,hall=.3)
 for f,m,g in ((648,69,.52),(658,74,.56),(668,78,.60),(678,76,.54),(691,71,.50)): put('music',piano(m),f,g*1.5,.18*np.sin(f),hall=.65)
 for i in range(11): put('key',hp(stem('key' if i%2 else 'key2'),500),634+32+2*i-.3,6.5+(i%3),.25,room=.5)
-for i,f in enumerate((633,660,687,701)): pat('fx',f'step{i%4+1}',f-.6,2.3,.75-.22*i,hall=.35)
+for i,(f,g,p) in enumerate(((632,1.7,.85),(649,2.1,.62),(665.3,2.3,.42),(682,2.3,.22),(701,1.9,.10),(717.3,.7,.08))): pat('fx',f'step{i%4+1}',f-.6,g,p,hall=.35)      # 踩下去的格子用 steps.mjs 算，最後一下是把腳並好
 put('fx',lp(stem('ring'),4200),706,6.5,.3,hall=1.2)

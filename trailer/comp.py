@@ -27,7 +27,7 @@ def over(im,png,x,y,k=1,s2=True,dy=0):
 CARD={c:json.load(open(f'{D}/cards/{c}/box.json')) for c,*_ in CARDS[film]}; LEN={c:min([len(glob.glob(f'{D}/cards/{c}/*.png'))]+r) for c,_,*r in CARDS[film]}
 def k_text(f,c,t0,fade=6): return sm(t0-1,t0+fade,f)*(1-sm(t0+LEN[c]-5,t0+LEN[c]+1,f))
 K16=at(film,'a16'); HIT={30:[(100,1),(190,1.3),(295,.5),(481,.8)],15:[(40,1),(80,1.3),(157,.5),(236,.8)]}[film]+[(K16+22,.30),(K16+30,.30),(K16+38,.38)]   # 重擊、敲門：畫面跟著震
-SNAP={'a2b':.05,'a12a':.05,'a12b':.06,'a12g':.06,'a12h':.06,'a12i':.05,'a12c':.05,'a12e':.05,'a12f':.05,'a8':.05,'a6':.03}
+SNAP={'a2b':.05,'a12a':.05,'a12b':.06,'a12g':.06,'a12h':.06,'a12i':.05,'a12v':.05,'a12c':.05,'a12e':.05,'a12f':.05,'a8':.05,'a6':.03}
 def frame(f):
     t,s,a,n=[q for q in S if q[0]<=f][-1]; l=f-t; i=a+l; im=load(s,i); sc=1;dx=dy=0
     # 動態模糊補一補：中間幾個瞬間之間的空隙

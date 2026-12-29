@@ -28,14 +28,14 @@
 #left { left: max(8px, env(safe-area-inset-left)); }
 #right { right: max(8px, env(safe-area-inset-right)); }
 .turn:disabled { opacity: 0; pointer-events: none; }
-.has-panel .turn { opacity: 0; pointer-events: none; }
+.has-panel .turn, .lane.close .turn { opacity: 0; pointer-events: none; }
 
 /* 往前走：兩指放大也可以。這顆按一下就一直走（變成「停下來」），按住就走到放開為止。#offer 是過關要用的按鈕，出現時先讓位 */
 #walk, #offer { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 18px); transform: translateX(-50%); z-index: 2; }
 #walk { min-height: 50px; min-width: 132px; padding: 10px 24px; font-size: 16px; background: rgba(11, 8, 7, .46); transition: opacity .3s, background .2s; }
 #walk.held { transform: translateX(-50%) scale(.97); }
 #walk.auto { background: var(--him); border-color: var(--him); color: #2b1c18; }
-.on-title #walk, .has-panel #walk, .has-offer #walk { opacity: 0; pointer-events: none; }
+.on-title #walk, .has-panel #walk, .has-offer #walk, .lane.close #walk { opacity: 0; pointer-events: none; }
 .lane:not(.on-title):not(.has-panel) .stage { padding-bottom: calc(env(safe-area-inset-bottom) + 88px); }
 .bag { width: auto; min-width: 46px; padding: 0 14px; border-radius: 999px; font: 500 15px/1 var(--sans); font-variant-numeric: tabular-nums; }
 /* 手機倒過來拿的時候，字也倒過來，才讀得到 */
@@ -60,6 +60,11 @@
 .place .first { margin-top: 4px; font: 400 15px/1.6 var(--sans); color: var(--soft); }
 .place h2.big { line-height: 1.6; }
 .place .row { margin-top: 12px; }
+/* 十種心情：跟櫥窗一樣排成兩排，一排五個，不換行 */
+.row.moods { flex-wrap: nowrap; gap: 0 clamp(4px, 1.6vw, 8px); }
+.row.moods + .row.moods { margin-top: 8px; }
+.row.moods .chip { min-width: 44px; padding: 8px clamp(8px, 2.7vw, 14px); font-size: clamp(14px, 3.9vw, 16px); white-space: nowrap; }
+.row.warm .chip { border-color: rgba(233, 178, 104, .62); color: #ffe6c2; }
 /* 巷口的鎖：六個圈，等六樣材料 */
 .six { display: flex; justify-content: center; gap: 8px; margin: 14px 0 6px; }
 .six span { display: grid; place-content: center; width: 50px; height: 50px; border: 1px dashed rgba(248, 244, 239, .46); border-radius: 50%; font: 500 13px/1.25 var(--sans); text-align: center; word-break: break-all; padding: 0 9px; transition: border-color .4s, background .4s; }
