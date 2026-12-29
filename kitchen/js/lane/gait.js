@@ -44,8 +44,8 @@ function reach(h, k, back) {
 export function walker() {
   const foot = (s) => ({ s, on: true, p: 0, t: 0, T: 1, x: 0, z: 0, yaw: 0, tx: 0, tz: 0, tyaw: 0, ax: 0, az: 0, ay: 0, th: 0, toe: 0, h: [0, 0, 0], roll: 0, a: [0, 0, 0, 0] }), G = {}, left = (y) => [Math.cos(y), Math.sin(y)], fore = (y) => [-Math.sin(y), Math.cos(y)];
   /* ph 走到第幾圈（一圈兩步）；k 步子多大（一般走路是 1）；kb 身體跟著動多少；feet 兩隻腳；cloth 大衣右後、右前、左後、左前各盪開多少；hip 骨盆真的多高，lift 照節拍該起伏多少（鏡頭用這個，比較平順）；fell 這一格剛著地的腳 */
-  const w = { live: false, x: 0, z: 0, yaw: 0, vx: 0, vz: 0, v: 0, acc: 0, turn: 0, ph: 0.055, rate: 0, k: 0, kf: 1, kb: 0, sink: 0, dt: 0, hip: HIP, lift: 0, sway: 0, feet: [foot(1), foot(-1)], cloth: [0, 0, 0, 0], flap: [0, 0, 0, 0], fell: [], root: {}, chest: {}, head: {}, umb: {}, arm: [0, 0, 0] };
-  w.stand = (x, z, yaw) => { const l = left(yaw); Object.assign(w, { live: true, x, z, yaw, vx: 0, vz: 0, v: 0, acc: 0, turn: 0, ph: 0.055, rate: 0, k: 0, kf: 1, kb: 0, sink: 0 }); w.cloth.fill(0); w.flap.fill(0); for (const f of w.feet) Object.assign(f, { on: true, x: x + l[0] * SIDE * f.s, z: z + l[1] * SIDE * f.s, yaw }); };
+  const w = { live: false, x: 0, z: 0, yaw: 0, vx: 0, vz: 0, v: 0, acc: 0, turn: 0, ph: 0.055, rate: 0, k: 0, kf: 1, kb: 0, sink: 0, dt: 0, hip: HIP, lift: 0, sway: 0, feet: [foot(1), foot(-1)], cloth: [0, 0, 0, 0], flap: [0, 0, 0, 0], fell: [], root: {}, chest: {}, head: {}, umb: {}, arm: [0, 0, 0], load: 0, bag: { a: 0, p: 0, u: 0 } };
+  w.stand = (x, z, yaw) => { const l = left(yaw); Object.assign(w, { live: true, x, z, yaw, vx: 0, vz: 0, v: 0, acc: 0, turn: 0, ph: 0.055, rate: 0, k: 0, kf: 1, kb: 0, sink: 0 }); w.cloth.fill(0); w.flap.fill(0); Object.assign(w.bag, { a: 0, p: 0, u: 0 }); for (const f of w.feet) Object.assign(f, { on: true, x: x + l[0] * SIDE * f.s, z: z + l[1] * SIDE * f.s, yaw }); };
   w.shift = (dx, dz = 0) => { w.x += dx; w.z += dz; for (const f of w.feet) { f.x += dx; f.x0 += dx; f.tx += dx; f.z += dz; f.z0 += dz; f.tz += dz; } };
   /* 走一格：o 是身體現在的位置（x、z、yaw），t 是時間 */
   w.move = (dt, o, t = 0) => {
@@ -66,7 +66,8 @@ export function walker() {
       if (f.on) { const g = fore(f.yaw), th = Math.min(plant(1, w.k * w.kf, G), f.th), W = tilt(w.k * w.kf, G) * w.rate / G.st, A = sole(th), B = sole(th + W * 0.002), dz = (B.z - A.z) / 0.002; Object.assign(f, { on: false, x0: f.x + g[0] * A.z, z0: f.z + g[1] * A.z, y0: A.y, vx: g[0] * dz, vz: g[1] * dz, vy: (B.y - A.y) / 0.002, th0: th, w0: W, toe0: A.toe, yaw0: f.yaw }); }   // 離地：接著剛才的樣子和速度
       const h = home(f, narrow); f.tx = h[0] + w.vx * rest + d[0] * ahead; f.tz = h[1] + w.vz * rest + d[1] * ahead; f.tyaw = f.yaw0 + wrap(o.yaw + w.turn * Math.min(rest, 0.3) * 0.6 - f.yaw0);
     });
-    pose(o, t);
+    const a0 = w.arm[0]; pose(o, t);
+    if (w.load) { const b = w.bag, u = v * face - 0.6 * (w.arm[0] - a0) / dt; b.u += (u - b.u) * sm(20); for (let i = 0; i < 2; i++) { const da = b.p + b.u / 0.26; b.p += (-37 * b.a - 7.6 * da) * dt / 2; b.a = clamp(b.a + (b.p + b.u / 0.26) * dt / 2, -0.45, 0.45); } }          // 提著的袋子：從手垂下來 26 公分的鐘擺，手往前它就留在後面，慢半拍才跟上
     // 大衣：腿頂到就跟著出去，腿收回去以後照重力慢慢盪回來
     [[0, true], [0, false], [1, true], [1, false]].forEach(([i, back], j) => { const r = Math.max(0, reach(w.feet[i].a[0], w.feet[i].a[1], back) + 0.055), x0 = w.cloth[j]; w.flap[j] += (-27 * (x0 - (back ? 0.05 * v : 0)) - 6.5 * w.flap[j]) * dt; let x = x0 + w.flap[j] * dt; if (x < r) { w.flap[j] = clamp((r - x0) / dt, w.flap[j], 4); x = r; } w.cloth[j] = Math.max(x, 0); });
   };
@@ -92,7 +93,7 @@ export function walker() {
     Object.assign(w.root, { x: o.x + l[0] * sway, y, z: o.z + l[1] * sway, yaw, list, pitch: (0.6 * k + lean * 0.3) * D });
     Object.assign(w.chest, { yaw: o.yaw - 3.6 * D * k * c1(0.02) + look * 0.35, roll: -1.1 * D * k * c1(0.31), pitch: (2.0 * k + 0.9 * k * c2(0.08) + lean + 0.35 * br) * D });
     Object.assign(w.head, { yaw: o.yaw + look, roll: 0.4 * D * k * c1(0.31), pitch: (0.8 * k - 0.5 * k * c2(0.08) + lean * 0.25) * D });
-    w.arm[0] = 0.030 * k + 0.25 * k * c1(0.02) + 0.012 * Math.sin(t * 0.9); w.arm[1] = -(0.05 + 0.08 * k + 0.11 * k * (1 - c1(0.07))); w.arm[2] = 0.055 * Math.min(k, 1.2);                                  // 左手：肩膀擺多少（正的往後）、手肘彎多少、往外開多少（不要擦到大衣）
+    const n = 1 - 0.52 * w.load; w.arm[0] = (0.030 * k + 0.25 * k * c1(0.02)) * n + 0.012 * Math.sin(t * 0.9); w.arm[1] = -(0.05 + 0.08 * k + 0.11 * k * (1 - c1(0.07))) * (1 - 0.7 * w.load); w.arm[2] = 0.055 * Math.min(k, 1.2) * n + 0.092 * w.load;                                  // 左手：肩膀擺多少（正的往後）、手肘彎多少、往外開多少（不要擦到大衣）。提著東西（load）就擺得小、開得多
     Object.assign(w.umb, { pitch: 0.8 * k * c2(0.24) - lean * 0.5 + 0.35 * Math.sin(t * 0.83), roll: 1.2 * k * c1(0.46) + 0.40 * Math.sin(t * 0.61 + 1) });          // 傘：慢半拍，還有一點風（度）
   }
   w.flare = () => w.cloth.map((x) => (x + Math.sqrt(x * x + 0.0012)) / 2);

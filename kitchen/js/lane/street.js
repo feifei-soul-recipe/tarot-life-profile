@@ -210,13 +210,18 @@ export function createStreet(W, { HAND, reduced }) {
   /* ---------- 人和傘 ---------- */
   // 繞著一點轉：r 是轉軸，長度是轉多少（弧度）。跟 VS_MAN 的 turn 一樣，傘要知道手在哪裡
   const spin = (p, c, r) => { const a = v3.len(r); if (a < 1e-5) return p; const k = v3.mul(r, 1 / a), q = v3.sub(p, c), u = v3.cross(k, q); return v3.add(c, v3.add(q, v3.add(v3.mul(u, Math.sin(a)), v3.mul(v3.cross(k, u), 1 - Math.cos(a))))); };
+  // 垂著的那隻手勾著袋子的地方，照 VS_MAN 動手臂的順序算一遍，就知道手走到哪裡
+  const GRIP = [0.2321, 0.7427, 0.0558], hinge = (p, i, j, c, a) => { const x = p[i] - c[0], y = p[j] - c[1], s = Math.sin(a), k = Math.cos(a), q = p.slice(); q[i] = c[0] + x * k - y * s; q[j] = c[1] + x * s + y * k; return q; };
   const HELD = [-0.124, 1.185, 0.24];                                          // 握著傘柄的那隻手
   const person = (kit, u, o, v) => {
-    const g = o.w; if (!man) return; if (!g.live) g.move(0, o, st.t); const slim = v.self || v3.len(v3.sub(v.eye, [o.x, v.eye[1], o.z])) > 4, { root: r, chest: c, head: h } = g, M = m4.trs([r.x, GY + r.y - HIP, r.z], ang(0, -r.yaw * DEG), 1), off = 1 - clamp(o.a ?? 1);
+    const g = o.w; if (!man) return; g.load = man.bag ? 1 : 0; if (!g.live) g.move(0, o, st.t); const slim = v.self || v3.len(v3.sub(v.eye, [o.x, v.eye[1], o.z])) > 4, { root: r, chest: c, head: h } = g, M = m4.trs([r.x, GY + r.y - HIP, r.z], ang(0, -r.yaw * DEG), 1), off = 1 - clamp(o.a ?? 1);
     const tw = [[r.pitch, 0, r.list], [c.pitch - r.pitch, r.yaw - c.yaw, c.roll - r.list], [h.pitch - c.pitch, c.yaw - h.yaw, h.roll - c.roll]];
     const p = use('hMan'), part = (n, m, w, l = [0, 0, 0, 0]) => { const q = man[n], k = tx[q.tex]; if (k) { p.set({ uM: m, uWk: w, uLeg: l, tA: k.a, tN: k.n, uRg: n === 'man' || n === 'leg' ? 1.25 : 1.1 }); if (slim && q.mesh.far) q.mesh.draw(...q.mesh.far); else q.mesh.draw(0, q.g.base); } }; p.set({ ...u, tG: kit.lane, uBk: 1, uNS: 1, uMetal: 0, uTw: new Float32Array(tw.flat()), uOff: off });
-    const hem = -0.6 * (r.yaw - o.yaw) + 0.006 * Math.sin(st.t * 1.1); part('man', M, [hem, ...g.arm], g.flare()); part('scarf', M, [0, 0, 0, -1]); part('hair', M, [0, 0, 0, -1]);
+    const hem = -0.6 * (r.yaw - o.yaw) + 0.006 * Math.sin(st.t * 1.1); part('man', M, [hem, ...g.arm], g.flare()); for (const n of ['scarf', 'hair', 'hat', 'face']) if (man[n]) part(n, M, [0, 0, 0, -1]);
     g.feet.forEach((f, i) => part('leg', mul(m4.trs([f.h[0], GY + f.h[1], f.h[2]], quat.mul(ang(0, -f.yaw * DEG), ang(0, 0, f.roll * DEG)), 1), m4.trs([0, -HIP, 0], [0, 0, 0, 1], i ? [-1, 1, 1] : 1)), [i ? -f.roll : f.roll, 0, 0, 1], f.a));
+    if (man.bag) {
+      let q = hinge(GRIP, 1, 2, [1.075, -0.012], g.arm[1]); q = hinge(q, 1, 2, [1.330, -0.030], g.arm[0]); q = hinge(q, 0, 1, [0.165, 1.330], Math.max(g.arm[2], 0)); const at = m4.pt(M, spin(spin(q, [0, 1, 0], tw[1]), [0, 0.88, 0], tw[0])).slice(0, 3), m = m4.trs(at, quat.mul(ang(0, -c.yaw * DEG), ang(g.bag.a * DEG, 0, 3)), 1); part('bag', m, [0, 0, 0, -1]); part('greens', m, [0, 0, 0, -1]);
+    }
     // 傘：手到哪裡就到哪裡，傘面自己慢半拍
     const at0 = m4.pt(M, spin(spin(HELD, [0, 1, 0], tw[1]), [0, 0.88, 0], tw[0])).slice(0, 3), e = g.umb; o.top = mul(m4.trs(at0, quat.mul(ang(0, -mix(o.yaw, c.yaw, 0.5) * DEG), ang(e.pitch, 0, e.roll)), 1), m4.trs([0.054, 0.570, -0.085], quat.mul(ang(0, 180), ang(11.5, 0, 3.7)), 1)); if (off < 0.5) bones(kit, u, o.top);
   };
@@ -306,7 +311,7 @@ export function createStreet(W, { HAND, reduced }) {
       // 先載一走進來就看得到的這一側；其他的排隊，等可以走進巷子以後再來（more），先看得到的先來
       const quiet = () => { /* 沒載到，就少這一樣 */ }; props.add('main', 'door22', 30); props.add('main', 'front', 26); props.add('main', 'ours', 22); press(0, W.image); press(1, W.image);
       queue.push(() => props.add('main', 'plants', 20), () => props.add('main', 'shopf', 26), () => W.load('shopr').then((parts) => { for (const q of parts) mesh[q.g.name] = q.mesh; }).catch(quiet),
-        () => Promise.all([W.load('man'), W.load('umbrella'), W.sheet('drops_n.jpg')]).then(([a, b, k]) => { man = Object.fromEntries([...a, ...b].map((o) => [o.g.name, o])); man.drops = k; }).catch(quiet),
+        () => Promise.all([W.load('man'), W.load('umbrella'), W.sheet('drops_n.jpg'), W.load('bag')]).then(([a, b, k, e]) => { man = Object.fromEntries([...a, ...b, ...e].map((o) => [o.g.name, o])); man.drops = k; }).catch(quiet),
         () => props.add('main', 'vend', 24), () => props.add('main', 'shop', 20), () => press(2, W.sheet), () => press(3, W.sheet), () => props.add('main', 'facade', 22), () => props.add('main', 'win', 20), () => props.add('main', 'high', 34, HIGH.main).then(() => props.add('gap', 'high', 34, HIGH.gap)),
         () => Promise.all([W.load('cat'), W.sheet('fur.webp')]).then(([q, k]) => { kitty = Object.fromEntries(q.map((o) => [o.g.name, o])); kitty.fur = k; kitty.info = { eye: [0.0195, 0.0030, -0.0290] }; }).catch(quiet),
         () => props.add('main', 'bike', 20), () => props.add('main', 'rice', 22), () => props.add('gap', 'phone', 18), () => props.add('gap', 'gap', 22), () => props.add('main', 'gas', 14, { gasA: [[-8.12, GY, -7.66]], gasB: [[-7.76, GY, -7.68, 25]] }).then(() => props.add('gap', 'gas', 14, { gasA: [[-4.72, GY, -7.67]], gasB: [[-4.36, GY, -7.66, -30]] })));

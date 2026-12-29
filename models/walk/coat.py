@@ -1,5 +1,5 @@
 """撐傘的人走路時，腿會不會從大衣穿出來、垂著的手會不會插進大衣。
-node poses.mjs 姿勢.json && python coat.py 姿勢.json 網站用的man.json 結果.png
+node poses.mjs 姿勢.json && python coat.py 姿勢.json 網站用的man.json 結果.png [網站用的bag.json]
 姿勢直接從 kitchen/js/lane/gait.js 來；下面的 man()、leg() 跟 street.js 的 VS_MAN 是同一套，改了那邊這裡也要改。
 圖上黃的是看得到的腿，綠的是空的。需要 bpy、opencv"""
 import os,sys,json,math,numpy as np,cv2
@@ -71,9 +71,24 @@ def hand(f,Q):
         for v in C[hv]: v=Vector(v.tolist()); r=T.find_nearest(v)[3]; h=T.ray_cast(v,X,.3); D.append(-r if h[0] is not None and h[1].dot(X)>0 else r)      # 往外看會從裡面穿出去的，就是插進去了
         W.append((min(D)*1000,q['name']))
     print('垂著的手離大衣最近 %.1f mm（%s）'%min(W)); print('  其他',' '.join('%.0f'%w[0] for w in W))
+GRIP=[.2321,.7427,.0558]                                                          # 跟 street.js 的 GRIP 一樣：手指勾著提把的地方
+def bagged(B,q):
+    """袋子走到哪裡：照 street.js 的 person() 算一遍"""
+    r,c,(a0,a1,a2)=q['root'],q['chest'],q['arm']; p=np.array([GRIP]); p=bend(p,1.075,-.012,np.array([a1])); p=bend(p,1.330,-.030,np.array([a0])); t=max(a2,0); X,Y=p[:,0]-.165,p[:,1]-1.330; p=np.stack([.165+X*math.cos(t)-Y*math.sin(t),1.330+X*math.sin(t)+Y*math.cos(t),p[:,2]],1); one_=np.ones(1)
+    p=turn(p,[0,1,0],[c['pitch']-r['pitch'],r['yaw']-c['yaw'],c['roll']-r['list']],one_); p=turn(p,[0,.88,0],[r['pitch'],0,r['list']],one_); at=((p+[0,r['y']-.88,0])@ry(-r['yaw']).T+[r['x'],0,r['z']])[0]
+    k,s=math.cos(q['bag']),math.sin(q['bag']); return B@(ry(-c['yaw'])@np.array([[1,0,0],[0,k,-s],[0,s,k]])@rz(math.radians(3))).T+at
+def bag(f,fb,Q):
+    M=load(f)['man']; R=load(fb); P,I=M['P'],M['I']; c=P[I].mean(1); N=np.cross(P[I[:,1]]-P[I[:,0]],P[I[:,2]]-P[I[:,0]]); out=(M['L'][:,0][I].max(1)<.02)&(c[:,1]<1.02)&(c[:,0]>0)&((N*np.c_[c[:,0],0*c[:,0],c[:,2]-.02]).sum(1)>0)
+    for n,o in R.items():
+        W=[]
+        for q in Q:
+            C=man(M,q); T=BVHTree.FromPolygons([tuple(v) for v in C.tolist()],[tuple(int(i) for i in t) for t in I[out]],all_triangles=True); X=Vector((ry(-q['root']['yaw'])@np.array([1.,0,0])).tolist()); D=[]
+            for v in bagged(o['P'],q)[::3]: v=Vector(v.tolist()); d=T.find_nearest(v)[3]; h=T.ray_cast(v,X,.3); D.append(-d if h[0] is not None and h[1].dot(X)>0 else d)
+            W.append((min(D)*1000,q['name'],100*np.mean(np.array(D)<0)))
+        print('%s 離大衣最近 %.1f mm（%s），陷進去的點最多 %.1f%%'%(n,*min(W)[:2],max(w[2] for w in W))); print('  其他',' '.join('%.0f'%w[0] for w in W))
 if __name__=='__main__':
     Q=json.load(open(sys.argv[1])); part=os.environ.get('PART'); Q=Q[int(part.split('/')[0])::int(part.split('/')[1])] if part else Q; tot=0; P=[]
-    hand(sys.argv[2],Q)
+    hand(sys.argv[2],Q); len(sys.argv)>4 and bag(sys.argv[2],sys.argv[4],Q)
     with ProcessPoolExecutor(int(os.environ.get('JOBS','3'))) as ex:
         for s,b,im in ex.map(one,[(sys.argv[2],q) for q in Q]): tot+=sum(v[0]+v[1] for v in b.values()); P.append(im); bad={k:'腿%d 空%d'%v for k,v in b.items() if sum(v)}; bad and print(s,bad)
     print(len(Q),'個姿勢，穿出來的點一共',tot); cv2.imwrite(sys.argv[3],np.vstack(P[::max(1,len(P)//10)]))

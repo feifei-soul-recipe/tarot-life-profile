@@ -134,7 +134,7 @@ def lost():
     """尋人啟事：影印的，折成四折放在口袋裡過，淋了幾天雨；照片是從背後拍的"""
     w, h = 353, 500; s = Sheet(w, h, 2.9, '#e9e4d6', .78, 51); L = TXT()['lost']; s.paper(.5, 1, 1.4); top = h - TAB
     t = s.text('kai', L[0], w / 2, 56, 69, 400, 5); toner(s, s.edge(s.dist(t) + 1.25), .96, .22)
-    im = photo('him', (.20, .20, .74, .98), int(208 * s.k), int(163 * s.k)); g = (im @ [.3, .55, .15]); g = np.clip((g - np.percentile(g, 1)) / (np.percentile(g, 98.5) - np.percentile(g, 1)), 0, 1) ** .60; g = np.clip(g + .9 * (g - cv2.GaussianBlur(g, (0, 0), 9)), 0, 1); G, m = place(s, np.dstack([g] * 3), 72.5, 100); ink = m * step(-.42, .42, (1 - G[..., 0]) - .5 - .20 * s.noise(.7, 1)); s.mul(ink * np.clip(.94 + .10 * s.noise(18, 2, (3, .5)), 0, 1), '#17171a', .95); toner(s, s.frame(71.6, 99.1, 281.4, 263.9, 1.1), .9)
+    im = photo('him', (.20, .20, .74, .98), int(208 * s.k), int(163 * s.k)); g = (im @ [.22, .48, .30]); g = np.clip((g - np.percentile(g, 1)) / (np.percentile(g, 98.5) - np.percentile(g, 1)), 0, 1) ** .72; g = np.clip(g + .9 * (g - cv2.GaussianBlur(g, (0, 0), 9)), 0, 1); G, m = place(s, np.dstack([g] * 3), 72.5, 100); ink = m * step(-.42, .42, (1 - G[..., 0]) - .5 - .20 * s.noise(.7, 1)); s.mul(ink * np.clip(.94 + .10 * s.noise(18, 2, (3, .5)), 0, 1), '#17171a', .95); toner(s, s.frame(71.6, 99.1, 281.4, 263.9, 1.1), .9)
     for i, l in enumerate(L[1:]): toner(s, s.edge(s.dist(s.text('kai', l, w / 2, 291 + i * 35, 26, 400, 1.6)) + .28), .95, .3)
     # 有人用紅色麥克筆畫了重點
     u = s.line([(w / 2 - 16 + i * 6, 307.5 + .9 * np.sin(i * .9)) for i in range(18)], 2.6); mk = u * np.clip(.86 - .25 * step(.2, 1, s.noise(2, 2, (6, .3))), 0, 1); s.mul(mk, '#c0392b', .85)

@@ -39,13 +39,34 @@ python boxsplit.py front.json 新的.json front scallion -1.25,-0.99,-2.45 -.60,
 python leafsplit.py plants.json 新的.json                                                        # 葉子拆成左右兩半，才能往兩邊撥開
 ```
 
-撐傘的人從 `man.py` 重做的話，後面還要照順序補三步（每一步都從沒補過的檔案開始，不要重複跑）：
+撐傘的人的大衣是布料模擬出來的，要先算一次底稿 `c7.npz`（放在這個資料夾，沒有收進專案。`man.py`、`handfix.py` 和下面換帽子的工具都要用）：`python coat7.py 1 76 c7`。
+
+從 `man.py` 重做的話，後面還要照順序補三步（每一步都從沒補過的檔案開始，不要重複跑）：
 
 ```
 python hairfix.py man.json 1.json                                    # 頭髮
 python handfix.py 1.json man_a.webp 2.json hand.npz                  # 手、袖口
 python coatfix.py man_a.webp 新的_a.webp man_n.jpg 新的_n.jpg hand.npz  # 貼圖
 ```
+
+### 換帽子、大衣的顏色、手上的菜
+
+頭上的東西、大衣的顏色、手上那袋菜，都是後來才加上去的，可以單獨換。**每次都從戴帽子之前的那一份開始**，不要接著現在的做：
+
+```
+git show 4facf66:kitchen/assets/m/man.json > 原本.json
+git show 4facf66:kitchen/assets/t/man_a.webp > 原本_a.webp
+export MESHOPT=路徑/x.js
+python wear.py 原本.json man.json wool crook.json                          # 樣式：wool 毛線帽（現在的）、bucket 漁夫帽、bun 頭髮紮起來、scooter 安全帽
+python bag.py bag.json crook.json                                          # 紅白塑膠袋和一把蔥
+python bagtex.py 輸出資料夾                                                  # 塑膠袋的貼圖 bag_a.webp、bag_n.jpg
+python coatdye.py 原本.json 原本_a.webp man_a.webp '#b58c60' '#70492f'       # 大衣、領子的顏色
+```
+
+- 做好的 `man.json`、`bag.json` 放進 `kitchen/assets/m`，貼圖放進 `kitchen/assets/t`。漁夫帽另外要 `python cord.py 輸出資料夾` 的燈芯絨貼圖。
+- 手指勾著提把的位置是 `crook.json` 四個點的平均，跟 `street.js` 的 `GRIP`、`walk/coat.py` 的 `GRIP` 要一樣。
+- 沒有 `bag.json` 的話，手就照空手的樣子擺。
+- 換了樣子，尋人啟事上的照片也要重拍：`tools/photos.js 照片資料夾 him`，再重印 `ink2`（看下面「有字的東西」）。
 
 ## 走路
 
@@ -56,7 +77,7 @@ cd walk
 node check.mjs                                   # 走得順不順：腳有沒有滑、身體有沒有抖。各種速度、起步、停下、轉身、繞圈
 node tune.mjs                                    # 髖、膝、踝跟真人的步態差幾度。tune.mjs tune 45 1 會自己試四十五秒，找更接近的數字
 node curve.mjs 1.3                               # 用這個速度走一圈，角度一格一格印出來
-node poses.mjs poses.json && python coat.py poses.json ../../kitchen/assets/m/man.json 結果.png     # 腿有沒有從大衣穿出來，垂著的手有沒有插進大衣
+node poses.mjs poses.json && python coat.py poses.json ../../kitchen/assets/m/man.json 結果.png ../../kitchen/assets/m/bag.json     # 腿有沒有從大衣穿出來，手和袋子有沒有插進大衣
 ```
 
 最後兩個快得不像走路的（滑行、橫著走）只有自己的倒影會用到，`check.mjs` 對它們比較寬。改了大衣、腿、`gait.js` 或 `street.js` 裡的 `VS_MAN`，最後一行要重跑一次。
@@ -115,6 +136,10 @@ python -c "from fontTools.ttLib import TTCollection as C; C('ukai/usr/share/font
 | `coatfix.py` | man | 只補撐傘的人的貼圖：烤進去的黑手印、背後開衩的陰影、袖口、鞋底的紋路、兩隻手的皮膚和指甲 |
 | `inset.py` `speck.py` `texfix.py` | man | 大衣接縫的細色線：貼圖座標往內縮、掃描還看得到的點、把那幾格換成旁邊的顏色 |
 | `scarffix.py` | man | 大衣從圍巾底下穿出來的地方往裡收 |
+| `hats.py` `wear.py` | man | 撐傘的人頭上的東西：毛線帽、漁夫帽、安全帽、紮起來的頭髮，低頭看路的臉，圍巾蓋到鼻子 |
+| `carry.py` `bag.py` `bagtex.py` | man、bag | 左手勾著提把、紅白塑膠袋和一把蔥 |
+| `coatdye.py` | man_a | 大衣和領子換顏色，手、長褲、靴子不變 |
+| `cord.py` | cord | 漁夫帽的燈芯絨（現在沒有用到） |
 | `umb.py` `drops.py` | umbrella | 透明的傘和傘布上的水珠 |
 | `catg.py` | cat | 貓。毛是一層一層疊的 |
 | `phone.py` | phone | 公用電話和罩子 |
