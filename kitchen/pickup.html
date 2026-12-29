@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>取餐單・深夜靈魂廚房</title>
+<meta name="claude:search" content="靈魂配方「深夜靈魂廚房」付款後的指令頁。確認收到付款以後，依照客人選的方案打開專屬指令，核對稱呼、出生日期和性別，就可以複製貼到自己的 ChatGPT。也處理還沒入帳、沒付成功的情況。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0807">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23191210'/%3E%3Cpath d='M32.500 14.200a13.500 13.500 0 1 0 4.700 8' fill='none' stroke='%23e6b4ab' stroke-width='2.600' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="pickup.css">
+</head>
+<body data-see="wait" data-plan="B">
+
+<div class="photo"><img src="assets/served.webp" width="1000" height="1176" alt="湯端上桌了，旁邊放著闔起來的食譜。" fetchpriority="high"></div>
+<p class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M36.6 9.300C32.600 6 27.600 4.600 22.400 5.200 12.200 6.400 4.600 14.900 4.900 25.200 5.200 35.800 13.800 43.400 24.300 43.300 34.900 43.200 43 35 43.200 24.600c0-1.300-.1-2.500-.4-3.700"/></svg>靈魂配方</p>
+
+<main id="page">
+
+  <!-- 一、還沒付好的時候 -->
+  <section class="sheet word" data-when="wait"><h1>正在確認付款</h1><p>通常幾秒就好，先不要關掉這一頁。</p><p class="busy" aria-hidden="true"><i></i><i></i><i></i></p></section>
+  <section class="sheet word" data-when="slow" hidden><h1>款項還沒入帳</h1><p id="slowSay"></p><dl id="where" hidden></dl><p class="no">付款編號 <b class="orderNo"></b></p></section>
+  <section class="sheet word" data-when="fail" hidden><h1>這次沒有付成功</h1><p>PAYUNi 回覆，這筆付款沒有完成。可以再付一次；如果帳戶已經扣款，請把付款編號傳到<span class="one">官方 LINE</span>，我們幫你查。</p><p class="no">付款編號 <b class="orderNo"></b></p></section>
+  <section class="sheet word" data-when="late" hidden><h1>款項收到了</h1><p>你的指令一時拿不出來。過幾分鐘再按一次；還是不行，就把付款編號傳到<span class="one">官方 LINE</span>。</p><p class="no">付款編號 <b class="orderNo"></b></p></section>
+  <section class="sheet word" data-when="closed" hidden><h1>這一頁已經關閉</h1><p>這筆付款已經取消或退款。有問題的話，把付款編號傳到<span class="one">官方 LINE</span>。</p><p class="no">付款編號 <b class="orderNo"></b></p></section>
+  <section class="sheet word" data-when="off" hidden><h1>現在連不上</h1><p>可能是網路斷了。付款的結果不會不見，連上以後再按一次就好。</p></section>
+  <section class="sheet word" data-when="lost" hidden><h1>找不到這筆付款</h1><p>請看一下網址是不是少複製了幾個字，或在這裡填付款編號再找一次。</p>
+    <form id="find" novalidate><label class="lab" for="findNo">付款編號</label><input id="findNo" type="text" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K22-" enterkeyhint="search"><button type="submit" class="quiet"><span>再找一次</span></button><p class="err" role="alert" id="findErr" hidden>編號是 K22 開頭，後面還有三組，每組四個字。</p></form></section>
+  <section class="sheet word" data-when="demo" hidden><h1>模擬付款（示意）</h1><p>正式開通以後，這裡會換成 PAYUNi 的付款頁。現在不會收錢。</p></section>
+  <p class="acts" data-when="slow late off" hidden><button type="button" class="go" data-do="again"><span>再確認一次</span></button><button type="button" class="quiet" data-when="slow" data-do="link"><span>複製這一頁的網址</span></button></p>
+  <p class="acts" data-when="fail" hidden><button type="button" class="go" data-do="repay"><span>再付一次</span></button><a class="quiet line" target="_blank" rel="noopener noreferrer">打開官方 LINE</a></p>
+  <p class="acts" data-when="lost closed" hidden><a class="quiet line" target="_blank" rel="noopener noreferrer">打開官方 LINE</a></p>
+  <p class="acts" data-when="demo" hidden><button type="button" class="go" data-do="demoOk"><span>模擬付款成功</span></button><button type="button" class="quiet" data-do="demoNo"><span>模擬沒付成功</span></button></p>
+
+  <!-- 二、付好了：指令頁。文字照原本的 05、05b -->
+  <div class="ready" data-when="ready" hidden>
+    <p class="cook"><b>煮湯的人</b><span>好了，趁熱。</span></p>
+
+    <section class="sheet slip">
+      <p class="head" aria-hidden="true"><b>取餐單</b><span><small>桌號</small><i>22</i></span></p>
+      <p class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg><span>付費專屬版</span><em>已付款</em></p>
+      <h1 data-plan="B">你的專屬小菲助理指令</h1>
+      <h1 data-plan="A">你的專屬完整報告指令</h1>
+      <p class="intro" data-plan="B">你的完整命盤已依正式算法計算完成，並整理成專屬指令。複製後貼到 ChatGPT，小菲就會直接開始。</p>
+      <p class="intro" data-plan="A">你的完整命盤已依正式算法計算完成，並整理成專屬指令。複製後貼到 ChatGPT，就會直接生成你的完整報告——這是一次性報告，不包含小菲持續解牌的功能。</p>
+      <p class="item"><b data-plan="B">完整版＋小菲助理</b><b data-plan="A">完整版</b><span data-plan="B">NT$ 1,980</span><span data-plan="A">NT$ 888</span></p>
+
+      <form id="who" novalidate autocomplete="off">
+        <div class="f" id="fName">
+          <label class="lab" for="name">稱呼</label>
+          <div class="val"><canvas id="sign" role="img" aria-label="你寫的名字" hidden></canvas><input id="name" type="text" maxlength="20" placeholder="請輸入姓名或稱呼" enterkeyhint="done"></div>
+          <p class="fine" id="inkNote" hidden>點菜單上的名字是手寫的，這裡再打一次字，小菲才看得懂。</p>
+          <p class="err" role="alert" hidden>請輸入姓名或稱呼。</p>
+        </div>
+        <fieldset class="f" id="fBirth">
+          <legend class="lab">出生日期</legend>
+          <div class="val ymd"><label><select id="by" aria-label="出生年"></select><span>年</span></label><label><select id="bm" aria-label="出生月"></select><span>月</span></label><label><select id="bd" aria-label="出生日"></select><span>日</span></label></div>
+          <p class="err" role="alert" hidden>請選擇完整的出生年、月、日，且不是未來的日期。</p>
+        </fieldset>
+        <fieldset class="f" id="fSex">
+          <legend class="lab">性別</legend>
+          <div class="val sex"><label><input type="radio" name="sex" id="sexF" value="女"><i></i><span>女</span></label><label><input type="radio" name="sex" id="sexM" value="男"><i></i><span>男</span></label><label><input type="radio" name="sex" id="sexN" value="不指定"><i></i><span>不指定</span></label></div>
+          <p class="err" role="alert" hidden>請選擇性別，或選擇不指定。</p>
+          <p class="fine">性別與目前的人生階段會用於調整解讀語境，不影響本命牌與隱藏牌的計算結果。</p>
+        </fieldset>
+        <p class="fine keepout">這些資料只會在你目前這個瀏覽器分頁中用來計算命盤，不會上傳、不會儲存進資料庫，也不會傳送給任何 AI 服務。關閉分頁後就不會留下紀錄。</p>
+      </form>
+    </section>
+
+    <section class="sheet once" data-plan="A">
+      <p>這是一次性的報告，不需要另外建立 ChatGPT 專案或設定記憶——打開一個新的對話，直接複製貼上就可以了。</p>
+    </section>
+
+    <section class="sheet home" id="home" data-plan="B">
+      <h2>複製前，先為小菲準備一個乾淨的家</h2>
+      <p>為了避免其他聊天中的人物、八字或既有記憶影響這次解讀，請先建立一個獨立專案。這項設定只需完成一次，以後都可以回到此專案繼續和小菲解牌。<span class="emo">🤍</span></p>
+      <div class="cards" id="cards" tabindex="0" role="group" aria-label="建立專案的四張教學圖">
+        <img src="assets/guide/1.webp" width="720" height="900" alt="STEP 1 打開「專案」：從 ChatGPT 首頁進入專案列表，點右上角＋建立新專案">
+        <img src="assets/guide/2.webp" width="720" height="900" alt="STEP 2 幫專案命名：輸入「小菲｜靈魂配方助理」">
+        <img src="assets/guide/3.webp" width="720" height="900" alt="STEP 3 選對記憶設定：選擇「僅限專案的記憶」，按下儲存">
+        <img src="assets/guide/4.webp" width="720" height="900" alt="STEP 4 把整段指令貼到聊天畫面最下方的訊息輸入框並送出">
+      </div>
+      <p class="turn"><button type="button" id="prev" aria-label="上一步"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.500 6-6 6 6 6"/></svg></button><span id="count" aria-live="polite">1／4</span><button type="button" id="next" aria-label="下一步"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.500 6 6 6-6 6"/></svg></button></p>
+      <p class="fine cap">不同手機或 ChatGPT App 版本的按鈕位置可能略有不同，請以「專案」與「僅限專案的記憶」兩個名稱為準。</p>
+      <ol class="steps" id="steps">
+        <li>打開 ChatGPT 的「專案」，點右上角＋。</li>
+        <li>專案名稱輸入「小菲｜靈魂配方助理」。</li>
+        <li>記憶選擇「僅限專案的記憶」，按下儲存。</li>
+        <li>回到此頁面，點選下方「複製專屬指令」，再回到 ChatGPT 專案貼上並送出。</li>
+      </ol>
+      <label class="done"><input type="checkbox" id="made"><i></i><span>我已建立「小菲｜靈魂配方助理」專案，並選擇「僅限專案的記憶」。</span></label>
+      <p class="err remind" role="alert" id="remind" hidden>再確認一次專案記憶設定，就可以安心帶小菲回家了。<span class="emo">🤍</span></p>
+    </section>
+
+    <div class="dock" id="dock">
+      <div class="told" id="told" role="status"></div>
+      <button type="button" class="go" id="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="two" d="M9 9.500h9.500V20H9z"/><path class="two" d="M15 9.500V4.500H5.500V15H9"/><path class="tick" d="m5 12.500 4.500 4.500L19 7.500"/></svg><span></span></button>
+    </div>
+
+    <section class="spare">
+      <button type="button" class="quiet" id="down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.500v11m-4.500-4.500 4.500 4.500 4.500-4.500M5 19.500h14"/></svg><span>無法貼上？下載專屬指令檔</span></button>
+      <p class="fine" id="downHint">如果貼上後出現「訊息太長」，可以改用下載檔案的方式啟動。</p>
+      <div class="sheet got" id="got" hidden>
+        <img data-plan="B" src="assets/guide/upload.webp" width="700" height="874" loading="lazy" alt="手機即可操作：下載・上傳・完成。1 下載指令檔：在網站點選「下載」。2 上傳到 ChatGPT：在小菲專案中，點選「上傳檔案」。3 貼上並送出：確認檔案後，貼上啟動訊息。">
+        <ol class="steps" data-plan="B"><li>打開 ChatGPT，進入「小菲｜靈魂配方助理」專案</li><li>將剛下載的專屬指令檔上傳到專案資料中</li><li>在專案裡開啟一個新的對話</li><li>貼上網站提供的短版啟動訊息</li><li>送出後，小菲會完整讀取專屬指令與命盤資料並直接開始</li></ol>
+        <ol class="steps" data-plan="A"><li>打開 ChatGPT，開啟一個新的對話</li><li>將剛下載的專屬指令檔上傳到這個對話中</li><li>貼上下方的短版啟動訊息並送出</li><li>送出後，小菲會完整讀取專屬指令與命盤資料並直接開始</li></ol>
+        <div class="starter"><p id="starter"></p><button type="button" class="quiet" id="copyStart"><span>複製啟動訊息</span></button></div>
+      </div>
+    </section>
+
+    <section class="sheet stub">
+      <p>付款編號 <b class="orderNo"></b></p>
+      <p class="fine">這一頁的網址存起來，之後隨時可以再打開。遇到問題，把付款編號傳到<a class="line one" target="_blank" rel="noopener noreferrer">官方 LINE</a>。</p>
+      <button type="button" class="quiet" data-do="link"><span>複製這一頁的網址</span></button>
+    </section>
+  </div>
+
+  <footer><b>靈魂配方使用手冊</b><p>看懂自己，不是為了被定義，而是為了更自由地使用自己。</p></footer>
+</main>
+
+<p class="sr" id="live" aria-live="polite"></p>
+<noscript><p class="nojs">請先打開瀏覽器的 JavaScript，才能確認付款、拿到你的指令。</p></noscript>
+<script type="module" src="js/pickup/page.js"></script>
+</body>
+</html>

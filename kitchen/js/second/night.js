@@ -7,6 +7,7 @@ import { CARDS, external, hidden } from '../cards.js';
 import { Node, quat, v3, clamp, mix, smooth, lin, ease } from '../world.js';
 import { cardNote } from '../sound.js';
 import { createPaper } from './paper.js';
+import { API, order } from './pay.js';
 
 /* 鏡頭：eye 站在哪裡、at 看哪裡。wide 是橫的畫面，low 是手機橫放（畫面很矮，按鈕佔的地方比較大）。
    keep 是字幕不能蓋到的東西（門上的紙條、點菜單、菜名），room 是它下面還要再留幾個像素；螢幕太矮、放不下的時候，整個畫面會往上推 */
@@ -146,10 +147,16 @@ export function createNight(W, ui, snd, { X, cook, room, panels: P, reduced = fa
   async function boil() { snd.set('boil', 0.9, 0.4); snd.set('lid', 0.5, 0.2); st.soup.boil = 1; await wait(0.6); snd.gush(2.2, 1); snd.set('lid', 0, 0.8); wait(2).then(() => { snd.set('boil', 0.45, 2); st.soup.boil = 0.35; }); }
   async function closeBook() { await paper.paint(null, S.name); shoot('pages', 0.5); await wait(0.3); snd.page(0.7); await to(front, 'q', quat.id(), 0.9, ease.io); snd.clink(0.1); shoot('label', 2.4); await wait(1.6); await she(T.truth[0]); await say(T.truth[1]); }
 
-  /* ---------- 五、要補回來嗎、結帳單（示意）、離開 ---------- */
+  /* ---------- 五、要補回來嗎、結帳單、去付款；先不補的，走回巷子裡 ---------- */
   async function billScene() {
-    ui.clear(); shoot('cook', 2.4); await wait(1.3); let plan = null; if (await P.choice(T.ask, T.askYes, T.askNo)) { shoot('slip', 2.2); snd.paper(0.8); await wait(0.7); plan = await P.bill(S); }
-    shoot('near', 2.2); await wait(0.9); for (const l of plan ? T.paid : T.later) await she(l); await wait(0.3);
+    ui.clear(); shoot('cook', 2.4); await wait(1.3); let note = '';
+    if (await P.choice(T.ask, T.askYes, T.askNo)) for (;;) {
+      shoot('slip', 2.2); snd.paper(0.8); await wait(0.7); const plan = await P.bill(S, note); if (!plan) break;
+      const slip = order(plan).catch((e) => { console.error(e); return null; }); shoot('near', 2.2); await wait(0.9); await she(T.paid); const o = await ui.busy(slip);               // 他說話的時候，後台已經在開付款單了
+      if (o) { say(T.bill.going, { dim: true, stay: true }); o.go(); if (!API) W.stop(); await new Promise(() => {}); }                                                              // 這一頁到這裡為止，付好會打開 pickup.html
+      note = T.bill.fail;
+    }
+    shoot('near', 2.2); await wait(0.9); for (const l of T.later) await she(l); await wait(0.3);
   }
   async function endScene() {
     ui.clear(); shoot('cook', 3); snd.creak(1.4, 0.6); await wait(0.5); await to(st, 'black', 1, 1.1); snd.unlatch(0.7); outside(); X.rain = 0.42; st.rain = 0.45; snd.set('rain', 1.25, 1.5); snd.set('boil', 0.16, 1); snd.set('flame', 0, 1); snd.set('stir', 0.2, 1);

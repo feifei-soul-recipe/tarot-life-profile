@@ -8,7 +8,7 @@ create table if not exists kitchen.orders (
   no        text primary key check (no ~ '^K22(-[0-9A-HJKMNP-TV-Z]{4}){3}$'),   -- 付款編號，也是客人之後再打開指令頁的鑰匙
   plan      text not null check (plan in ('A', 'B')),                            -- A 完整版 888；B 完整版＋小菲助理 1,980
   amount    integer not null check (amount > 0),
-  state     text not null default 'new' check (state in ('new', 'waiting', 'paid', 'failed')),
+  state     text not null default 'new' check (state in ('new', 'waiting', 'paid', 'failed', 'closed')),   -- closed：退款以後人工關掉，不會再自己打開
   terms     text not null,                                                       -- 客人同意的是哪一版購買須知
   made_at   timestamptz not null default now(),                                  -- 按下結帳、同意購買須知的時間
   paid_at   timestamptz,
@@ -51,7 +51,7 @@ begin
   return 'ok';
 end $$;
 
--- 記下 PAYUNi 說的結果。已經付款的，不會被重複或晚到的通知改掉；金額不對的不算付款
+-- 記下 PAYUNi 說的結果。已經付款的、人工關掉的，不會被重複或晚到的通知改掉；金額不對的不算付款
 create or replace function public.kitchen_order_settle(p_no text, p_amount integer, p_state text, p_trade_no text, p_pay_type text, p_pay_info jsonb, p_from text)
 returns text language plpgsql security definer set search_path = '' as $$
 declare o kitchen.orders;
@@ -65,7 +65,7 @@ begin
     insert into kitchen.log (no, what, note) values (p_no, 'mismatch', p_from || '：應收 ' || o.amount || '，收到 ' || coalesce(p_amount::text, '？'));
     return 'mismatch';
   end if;
-  if o.state = 'paid' then return 'paid'; end if;
+  if o.state in ('paid', 'closed') then return o.state; end if;
   update kitchen.orders set
     state = p_state, trade_no = coalesce(p_trade_no, trade_no), pay_type = coalesce(p_pay_type, pay_type),
     pay_info = case when p_state = 'waiting' then coalesce(p_pay_info, pay_info) end,
@@ -82,6 +82,7 @@ declare o kitchen.orders; t text; ask boolean;
 begin
   select * into o from kitchen.orders where no = p_no for update;
   if not found then return jsonb_build_object('state', 'lost'); end if;
+  if o.state = 'closed' then return jsonb_build_object('state', 'closed', 'plan', o.plan); end if;
   if o.state = 'paid' then
     select body into t from kitchen.prompts where plan = o.plan;
     if t is not null then update kitchen.orders set opens = opens + 1, opened_at = coalesce(opened_at, now()) where no = p_no; end if;
