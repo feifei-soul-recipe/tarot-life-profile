@@ -45,7 +45,7 @@ async function boot() {
   try {
     if (document.fonts?.load) await Promise.race([Promise.allSettled([document.fonts.load('600 90px "Noto Serif TC"', '靈魂配方使用手冊這條巷子尋人啟事心情販賣機'), document.fonts.load(`46px ${HAND}`, '如果人生像做菜第一夜二號菲慢火煮開千種味'), document.fonts.load('700 90px "Noto Sans TC"', '配方巷22號愚者公用電話')]), new Promise((r) => setTimeout(r, 3500))]);
     W = await createWorld($('scene'), { onProgress: (k) => load(k * 0.9), reduced, skip: ['knife', 'daikon', 'key', 'slip', 'ladle', 'slice0', 'slice1', 'slice2'], flat: FLAT, small: ['counter', 'lm'] }); if (!W) return plain(T.noGL); W.plug.brisk = 0.0205;                      // 走路要順：慢到每秒四十八格以下，就把畫面縮小一點
-    S = createStreet(W, { HAND, reduced }); X = await createOutside(W, { note: seen.back ? T.note.again : T.note.first, font: HAND, hall: S.hall }); load(1); up = true;
+    S = createStreet(W, { HAND, reduced }); X = await createOutside(W, { slip: seen.back ? 'slip1' : 'slip0', hall: S.hall }); load(1); up = true;
   } catch (e) { console.error(e); return plain(T.noLoad, true); }
   $('scene').addEventListener('webglcontextlost', (e) => { e.preventDefault(); plain(T.noLoad, true); });
 

@@ -63,6 +63,48 @@ node poses.mjs poses.json && python coat.py poses.json ../../kitchen/assets/m/ma
 
 `tools/` 裡的 `.js` 會開 `http://localhost:8000/kitchen/lane.html`，要先在專案根目錄開一個小伺服器。
 
+## 有字的東西
+
+門牌、電話、尋人啟事、包裹單、布告欄、招牌、春聯、報紙、手冊這些，都是照真的印刷品做的：門牌是壓出來的鐵牌再烤漆，尋人啟事是影印的紙，包裹單是複寫的，門上的便條是用筆寫的。每一樣都有顏色、高低、粗糙，舊的地方會掉漆、起毛邊、沾水。
+
+**要改字，改 `words.js`**，再重印一次：
+
+```
+export FONTS=字型資料夾 PHOTOS=照片資料夾
+python signs.py look lost,parcel out                             # 先看幾樣（名字在 words.js 和 signs.py）
+python signs.py bake out 2                                       # 重印第幾張大圖，不寫就四張都印
+python signs.py single out                                       # 自己一張圖的：販賣機的面板、手冊、門上的便條、22 號門牌
+python signs.py map out                                          # 每一樣在圖上的哪裡，寫進 kitchen/js/lane/inkmap.js
+cp out/*.webp out/*.jpg ../kitchen/assets/t/
+```
+
+- 四張大圖：`ink0` 是 22 號門牌的正面和背面；`ink1` 是書店的燈箱招牌、簡介、三扇門的說明；`ink2` 是電話、尋人啟事、包裹單、椅子上的紙條、報紙；`ink3` 是米行招牌、米袋、海報、鐵捲門、21 號門牌、電表、磅秤、春聯。每一樣貼在哪裡、多大，在 `kitchen/js/lane/ink.js`。
+- 照片用 `tools/photos.js` 在巷子裡拍：`node tools/photos.js photos`。撐傘的人或貓換了樣子，就重拍再重印 `ink2`。
+- 「迷惘」那一圈字會左右顛倒，是網頁畫的時候翻的，圖不用另外做。
+- 字型沒有收進專案，只有印好的圖。從 npm 下載，解開放在 `FONTS` 裡（資料夾名字看 `ink.py` 的 `SRC`）：
+
+| 用在哪裡 | 字型 | 授權 |
+|---|---|---|
+| 手寫的字：包裹單、門上的便條、紙條 | 辰宇落雁體 `@fontpkg/chenyuluoyan` | SIL OFL 1.1 |
+| 尋人啟事、報紙的報頭、米行的小字、印章 | 文鼎中楷，Ubuntu 的套件 `fonts-arphic-ukai` | Arphic Public License |
+| 門牌、電話、販賣機 | 昭源環方 `@fontsource/chiron-goround-tc` | SIL OFL 1.1 |
+| 電表、磅秤 | 滑油字 `@fontsource/wdxl-lubrifont-tc` | SIL OFL 1.1 |
+| 海報、鐵捲門 | 霞鶩漫黑 `@fontsource/lxgw-marker-gothic` | SIL OFL 1.1 |
+| 春聯、米行招牌、米袋 | Yuji Boku `@fontsource/yuji-boku` | SIL OFL 1.1 |
+| 三扇門的說明、簡介 | 芫荽 `@fontsource/iansui` | SIL OFL 1.1 |
+| 手冊、書店招牌、表格、內文 | 思源宋體、思源黑體 `@fontsource/noto-serif-tc`、`noto-sans-tc` | SIL OFL 1.1 |
+| 電話的本機號碼 | Special Elite `@fontsource/special-elite` | Apache 2.0 |
+| 電話的時間 | DSEG7 `dseg` | SIL OFL 1.1 |
+
+文鼎中楷是四套字包在一起，取出臺灣的那一套：
+
+```
+apt-get download fonts-arphic-ukai && dpkg-deb -x fonts-arphic-ukai_*.deb ukai
+python -c "from fontTools.ttLib import TTCollection as C; C('ukai/usr/share/fonts/truetype/arphic/ukai.ttc').fonts[2].save('字型資料夾/xukai/package/ukai-tw-400-normal.ttf')"
+```
+
+這套字的「啟」是舊寫法「啓」，`ink.py` 會用同一套字的零件拼成現在通行的樣子。
+
 ## 哪支做什麼
 
 | 腳本 | 做出來的檔 | 裡面有什麼 |
@@ -88,12 +130,13 @@ node poses.mjs poses.json && python coat.py poses.json ../../kitchen/assets/m/ma
 | `bike.py` | bike | 腳踏車 |
 | `high.py` | high | 樓上的窗、水塔、路燈、天線 |
 | `books.py` | shopf、shopr | 書店的門面和裡面。裡面的光先算好在貼圖裡 |
+| `signs.py` `ink.py` `words.js` | ink0–ink3、vendface、book、slip0、slip1、plate22 | 所有有字的東西 |
 | `kit.py` `kit2.py` `mats.py` `trim.py` `merge.py` `rd.py` | | 共用的工具和材質 |
 
 ## 規矩
 
 - 單位是公尺。工作檯的高度是 y = 0，巷子的地面是 −1.02，我們這面牆 z = −1.905，對面牆 z = −7.9。
-- 字不要烘進貼圖：巷子的字有一輪會左右顛倒，都由網頁自己畫。
+- 字不要烘進模型的貼圖：巷子的字有一輪會左右顛倒。要印在 `ink` 那幾張上，網頁才翻得過來。
 - 同一個面不要疊兩層，遠看會閃。至少隔 2 毫米。
 - 三個塑膠籃一個面都不拿掉，從哪個洞看進去都要是滿的。
 - 模型檔有兩種格式，網站都讀得懂：`v: 2` 是壓過的，沒有 `v` 的是還沒壓的。第一夜和第二夜的模型檔還沒壓，之後想讓那兩頁也載得快一點，跑一次 `pack.py` 就好。

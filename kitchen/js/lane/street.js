@@ -6,7 +6,8 @@ import { Shape, FS_OUT } from '../second/outside.js';
 import { v3, quat, m4, clamp, mix, smooth } from '../world.js';
 import { T } from './story.js';
 import { ZW, ZB, GY, TOP, M0, M1, UNIT, face, blob, tube, rod } from './shape.js';
-import { paintSigns, CELL } from './signs.js';
+import { paintSigns } from './signs.js';
+import { createInk, pins } from './ink.js';
 import { createProps } from './props.js';
 import { walker, HIP } from './gait.js';
 import { buildBack, buildBlank, upper, UPS, HIGH, VEND, DISPLAY, DIALC, METER, LOST, NET, PARCEL, STOOL, SACK, MIR, PHONE, RICE } from './back.js';
@@ -155,7 +156,7 @@ const at = (x, y = 0, z = 0) => m4.trs([x, y, z], [0, 0, 0, 1], 1), mul = m4.mul
 // 繞著一個點轉：c 是軸的位置，q 是轉多少，off 是再搬開多少
 const turn = (c, q, off = [0, 0, 0]) => mul(m4.trs(v3.add(c, off), q, 1), at(-c[0], -c[1], -c[2]));
 // 小東西離多遠還要畫
-const FAR = { shutter: 30, crate: 22, lost: 20, leaves: 16, meter: 16, pot: 16, scallion: 15 };
+const FAR = { shutter: 30, crate: 22, leaves: 16, pot: 16, scallion: 15 };
 
 export function createStreet(W, { HAND, reduced }) {
   const { G, use, M, T: tx, nodes, cam, st } = W, { gl } = G;
@@ -166,27 +167,16 @@ export function createStreet(W, { HAND, reduced }) {
   const serif = '"Noto Serif TC",serif', sans = '"Noto Sans TC",sans-serif'; let tex = {}, mesh = {}, own = {}, room = null, man = null, kitty = null;
 
   function textures() {
-    const old = (x, w, h, n = 260) => { for (let i = 0; i < n; i++) { x.fillStyle = `rgba(${i % 3 ? '30,20,14' : '190,196,186'},${0.05 + (i * 37 % 10) / 90})`; x.fillRect((i * 7919) % w, (i * 104729) % h, 2 + i % 9, 1 + i % 4); } };
-    const plate = (f) => paint(512, 288, (x, w, h) => { x.fillStyle = '#12544c'; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(240,244,236,.92)'; x.lineWidth = 7; x.strokeRect(14, 14, w - 28, h - 28); x.fillStyle = '#eef1e8'; x.textAlign = 'center'; x.textBaseline = 'middle'; f(x, w, h); old(x, w, h); });
-    tex = paintSigns(G, { HAND }); const dot = (c) => paint(2, 2, (x) => { x.fillStyle = c; x.fillRect(0, 0, 2, 2); }); tex.none = dot('#141a20'); tex.full = dot('#fff'); tex.flat = dot('#808069');
-    // 巷子的全景（給會反光的東西照）、東西靠牆靠地的陰影、地上的小石子：沒載到就用平的
-    for (const [k, f, o] of [['env', 'lane_env.webp', { wrap: true }], ['touch', 'lane_touch.webp', {}], ['grit', 'lane_grit.jpg', { wrap: true }]]) G.loadImage(BASE + 't/' + f).then((i) => { tex[k] = G.texImage(i, { wrap: false, ...o }); }).catch(() => {});
-    tex.front = plate((x, w) => { x.font = `600 58px ${sans}`; x.fillText('配方巷', w / 2, 78); x.font = `700 142px ${sans}`; x.fillText('22', w / 2 - 26, 188); x.font = `600 50px ${sans}`; x.fillText('號', w / 2 + 104, 214); });
-    tex.rear = plate((x, w) => { x.font = `700 150px ${sans}`; x.fillText(T.gadgets.plate.back[0], w / 2, 130); x.font = `600 52px ${sans}`; x.fillText(T.gadgets.plate.back[1], w / 2, 230); });
-    tex.sign = paint(1024, 230, (x, w, h) => { const g = x.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, w * 0.56); g.addColorStop(0, '#f6e6c8'); g.addColorStop(1, '#c79a63'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.fillStyle = '#5a2722'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `600 118px ${serif}`; [...T.sign[0]].forEach((c, i) => x.fillText(c, w / 2 + (i - 1.5) * 168, 98)); x.font = `500 30px ${serif}`; [...T.sign[1]].forEach((c, i, a) => x.fillText(c, w / 2 + (i - (a.length - 1) / 2) * 38, 192)); old(x, w, h, 120); });
-    tex.book = paint(1024, 700, (x, w, h) => { x.fillStyle = '#f1e6d0'; x.fillRect(0, 0, w, h); const g = x.createLinearGradient(w / 2 - 90, 0, w / 2 + 90, 0); g.addColorStop(0, 'rgba(90,60,40,0)'); g.addColorStop(0.5, 'rgba(90,60,40,.5)'); g.addColorStop(1, 'rgba(90,60,40,0)'); x.fillStyle = g; x.fillRect(w / 2 - 90, 0, 180, h); x.fillStyle = '#6a3a33'; x.textAlign = 'center'; x.font = `600 74px ${serif}`; x.fillText('靈魂配方', 256, 210); x.font = `500 46px ${serif}`; x.fillText('使用手冊', 256, 292); x.strokeStyle = '#a66f68'; x.lineWidth = 5; x.beginPath(); x.arc(256, 460, 74, -0.6, 5.0); x.stroke(); for (let i = 0; i < 6; i++) { const a = 610 + (i % 3) * 122, b = 90 + Math.floor(i / 3) * 235; x.strokeStyle = '#a66f68'; x.lineWidth = 4; x.strokeRect(a, b, 96, 172); x.fillStyle = ['#d9b7a8', '#c9cdb4', '#b9c8cd', '#ddc890', '#cfa9a2', '#c5b9ce'][i]; x.fillRect(a + 9, b + 9, 78, 154); x.beginPath(); x.fillStyle = 'rgba(106,58,51,.72)'; x.arc(a + 48, b + 86, 20 + i % 3 * 5, 0, 7); x.fill(); } x.fillStyle = 'rgba(80,55,45,.55)'; for (let i = 0; i < 4; i++) x.fillRect(612, 566 + i * 27, i === 3 ? 190 : 336, 5); });
-    tex.notes = paint(1024, 1024, (x, w, h) => {
-      const sheet = (cx, cy, sw, sh, r, c, f) => { x.save(); x.translate(cx, cy); x.rotate(r); x.fillStyle = 'rgba(30,18,10,.32)'; x.fillRect(-sw / 2 + 8, -sh / 2 + 12, sw, sh); x.fillStyle = c; x.fillRect(-sw / 2, -sh / 2, sw, sh); x.textAlign = 'center'; x.textBaseline = 'middle'; f(sw, sh); x.fillStyle = '#a5382c'; x.beginPath(); x.arc(0, -sh / 2 + 22, 12, 0, 7); x.fill(); x.restore(); };
-      sheet(352, 520, 560, 860, -0.025, '#f3ead9', () => { x.fillStyle = '#8a3527'; x.font = `600 80px ${serif}`; x.fillText(T.about.head, 0, -310); x.fillStyle = '#33251f'; x.font = `400 46px ${HAND}`; ['如果人生像做菜，', '在查食譜之前，', '你可能要先知道，', '你有哪些材料。'].forEach((l, i) => x.fillText(l, 0, -170 + i * 82)); x.fillRect(-190, 180, 380, 3); x.font = `400 56px ${HAND}`; x.fillText('菲菲', 120, 270); });
-      T.about.doors.forEach(([n], i) => sheet(832, 200 + i * 300, 300, 236, [0.05, -0.04, 0.03][i], ['#dfe6e6', '#f0dcae', '#ecd0c8'][i], () => { x.fillStyle = '#33251f'; x.font = `400 62px ${HAND}`; x.fillText(n, 0, 10); x.font = `400 40px ${HAND}`; x.fillText(['← 後門', '22 號', '巷底 →'][i], 0, 78); }));
-    }, { srgb: true });
+    tex = paintSigns(G, { HAND }); const dot = (c) => paint(2, 2, (x) => { x.fillStyle = c; x.fillRect(0, 0, 2, 2); }); tex.none = dot('#141a20'); tex.full = dot('#fff'); tex.flat = dot('#808069'); tex.vend = tex.book = tex.none;
+    // 巷子的全景（給會反光的東西照）、東西靠牆靠地的陰影、地上的小石子、販賣機的櫥窗、翻開的手冊：沒載到就用平的
+    for (const [k, f, o] of [['env', 'lane_env.webp', { wrap: true }], ['touch', 'lane_touch.webp', {}], ['grit', 'lane_grit.jpg', { wrap: true }], ['vend', 'vendface.webp', {}], ['book', 'book.webp', {}]]) G.loadImage(BASE + 't/' + f).then((i) => { tex[k] = G.texImage(i, { wrap: false, ...o }); }).catch(() => {});
   }
   // 水裡的牌
   S.paintCard = (n, c) => { const t = paint(480, 840, (x, w, h) => { x.fillStyle = '#efe0c0'; x.fillRect(0, 0, w, h); x.strokeStyle = '#8f5a4f'; x.lineWidth = 7; x.strokeRect(24, 24, w - 48, h - 48); x.lineWidth = 2; x.strokeRect(38, 38, w - 76, h - 76); x.fillStyle = '#6a3a33'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `600 190px ${serif}`; x.fillText(String(n), w / 2, 330); x.lineWidth = 7; x.beginPath(); x.arc(w / 2, 325, 158, -0.55, 5.0); x.stroke(); x.font = `600 82px ${serif}`; x.fillText(c.name, w / 2, 640); }); if (tex.card) gl.deleteTexture(tex.card); tex.card = t; };
   // 心情販賣機掉出來的那一罐：瓶身的圖選到了才畫，蓋子和底是乾淨的鋁
   S.can = async (i, hot, line) => { const [parts] = await Promise.all([W.load('can'), document.fonts?.load(`400 92px ${HAND}`, line).catch(() => {}), document.fonts?.load('700 200px "Noto Serif TC"', line).catch(() => {})]), k = tex.can(i, hot, line, S.flip > 0.5), o = tx.can; tx.can = k; if (o) { gl.deleteTexture(o.a); gl.deleteTexture(o.n); } if (!tx.alu) tx.alu = tex.alu(); return parts.map((q) => ({ ...q, tex: q.g.name === 'metal' ? 'alu' : 'can', g: { ...q.g, metal: q.g.name === 'metal' ? 1 : 0.30 } })); };
   // 按下去，每一顆按鈕都閃一下
-  S.blink = async () => { const c = document.createElement('canvas'); c.width = 50; c.height = 18; const x = c.getContext('2d'), put = (col) => { x.fillStyle = col; x.fillRect(0, 0, 50, 18); gl.bindTexture(gl.TEXTURE_2D, tex.vend); for (const e of [0, 850]) gl.texSubImage2D(gl.TEXTURE_2D, 0, e, 586, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); }; for (const [col, t] of reduced ? [['#4a1f1a', 1.2], ['#c23b2a', 0]] : [['#ffc9a8', 0.13], ['#4a1f1a', 0.13], ['#ffc9a8', 0.13], ['#4a1f1a', 0.9], ['#c23b2a', 0]]) { put(col); if (t) await new Promise((r) => setTimeout(r, t * 1000)); } };
+  S.blink = async () => { if (tex.vend === tex.none) return; const c = document.createElement('canvas'); c.width = 113; c.height = 24; const x = c.getContext('2d'), put = (col) => { x.fillStyle = col; x.fillRect(0, 0, c.width, c.height); gl.bindTexture(gl.TEXTURE_2D, tex.vend); for (const e of [0, 2048 - c.width]) gl.texSubImage2D(gl.TEXTURE_2D, 0, e, 819, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); }; for (const [col, t] of reduced ? [['#4a1f1a', 1.2], ['#c23b2a', 0]] : [['#ffc9a8', 0.13], ['#4a1f1a', 0.13], ['#ffc9a8', 0.13], ['#4a1f1a', 0.9], ['#c23b2a', 0]]) { put(col); if (t) await new Promise((r) => setTimeout(r, t * 1000)); } };
   /* ---------- 會動的東西：打開多少（o）、被碰到之後晃幾下（jig） ---------- */
   const O = (k) => S.o[k] || 0, J = (k, f = 11, d = 2.2) => { const t = st.t - (S.jig[k] ?? -99); return t < 4 ? Math.exp(-d * t) * Math.sin(t * f) : 0; };
   const MOVE = {
@@ -230,7 +220,7 @@ export function createStreet(W, { HAND, reduced }) {
     // 傘：手到哪裡就到哪裡，傘面自己慢半拍
     const at0 = m4.pt(M, spin(spin(HELD, [0, 1, 0], tw[1]), [0, 0.88, 0], tw[0])).slice(0, 3), e = g.umb; o.top = mul(m4.trs(at0, quat.mul(ang(0, -mix(o.yaw, c.yaw, 0.5) * DEG), ang(e.pitch, 0, e.roll)), 1), m4.trs([0.054, 0.570, -0.085], quat.mul(ang(0, 180), ang(11.5, 0, 3.7)), 1)); if (off < 0.5) bones(kit, u, o.top);
   };
-  const bones = (kit, u, m) => { if (man) { const p = use('out'); p.set({ ...u, tG: kit.lane, tP: tex.atlas, tK: tex.atlas, uM: m }); man.frame.mesh.draw(); } };
+  const bones = (kit, u, m) => { if (man) { const p = use('out'); p.set({ ...u, tG: kit.lane, tP: tex.pane, tK: tex.none, uM: m }); man.frame.mesh.draw(); } };
   const cloth = (u, m, off = 0) => { if (man) { use('hCloth').set({ uOnly: 0, ...u, uM: m, tDr: man.drops, uOff: off }); man.cloth.mesh.draw(); } };
   // 自己頭上的傘：抬頭才看得到
   const mine = () => { const f = cam.fwd || [0, 0, 1], l = Math.hypot(f[0], f[2]) || 1, yaw = Math.atan2(-f[0], f[2]); return m4.trs([cam.eye[0] + (f[0] * 0.06 - f[2] * 0.18) / l, cam.eye[1] + 0.35, cam.eye[2] + (f[2] * 0.06 + f[0] * 0.18) / l], quat.mul(ang(0, 180 - yaw * DEG), ang(5, 0, 2)), 0.95); };   // 傘柄在右手邊，不擋住前面
@@ -243,18 +233,26 @@ export function createStreet(W, { HAND, reduced }) {
     p = use('hEye'); p.set({ ...u, uM: H, uPu: pupil, uFw: v3.norm([H[8] * -1, H[9] * -1, H[10] * -1]) }); kitty.cat_eye.mesh.draw();
     p = use('out'); p.set({ ...u, uM: H, uFlp: 0 }); kitty.cat_whisker.mesh.draw();
   };
+  /* 印好的東西：邊緣是半透明的，疊在已經畫好的東西上面 */
+  let printed = {}; const ink = (u, lane, f) => {
+    const p = use('outTex'), n = performance.now(); p.set({ ...u, tG: lane, uBk: 3, uNS: 1, uRg: 1.25, uMetal: 0, uFlp: S.flip }); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -2);
+    f((k, m, on = 1) => { p.set({ uM: m, uOn: on }); for (const q of printed[k]) { const t = tx[q.n]; if (t) { p.set({ tA: t.a, tN: t.n, uOff: clamp(1 - (n - t.t) / 700) }); q.mesh.draw(); } } });
+    p.set({ uBk: 0, uOff: 0, uOn: 1 }); gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND);
+  };
+  const press = (i, get) => Promise.all([get(`ink${i}_a.webp`, { srgb: true, wrap: false }), get(`ink${i}_n.jpg`, { wrap: false })]).then(([a, k]) => { tx['ink' + i] = { a, n: k, t: performance.now() }; }).catch(() => {});
   /* ---------- 畫一次整條巷子（v：從哪裡看、要不要畫地面和自己） ---------- */
   const drawPack = (pk, x, v) => { const e = v.eye[0]; let a = -1, b = 0; for (const g of pk.list) { if (!seen(v.vp, g.lo, g.hi, x)) continue; const d = Math.max(g.lo[0] + x - e, e - g.hi[0] - x, 0), n = d < v.fine ? g.m : g.n; if (a >= 0 && g.at === b) b = g.at + n; else { if (a >= 0) pk.mesh.draw(a, b - a); a = g.at; b = g.at + n; } } if (a >= 0) pk.mesh.draw(a, b - a); };
   const scene = (kit, v) => {
-    const { lane } = kit, u = { ...kit.U, ...v.u }, e = v.eye[0], A = { tG: lane, tP: tex.atlas, tK: tex.atlas, uFlp: 4 * S.flip }; let p;
+    const { lane } = kit, u = { ...kit.U, ...v.u }, e = v.eye[0], A = { tG: lane, tP: tex.pane, tK: tex.none, uFlp: S.flip }; let p;
     for (const x of S.mains) {
       const d = Math.max(x + M0 - e, e - x - M1, 0); if (d > 27 || !seen(v.vp, [M0, GY, ZB - 1.5], [M1, TOP + 1.8, ZW], x)) continue; const X = at(x), put = (m, k = X, o = {}) => { p.set({ uM: k, ...o }); m.draw(); }, off = (k, q = 12) => Math.abs(k + x - e) > q;
       p = use('out'); p.set({ ...u, ...A, uM: X }); drawPack(kit.mesh, x, v); if (!props.ready('door22') && !off(0, 16)) kit.stand.draw(); if (v.ground) mesh.ground.draw();
-      for (const k in own) { if (d > 0 && off(own[k].x, FAR[k] || 10)) continue; const f = k === 'lost'; if (f) p.set({ tK: tex.lost, uFlp: S.flip }); put(own[k].mesh, mul(X, MOVE[k]())); if (f) p.set({ tK: tex.atlas, uFlp: 4 * S.flip }); }
-      p.set({ uFlp: S.flip }); { const m = props.get('vendlit'); if (m) put(m, X, { tP: tex.vend, uOn: 2.2 * S.vend }); } { const m = props.get('sacklab'); if (m && !off(SACK[0], 14)) { p.set({ uFlp: 4 * S.flip }); put(m, X); p.set({ uFlp: S.flip }); } } put(mesh.sign, X, { tP: tex.sign, uOn: 0.35 + 0.65 * S.shop }); p.set({ uOn: 1 }); if (!off(-2.6, 16)) put(mesh.notes, X, { tK: tex.notes });
+      for (const k in own) { if (d > 0 && off(own[k].x, FAR[k] || 10)) continue; put(own[k].mesh, mul(X, MOVE[k]())); }
+      { const m = props.get('vendlit'); if (m) put(m, X, { tP: tex.vend, uOn: 2.2 * S.vend }); } { const m = props.get('sacklab'); if (m && tx.ink3 && !off(SACK[0], 14)) put(m, X, { tK: tx.ink3.a, uFlp: 4 * S.flip }); } p.set({ tP: tex.pane, uFlp: S.flip, uOn: 1 });
       if (S.lit > 0.05) put(mesh.bulb, X, { uOn: S.lit }); p.set({ uOn: 1 }); if (!off(DX)) put(mesh.cord, mul(X, at(0, S.pull)));
-      if (!off(PLATE[0], 14)) { const a = S.plate, k = mul(X, m4.trs([PLATE[0], PLATE[1], ZW - 0.012 - 0.11 * Math.abs(Math.sin(a / DEG))], ang(0, a), 1)); put(mesh.front, k, { tP: tex.front }); put(mesh.rear, k, { tP: tex.rear }); }
       if (!off(CAT[0], 12)) cat(u, v, x); props.draw('main', u, v, x, lane);
+      // 有字的東西：門牌會翻面，尋人啟事掀得起來，電表的銘牌跟著箱門
+      ink(u, lane, (put) => { put('main', X); put('sign', X, 0.35 + 0.65 * S.shop); if (!off(PLATE[0], 14)) put('plate', mul(X, m4.trs([PLATE[0], PLATE[1], ZW - 0.012 - 0.11 * Math.abs(Math.sin(S.plate / DEG))], ang(0, S.plate), 1))); if (!off(METER[0], 16)) put('meter', mul(X, MOVE.meter())); if (!off(-1.28, 20)) { put('lost', mul(X, MOVE.lost())); put('tape', X); } });
       // 門：22 號、後門
       kit.leaf(x, { ...v.u, uFlp: S.flip }); const D = doorM(x), pt = use('outTex'); pt.set({ ...u, tG: lane }); const parts = (o, m) => { for (const q of o.parts) { const t = tx[q.tex]; if (t) { pt.set({ uM: m, tA: t.a, tN: t.n, uNS: 0.8, uRg: 1, uMetal: q.g.metal }); q.mesh.draw(); } } }; parts(nodes.door, D); parts(nodes.knob, mul(D, kelly));
       kit.glass(x, { ...v.u, uNear: x ? 0 : v.near }); p = use('hBack'); p.set({ ...u, tH: tx.hai, uM: D }); M.glass.draw();
@@ -263,7 +261,7 @@ export function createStreet(W, { HAND, reduced }) {
       if (v.mir) { p = use('hMir'); p.set({ ...u, uM: X, tMv: MV ? MV.tex : tx.noise, uVm: mv.vp, uMc: v3.add(MIR.c, [x, 0, 0]), uMn: MIR.n, uMx: mv.x, uMy: mv.y, uMk2: x === mv.org ? mv.k : 0 }); mesh.mir.draw(); }
     }
     p = use('out'); p.set({ ...u, ...A }); for (const b of S.blanks) { if (Math.max(b.lo - e, e - b.hi) > 27 || !seen(v.vp, [b.lo - b.c, GY, ZB - 0.2], [b.hi - b.c, TOP, ZW], b.c)) continue; p.set({ uM: at(b.c), uCut: [b.lo, b.hi], uSe: [-UNIT / 2, 1 / UNIT, 1, 0] }); drawPack(mesh.blank, b.c, v); if (v.ground) mesh.groundB.draw(); if (Math.abs(b.c - e) < 14) { p.set({ uM: at(b.c) }); cable().draw(); } }
-    for (const b of S.blanks) if (Math.max(b.lo - e, e - b.hi) < 20) props.draw('gap', { ...u, uCut: [b.lo, b.hi], uSe: [-UNIT / 2, 1 / UNIT, 1, 0] }, v, b.c, lane);
+    for (const b of S.blanks) if (Math.max(b.lo - e, e - b.hi) < 20) { const g = { ...u, uCut: [b.lo, b.hi], uSe: [-UNIT / 2, 1 / UNIT, 1, 0] }; props.draw('gap', g, v, b.c, lane); ink(g, lane, (put) => put('gap', at(b.c))); }
     if (v.self && S.me.on) person(kit, u, S.me, v); if (S.him.on && S.him.a > 0.02 && (v.self || !S.him.under)) person(kit, u, S.him, v);
     for (const f of S.food ? [S.food, ...S.foods] : S.foods) if (f.s > 0.01 && !v.self) { p = use('outTex'); p.set({ ...u, tG: lane, uM: m4.trs(f.p, f.q, f.s) }); for (const q of f.parts) { const t = tx[q.tex]; if (!t || q.g.kind === 'glass') continue; p.set({ tA: t.a, tN: t.n, uNS: 0.9, uRg: 1, uMetal: q.g.metal }); q.mesh.draw(0, q.g.base); } }
     if (v.sky) { use('hSky').set({ ...v.sky, tNo: tx.noise, uMist: u.uMist, uZen: u.uZen, uT: st.t }); G.quad(); }
@@ -297,20 +295,19 @@ export function createStreet(W, { HAND, reduced }) {
     walls: (a, b) => [[a, BACK[0], GY, TOP], [BACK[0], BACK[1], BACK[3], TOP], [BACK[1], b, GY, TOP], [SHOPW[1], -1.285, GY, TOP], [SHOPW[0], SHOPW[1], GY, SHOPW[2]], [SHOPW[0], SHOPW[1], SHOPW[3], TOP], [SHOPD[1], SHOPW[0], GY, TOP], [SHOPD[0], SHOPD[1], SHOPD[3], TOP], [M0 + 1e-4, SHOPD[0], GY, TOP]],
     programs(prog, C, VS) { C = '#define HALL 1\n' + C; prog('hBack', VS, fsBack(C)); prog('hShop', VS, fsShop(C)); prog('hRoom', VS, fsRoom(C)); prog('hGlass', VS, fsGlass(C)); prog('hCloth', VS, fsCloth(C)); prog('hJar', VS, fsJar(C)); prog('hFur', VS_FUR, fsFur(C)); prog('hMan', VS_MAN, FS_OUT, { TEX: 1, HALL: 1 }); prog('hEye', VS, fsEye(C)); prog('hMir', VS, fsMir(C)); prog('hSky', VS_SKY, FS_SKY); prog('hExit', 'uniform mat4 uVP;uniform vec3 uC,uRight;uniform vec2 uSz;out vec2 vQ;void main(){vQ=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;gl_Position=uVP*vec4(uC+uRight*vQ.x*uSz.x+vec3(0.,vQ.y*uSz.y,0.),1.);}', FS_EXIT); },
     build(s, o) {
-      const mk = (k) => (own[k] ??= new Shape()), one = (f) => { const q = new Shape(); f(q); return q.mesh(G); }; outside(s, mk, o); buildBack(s, mk, o.R); textures(); room = shopRoom(G); mesh.shopStand = one(shopStand);
-      const X = { shutter: 2.5, pot: 0.93, scallion: -0.9, crate: 5.98, mailid: MAIL[0], leaves: PLANT[0], net: NET[0], needle: DIALC[0], lost: -1.28, meter: METER[0], flapA: PARCEL[0], flapB: PARCEL[0], flap: 1.86, lid: STOOL[0] }; for (const k in own) own[k] = { mesh: own[k].mesh(G), x: X[k] ?? 0 };
+      const mk = (k) => (own[k] ??= new Shape()), one = (f) => { const q = new Shape(); f(q); return q.mesh(G); }; outside(s, mk, o); buildBack(s, o.R); pins(s, BOARD); printed = createInk(G, { BOARD, PLATE }); textures(); room = shopRoom(G); mesh.shopStand = one(shopStand);
+      const X = { shutter: 2.5, pot: 0.93, scallion: -0.9, crate: 5.98, mailid: MAIL[0], leaves: PLANT[0], net: NET[0], needle: DIALC[0], flapA: PARCEL[0], flapB: PARCEL[0], flap: 1.86, lid: STOOL[0] }; for (const k in own) own[k] = { mesh: own[k].mesh(G), x: X[k] ?? 0 };
       const b = new Shape(); buildBlank(b); mesh.blank = pack(G, b);
       const ground = (a, c) => one((q) => q.quad([a, GY, ZW], [c, GY, ZW], [c, GY, ZB], [a, GY, ZB], [0, 1, 0], [[a, ZW], [c, ZW], [c, ZB], [a, ZB]], [1, 1, 1], 1)); mesh.ground = ground(M0, M1); mesh.groundB = ground(-UNIT / 2, UNIT / 2);
-      mesh.front = one((q) => { face(q, -0.1025, 0.1025, -0.0575, 0.0575, -0.0015, 9); }); mesh.rear = one((q) => face(q, -0.1025, 0.1025, -0.0575, 0.0575, 0.0015, 9, { d: 1 }));
-      mesh.sign = one((q) => face(q, -6.22, -4.58, 1.70, 2.04, ZW - 0.117, 13)); mesh.notes = one((q) => face(q, BOARD[0] + 0.03, BOARD[1] - 0.03, BOARD[2] + 0.03, BOARD[3] - 0.03, ZW - 0.032, 10)); mesh.vpane = one((q) => face(q, DISPLAY[0] + 0.016, DISPLAY[1] - 0.016, DISPLAY[2] + 0.016, DISPLAY[3] - 0.016, VEND[2] - 0.009, 6, { d: 1 })); mesh.shopFar = one((q) => { q.wall(SHOPW[0], SHOPW[1], SHOPW[2], SHOPW[3], ZW + 0.03, [0.86, 0.60, 0.36], 11); q.wall(SHOPD[0], SHOPD[1], -0.42, SHOPD[3], ZW + 0.03, [0.72, 0.50, 0.30], 11); });
+      mesh.vpane = one((q) => face(q, DISPLAY[0] + 0.016, DISPLAY[1] - 0.016, DISPLAY[2] + 0.016, DISPLAY[3] - 0.016, VEND[2] - 0.009, 6, { d: 1 })); mesh.shopFar = one((q) => { q.wall(SHOPW[0], SHOPW[1], SHOPW[2], SHOPW[3], ZW + 0.03, [0.86, 0.60, 0.36], 11); q.wall(SHOPD[0], SHOPD[1], -0.42, SHOPD[3], ZW + 0.03, [0.72, 0.50, 0.30], 11); });
       mesh.mir = one((q) => q.grid(36, 5, (u, v) => { const a = u * 6.28318, k = v * MIR.r, c = Math.cos(a), d = Math.sin(a), p = v3.mad(v3.mad(v3.mad(MIR.c, mv.x, c * k), mv.y, d * k), MIR.n, 0.05 * (1 - v * v) - 0.018); p.uv = [c * v, d * v]; return p; }, [1, 1, 1], 6));
       mesh.bulb = one((q) => blob(q, [LAMP[0], LAMP[1] + 0.035, LAMP[2]], [0.032, 0.036, 0.032], [1, 0.80, 0.52], 11)); mesh.cord = one((q) => { tube(q, (t) => [LAMP[0] - 0.13 - 0.23 * t, mix(LAMP[1] + 0.02, LAMP[1] - 0.05, Math.sin(t * 3.14)), LAMP[2]], 0.0025, [0.75, 0.70, 0.62], 6, 10); tube(q, (t) => [CORD[0], mix(CORD[1] + 0.05, LAMP[1] + 0.02, t), CORD[2]], 0.0025, [0.80, 0.75, 0.66], 6, 4); blob(q, CORD, [0.017, 0.040, 0.017], [0.86, 0.76, 0.58], 6); });
       const wp = (r, z) => G.mesh({ P: new Float32Array([r[0], r[2], z, r[1], r[2], z, r[1], r[3], z, r[0], r[3], z]), N: new Float32Array([0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1]), U: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), I: new Uint16Array([0, 1, 2, 0, 2, 3]) }); mesh.win = wp(SHOPW, ZW + 0.005); mesh.dgl = wp([SHOPD[0] + 0.09, SHOPD[1] - 0.09, -0.42, 1.05], -1.88); S.paintCard(22, { name: T.gadgets.plate.back[1] });
       // 先載一走進來就看得到的這一側；其他的排隊，等可以走進巷子以後再來（more），先看得到的先來
-      const quiet = () => { /* 沒載到，就少這一樣 */ }; props.add('main', 'door22', 30); props.add('main', 'front', 26); props.add('main', 'ours', 22);
+      const quiet = () => { /* 沒載到，就少這一樣 */ }; props.add('main', 'door22', 30); props.add('main', 'front', 26); props.add('main', 'ours', 22); press(0, W.image); press(1, W.image);
       queue.push(() => props.add('main', 'plants', 20), () => props.add('main', 'shopf', 26), () => W.load('shopr').then((parts) => { for (const q of parts) mesh[q.g.name] = q.mesh; }).catch(quiet),
         () => Promise.all([W.load('man'), W.load('umbrella'), W.sheet('drops_n.jpg')]).then(([a, b, k]) => { man = Object.fromEntries([...a, ...b].map((o) => [o.g.name, o])); man.drops = k; }).catch(quiet),
-        () => props.add('main', 'vend', 24), () => props.add('main', 'shop', 20), () => props.add('main', 'facade', 22), () => props.add('main', 'win', 20), () => props.add('main', 'high', 34, HIGH.main).then(() => props.add('gap', 'high', 34, HIGH.gap)),
+        () => props.add('main', 'vend', 24), () => props.add('main', 'shop', 20), () => press(2, W.sheet), () => press(3, W.sheet), () => props.add('main', 'facade', 22), () => props.add('main', 'win', 20), () => props.add('main', 'high', 34, HIGH.main).then(() => props.add('gap', 'high', 34, HIGH.gap)),
         () => Promise.all([W.load('cat'), W.sheet('fur.webp')]).then(([q, k]) => { kitty = Object.fromEntries(q.map((o) => [o.g.name, o])); kitty.fur = k; kitty.info = { eye: [0.0195, 0.0030, -0.0290] }; }).catch(quiet),
         () => props.add('main', 'bike', 20), () => props.add('main', 'rice', 22), () => props.add('gap', 'phone', 18), () => props.add('gap', 'gap', 22), () => props.add('main', 'gas', 14, { gasA: [[-8.12, GY, -7.66]], gasB: [[-7.76, GY, -7.68, 25]] }).then(() => props.add('gap', 'gas', 14, { gasA: [[-4.72, GY, -7.67]], gasB: [[-4.36, GY, -7.66, -30]] })));
     },
@@ -336,7 +333,8 @@ export function createStreet(W, { HAND, reduced }) {
       for (const x of S.lampX || []) { const k = Math.exp(-Math.max(0, Math.abs(x - e[0]) - 6) * S.fog * 0.6) * S.lamps; haze({ uC: [x, 3.45, -5.4], uSz: [1.0, 1.0], uCol: v3.mul([0.034, 0.048, 0.056], k) }); haze({ uC: [x, 1.9, -5.4], uSz: [1.7, 2.3], uCol: v3.mul([0.0095, 0.0135, 0.016], k * smooth(1.2, 4, Math.abs(x - e[0]) + Math.abs(e[2] + 5.4))) }); }
       if (rain > 0.01) { use('rain').set({ ...set }); kit.quads(Math.round(more)); use('splash').set(set); gl.bindVertexArray(null); gl.drawArrays(gl.POINTS, 0, 1100); }
       if (S.exit.a > 0.005) { const x = S.exit.x, d = Math.abs(x - e[0]), c = v3.mul([1, 0.84, 0.62], 0.75 * S.exit.a); haze({ uC: [x, GY + 3.6, -4.9], uRight: [0, 0, 1], uSz: [3.6, 3.6], uCol: v3.mul([1, 0.88, 0.72], 0.805 * S.exit.a) }, 'hExit'); haze({ uC: [x, 0.5, -4.9], uSz: [5.2, 4.2], uCol: v3.mul(c, 0.16 * smooth(0.6, 3, d)) }); }
-      { const gv = { vp: cam.vp, eye: e }; gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); for (const x of S.mains) { if (Math.max(x + M0 - e[0], e[0] - x - M1) > 12) continue; props.glass('main', kit.U, gv, x); if (props.get('vendlit') && Math.abs(x + 1.86 - e[0]) < 10) { use('hJar').set({ ...kit.U, uM: at(x) }); mesh.vpane.draw(); } } gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); }
+      // 販賣機的玻璃平平的，手上那盞小燈會正好反在中間那一罐的字上，所以調弱
+      { const gv = { vp: cam.vp, eye: e }; gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); for (const x of S.mains) { if (Math.max(x + M0 - e[0], e[0] - x - M1) > 12) continue; props.glass('main', kit.U, gv, x); if (props.get('vendlit') && Math.abs(x + 1.86 - e[0]) < 10) { use('hJar').set({ ...kit.U, uLbC: kit.U.uLbC.map((c, i) => (i > 8 && i < 12 ? c * 0.15 : c)), uM: at(x) }); mesh.vpane.draw(); } } gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); }
       for (const f of S.food ? [S.food, ...S.foods] : S.foods) if (f.s > 0.01) for (const q of f.parts) if (q.g.kind === 'glass') { gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); use('hJar').set({ ...kit.U, uM: m4.trs(f.p, f.q, f.s) }); q.mesh.draw(); gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); }
       if (S.food && S.glow > 0.01) { const c = v3.add(S.food.p, [0, 0.03, 0]); haze({ uC: c, uSz: [0.26, 0.26], uCol: v3.mul([1, 0.74, 0.46], 0.052 * S.glow) }); haze({ uC: c, uSz: [0.80, 0.75], uCol: v3.mul([1, 0.66, 0.38], 0.010 * S.glow) }); }   // 食材浮上來的那一點光
       const F = cam.fwd || [0, 0, 1]; if (S.umbrella > 0.01 && F[1] + (cam.tn || 0.5) > 0.42) { S.lid = mine(); cloths({ ...kit.U }, false); cloth(kit.U, S.lid); gl.depthMask(true); gl.disable(gl.BLEND); bones(kit, kit.U, S.lid); gl.enable(gl.BLEND); gl.depthMask(false); } else cloths({ ...kit.U }, false);

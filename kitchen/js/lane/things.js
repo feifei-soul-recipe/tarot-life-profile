@@ -24,7 +24,7 @@ const L = {
   shutter: { n: 16, o: 'shutter', p: [2.52, -0.78, ZW], r: 0.50, d: [0.12, 0.30, -1], q: [1.42, 3.70, GY, 1.30, ZW], f: [2.52, -0.96, -1.66], t: 1.3, s: (a) => { for (let i = 0; i < 9; i++) setTimeout(() => a.ratchet(0.32), i * 110); } },
   pot: { n: 20, o: 'pot', t: 1.25, p: [0.94, -0.82, -2.14], r: 0.34, d: [0.10, 0.45, -1], h: [[0.93, -0.80, -2.16, 0.22], [0.92, -0.46, -2.12, 0.18], [1.24, -0.84, -2.16, 0.17]], f: [0.93, -0.98, -2.16], s: (a) => { a.slide(1.2); } },
   mail: { n: 14, o: 'mail', p: [MAIL[0], MAIL[1], ZW - 0.10], r: 0.26, d: [0.12, 0.30, -1], h: [[MAIL[0], MAIL[1], ZW - 0.07, 0.17]], f: [MAIL[0], MAIL[1] + 0.03, ZW - 0.06], s: (a) => { a.clink(0.7); } },
-  plate: { n: 22, p: [PLATE[0], PLATE[1], ZW], r: 0.17, d: [0.10, -0.04, -1], h: [[PLATE[0], PLATE[1], ZW, 0.13]], f: [PLATE[0], PLATE[1] - 0.02, ZW - 0.05], s: (a) => { a.ratchet(0.8); } },
+  plate: { n: 22, p: [PLATE[0], PLATE[1], ZW], r: 0.17, d: [0.10, -0.04, -1], h: [[PLATE[0], PLATE[1], ZW, 0.13]], f: [PLATE[0], PLATE[1] - 0.115, ZW - 0.06], dy: -0.125, s: (a) => { a.ratchet(0.8); } },
   saucer: { n: 2, p: [-0.27, -0.84, -2.15], r: 0.25, d: [0.10, 0.75, -1], h: [[SAUCER[0], SAUCER[1] + 0.02, SAUCER[2], 0.085]], f: [SAUCER[0], SAUCER[1] + 0.03, SAUCER[2]], s: (a) => { a.clink(0.6); } },
   window: { n: 18, p: [-0.93, 0.60, ZW], r: 0.40, d: [0.12, 0.02, -1], q: [-1.32, -0.54, 0.13, 1.07, ZW], f: [-0.93, 0.36, ZW - 0.05], t: 1.5, s: (a) => { a.slide(0.8); setTimeout(() => a.slide(0.6), 480); } },
   scallion: { n: 13, o: 'scallion', p: [-0.90, -0.76, -2.20], r: 0.36, d: [0.08, 0.35, -1], h: [[-0.90, -0.80, -2.18, 0.27], [-1.09, -0.88, -2.18, 0.16], [-0.72, -0.88, -2.18, 0.15], [-0.90, -0.58, -2.16, 0.20]], f: [-0.90, -0.97, -2.30], s: (a) => { a.slide(1); } },
@@ -36,7 +36,7 @@ const L = {
   sack: { n: 8, p: [SACK[0], -0.56, SACK[2]], r: 0.40, d: [0.10, 0.45, 1], h: [[SACK[0], -0.74, SACK[2], 0.29], [SACK[0], -0.42, SACK[2], 0.13]], f: [SACK[0], -0.46, SACK[2]], t: 0.7, s: (a) => { a.scoop(0.9); } },
   needle: { n: 11, o: 'needle', p: [SCALE[0], -0.40, SCALE[2]], r: 0.33, d: [0.10, 0.28, 1], h: [[SCALE[0], -0.42, SCALE[2], 0.27], [SCALE[0], -0.82, SCALE[2], 0.31]], f: [SCALE[0], -0.10, SCALE[2]], s: (a) => { a.clink(0.5); setTimeout(() => a.clink(0.3), 240); } },
   basket: { n: 7, p: [-2.08, -0.14, -7.56], r: 0.36, d: [0.25, 0.62, 1], h: [[-2.08, -0.12, -7.56, 0.24], [-2.62, -0.45, -7.56, 0.42], [-2.1, -0.70, -7.56, 0.32], [-3.14, -0.70, -7.56, 0.32]], f: [-2.08, -0.16, -7.56], s: (a) => { a.bell(); } },
-  lost: { n: 17, o: 'lost', p: [-1.28, 0.38, ZB], r: 0.42, d: [0.10, 0, 1], q: [LOST[0], LOST[1], LOST[2], LOST[3], ZB], f: [-1.28, 0.24, ZB + 0.05], s: (a) => { a.paper(1); } },
+  lost: { n: 17, o: 'lost', p: [-1.28, 0.44, ZB], r: 0.33, d: [0.10, 0, 1], q: [LOST[0], LOST[1], LOST[2], LOST[3], ZB], f: [-1.28, 0.24, ZB + 0.05], s: (a) => { a.paper(1); } },
   meter: { n: 4, o: 'meter', p: [METER[0] + 0.15, 0.42, ZB + 0.06], r: 0.31, d: [-0.30, 0.04, 1], q: [METER[0], METER[0] + 0.31, METER[1], METER[1] + 0.43, ZB + 0.13], f: [METER[0] + 0.15, 0.36, ZB + 0.08], s: (a) => { a.unlatch(0.4); } },
   parcel: { n: 21, o: 'parcel', p: [PARCEL[0], -0.84, PARCEL[2]], r: 0.36, d: [-0.16, 0.72, 1], h: [[PARCEL[0], -0.90, PARCEL[2], 0.24]], f: [PARCEL[0], -0.90, PARCEL[2]], s: (a) => { a.paper(1.2); } },
   vend: { n: 15, p: [(VEND[0] + VEND[1]) / 2, 0.27, VEND[2]], r: 0.56, d: [-0.04, 0.02, 1], q: [VEND[0], VEND[1], GY, 0.93, VEND[2]], h: [-0.60, -0.05, 0.50].map((y) => [1.86, y, VEND[2] - 0.38, 0.45]), f: [1.86, -0.74, VEND[2] - 0.05] },
@@ -96,7 +96,7 @@ export function createThings(A) {
     if (cur?.k === k) return again(); const t = L[k], hop = !!cur, x = t.p[0] + o, keep = hop ? was : { ...body.aim }, e = A.leave(true);
     // 退回巷子的時候站回原來的地方；一樣接一樣看，走遠了，就退到眼前這一樣的前面
     was = keep && Math.abs(keep.x - x) < (hop ? 1.4 : 9) ? keep : hop ? { x, y: EYE, z: -4.9, yaw: t.p[2] > -4.9 ? 0 : Math.PI, pitch: -0.05 } : null; cur = { k, t, o, done: false }; A.loop?.trail(t.p, o); root.classList.add('close');
-    const q = body.closeup(put(t.p, o), t.d, t.r); q.self = k === 'mirror'; body.shot = q; torch(put(t.p, o), q, t.l || 0.08); if (t.n) food(t.n); if (!(await (Math.abs(q.x - body.me.x) > 13 ? body.jump(q) : body.go(q))) || e !== A.epoch) return;
+    const q = body.closeup(put(t.p, o), t.d, t.r); q.self = k === 'mirror'; body.shot = q; torch(put(t.p, o), q, t.l || 0.08); if (t.n) food(t.n); if (!(await (Math.abs(q.x - body.me.x) > 13 ? body.jump(q) : body.go(q))) || e !== A.epoch || !cur) return;
     t.a?.(snd); if (t.n && found.has(t.n) && k !== 'vend') return act(true); show();
   }
   const root = document.getElementById('ui'), N = (k = cur.k) => T.things[k], back = () => link(T.ui.back, A.away), head = (tag, name) => [tag && el('p', 'tag', tag), el('h2', '', name)];
@@ -119,7 +119,7 @@ export function createThings(A) {
   const bag = {}, food = (n) => (bag[n] ??= W.load('f' + n).then((p) => { W.sharpen(p.map((q) => q.tex)); return p; }).catch(() => { bag[n] = null; return null; }));
   async function reveal(more = '') {
     cur.next = cur.tap = null; cur.done = true; const { t, o } = cur, n = t.n, C = CARDS[n], e = A.epoch, fresh = !found.has(n), parts = await food(n); if (e !== A.epoch) return;
-    const v = v3.sub(put(cur.at || t.p, o), cam.eye), d = v3.len(v), wide = body.wide(), tn = Math.tan(body.shot.fov * Math.PI / 360), k = clamp(SIZE[n][1] / (0.62 * tn * Math.min(wide ? 0.80 : 0.62, W.aspect * (wide ? 0.58 : 0.90))), 0.34, d * 0.80);
+    const v = v3.sub(put(v3.add(cur.at || t.p, [0, t.dy || 0, 0]), o), cam.eye), d = v3.len(v), wide = body.wide(), tn = Math.tan(body.shot.fov * Math.PI / 360), k = clamp(SIZE[n][1] / (0.62 * tn * Math.min(wide ? 0.80 : 0.62, W.aspect * (wide ? 0.58 : 0.90))), 0.34, d * 0.80);
     if (S.food?.c) { const f = S.food; S.food = null; S.foods = [...S.foods, f]; to(f, 's', 0, 0.35).then(() => { S.foods = S.foods.filter((q) => q !== f); }); }
     if (parts) { const a = put(t.f, o), b = v3.mad(cam.eye, v3.norm(v), k); spin = { a, m: v3.add(v3.mix(a, b, 0.25), [0, 0.12, 0]), b, u: 0, ang: -30, n, lean: cam.eye[2] > b[2] ? 14 : -14 }; S.food = { parts, p: a, q: quat.id(), s: 0.001 }; const f = S.food; to(f, 's', 1, reduced ? 0.2 : 0.9, ease.back); to(spin, 'u', 1, reduced ? 0.2 : 1.25, ease.io); body.shot.d = k; torch(b, cam.eye, 0.17); S.glow = 0; to(S, 'glow', 1.5, reduced ? 0.2 : 1.1, ease.out).then(() => { if (S.food === f) to(S, 'glow', 0.7, 1.6); }); }
     if (fresh) { found.add(n); A.save('localStorage', 'lane.found', [...found]); snd.note(cardNote(n) - 12, 0.42); snd.note(cardNote(n), 0.34, 0.16); snd.note(cardNote(n) + 7, 0.22, 0.36); buzz([12, 60, 18]); chip(); } else snd.note(cardNote(n) - 12, 0.26);
