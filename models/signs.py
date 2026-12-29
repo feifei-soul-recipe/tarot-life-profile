@@ -91,9 +91,9 @@ def phnum():
     w, h = 62, 24; s = Sheet(w, h, 5, '#e2dcc4', .55, 25); s.paper(.5, .8, .7); s.mul(s.text('sans', TXT()['phone'][4], 5, 7.4, 5.6, 500, .8, 'l'), '#2b2a28', .9); t = s.text('type', TXT()['phone'][5], w / 2, 16.2, 8.6, 400, .5, jig=.12); s.mul(t * np.clip(.86 + .3 * s.noise(1.6, 2), 0, 1), '#1c1b1c', .95); rim = s.dist(s.rect(0, 0, w, h, 1.2)) + .8 * s.noise(3, 3) - .1; s.over(step(1.2, 0, rim) * .5, '#6b5f49'); s.h += .10; s.a = s.edge(rim, .1); return s
 
 # ---------- 包裹單：郵局的三聯單，手寫的名字，蓋了章 ----------
-def handpen(s, t, x, y, size, col='#1a2340', fat=.32, jig=.8, rot=0, al='l', track=0):
-    """原子筆寫的字：壓出淺淺的溝，起筆和轉折的地方墨比較多"""
-    m = s.text('pen', t, x, y, size, 400, track, al, jig=jig, rot=rot); m = s.warp(m, size * .012, size * .8); d = s.dist(m); k = np.clip(.93 + .14 * s.noise(size * .35, 2) + .06 * s.noise(.6, 2), 0, 1); m = s.edge(d + fat, .12); s.mul(m * k, col, .97); s.h -= s.blur(m, .18) * .045; s.r = mix(s.r, .45, m * .6); return m
+def handpen(s, t, x, y, size, col='#1a2340', fat=.32, jig=.8, rot=0, al='l', track=0, sx=1):
+    """原子筆寫的字：壓出淺淺的溝，起筆和轉折的地方墨比較多。sx：這個字型左右兩半離得開，收窄一點、字和字之間拉開，才不會把「你」看成兩個字"""
+    m = s.text('pen', t, x, y, size, 400, track, al, jig=jig, rot=rot, sx=sx); m = s.warp(m, size * .012, size * .8); d = s.dist(m); k = np.clip(.93 + .14 * s.noise(size * .35, 2) + .06 * s.noise(.6, 2), 0, 1); m = s.edge(d + fat, .12); s.mul(m * k, col, .97); s.h -= s.blur(m, .18) * .045; s.r = mix(s.r, .45, m * .6); return m
 def stamp(s, m, col, k=.85, size=26, wet=.3, up=.35):
     """橡皮章：沾墨不均，一邊壓得重、一邊壓得輕，邊緣墨比較多"""
     d = s.dist(m); g = step(-.75, .35, s.noise(size, 2) + up) * np.clip(.80 + .5 * s.noise(1.3, 3) - .25 * step(.15, .9, d) * (1 - wet), 0, 1); s.mul(s.warp(m, .16, 1.6) * g, col, k)
@@ -106,7 +106,7 @@ def parcel():
     x = 138; r = np.random.RandomState(4); bars = np.zeros_like(s.h)
     while x < 204: b = r.choice([.45, .45, .9, 1.35]); bars = np.maximum(bars, s.rect(x, 11.5, x + b, 20.4)); x += b + r.choice([.45, .9, 1.35])
     s.mul(np.maximum(bars, s.text('sans', F['no'], 171, 23.7, 3.6, 500, 1.0)) * np.clip(.80 + .3 * s.noise(14, 2, (.4, 3)), 0, 1), '#26282b', .9)
-    handpen(s, P[1], 40, 45, 25, fat=.42, track=1.5, rot=-1.2); handpen(s, P[3], 42, 105, 25, fat=.42, track=1.5, rot=-.6); handpen(s, F['fill'][0], 47, 67.2, 10.5, fat=.2, jig=.9); handpen(s, F['fill'][1], 47, 127.2, 10.5, fat=.2, jig=.9); handpen(s, F['fill'][2], 47, 139.2, 10.5, fat=.2, jig=.9)
+    handpen(s, P[1], 40, 45, 26, fat=.44, track=5, rot=-1.2, sx=.78); handpen(s, P[3], 42, 105, 26, fat=.44, track=5, rot=-.6, sx=.78); [handpen(s, F['fill'][i], 47, y, 10.8, fat=.22, jig=.7, track=1.7, sx=.84) for i, y in enumerate((67.2, 127.2, 139.2))]
     # 郵戳
     cx, cy = 178, 52; pm = np.maximum.reduce([s.ring(cx, cy, 17.5, .8), s.ring(cx, cy, 11.6, .5)] + [s.text('sans', c, cx + 14.5 * np.sin(a), cy - 14.5 * np.cos(a), 4.6, 700, rot=np.degrees(a)) for c, a in zip(F['post'], (-.62, 0, .62))] + [s.text('sans', F['date'][0], cx, cy - 3.6, 5.2, 700, .4), s.text('sans', F['date'][1], cx, cy + 4, 5.2, 700, .4)] + [s.text('sans', '★', cx, cy + 14.3, 4, 700)] + [s.line([(cx - 56 + i * 2, cy - 11 + k * 5.6 + 1.5 * np.sin(i / 2.6)) for i in range(19)], .75) for k in range(5)]); stamp(s, s.warp(pm, .3, 40), '#23262c', .80, 22)
     # 紅章：小心輕放
@@ -190,7 +190,7 @@ def stool():
     w, h = 105, 105; s = Sheet(w, h, 4.8, '#efe9d6', .8, 55); s.paper(.3, 1, .8)
     for i in range(9): s.mul(s.line([(0, 20.5 + i * 10), (w, 20.5 + i * 10)], .22), '#7fa3b8', .55)
     s.mul(s.line([(14, 0), (14, h)], .25), '#c98a80', .55); T = TXT()['stool']
-    for i, l in enumerate(T): m = s.text('pen', l, w / 2 + (3, -2, 5)[i], 33 + i * 25.5, 23.5, 400, .8, jig=.45, rot=-1.5); m = s.edge(s.dist(s.warp(m, .2, 9)) + .42, .12); s.mul(m * np.clip(.95 + .10 * s.noise(3, 2), 0, 1), '#17181f', .95); s.h -= s.blur(m, .3) * .03
+    for i, l in enumerate(T): m = s.text('pen', l, w / 2 + (3, -2, 3)[i], 33 + i * 25.5, 24, 400, 3.2, jig=.45, rot=-1.5, sx=.80); m = s.edge(s.dist(s.warp(m, .2, 9)) + .42, .12); s.mul(m * np.clip(.95 + .10 * s.noise(3, 2), 0, 1), '#17181f', .95); s.h -= s.blur(m, .3) * .03
     c = s.fold(-5, 58, w + 5, 55, .5, 6, .5); s.rgb = mix(s.rgb, hexc('#f3efe2'), (c * .5)[..., None]); s.crumple(.22, 18, 34); e = s.y - 4 - 1.1 * s.noise(5, 3) - .5 * s.noise(1.2, 2); s.a = np.minimum(s.edge(e, .1), s.edge(np.minimum(np.minimum(s.x, w - s.x), h - s.y) - .3 + .2 * s.noise(3, 2), .1))
     for i in range(9): s.a *= 1 - s.disc(8 + i * 11.1, 5.2, 2.1, .1)
     for x, y, r in ((82, 86, 3.4), (22, 40, 2.2), (89, 21, 1.8)): d = np.hypot(s.x - x, s.y - y) + .5 * s.noise(3, 2); s.over(step(r + .8, r, d) * .16 + np.exp(-((d - r) / .35) ** 2) * .20, '#5c5748'); s.h += .10 * step(r + 1, r, d) * s.noise(1.6, 2)      # 滴到的雨
@@ -286,7 +286,7 @@ def slip(i):
     """22 號門板上的紙條：從簿子撕下來，簽字筆寫的，玻璃上的水氣沾濕了一角"""
     w, h = 280, 172; s = Sheet(w, h, 2.28, '#efe6d0', .8, 76 + i); s.paper(.42, 1.2, 1.1); L = TXT()['slips'][i].split('\n')
     for k in range(9): s.mul(s.line([(0, 22 + k * 17.5), (w, 22 + k * 17.5)], .3), '#9db4b4', .45)
-    for k, l in enumerate(L): m = s.text('pen', l, w / 2 + (-14, 14)[k], 62 + k * 53, 45, 400, 2, jig=.45, rot=(-2, -1)[k]); s.mul(s.edge(s.dist(s.warp(m, .3, 14)) + .55, .14) * np.clip(.96 + .1 * s.noise(4, 2), 0, 1), '#1d1b22', .95)
+    for k, l in enumerate(L): m = s.text('pen', l, w / 2 + (-14, 14)[k], 62 + k * 53, 45, 400, 7 if '你' in l else 2, jig=.45, rot=(-2, -1)[k], sx=.82 if '你' in l else 1); s.mul(s.edge(s.dist(s.warp(m, .3, 14)) + .55, .14) * np.clip(.96 + .1 * s.noise(4, 2), 0, 1), '#1d1b22', .95)
     c = s.fold(w / 2 + 4, -5, w / 2 - 2, h + 5, .6, 7, .5); s.rgb = mix(s.rgb, hexc('#f6efdf'), (c * .6)[..., None]); s.crumple(.4, 20, 70); wet = step(.35, .75, (s.x / w) * .5 + (s.y / h) * .62 - .35 + .16 * s.noise(50, 3)); s.rgb *= 1 - wet[..., None] * np.array([.12, .15, .20], 'f4'); e = np.minimum(np.minimum(s.x, w - s.x), h - s.y); s.a = np.minimum(s.edge(e - .8 + .5 * s.noise(4, 3), .2), s.edge(s.y - 4.5 - 1.6 * s.noise(7, 3) - .7 * s.noise(1.6, 2), .2))
     for x, r in ((w / 2, 3),): tape(s, x, 9, 66, 21, r, '#cdbd92', .78)
     n = s.normal(); s.rgb *= np.clip(n @ (np.array([-.35, -.5, .79])), .3, 1.1)[..., None] / .79 * s.cavity(2, .8)[..., None]; return s          # 這張另外貼，明暗直接印進去

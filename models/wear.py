@@ -4,10 +4,11 @@
 from hats import *
 import handfix as hf, pack, zlib, base64, json
 def frame_of(front, rear): A = np.array([.080, front]); B = np.array([-.115, rear]); k = (A - B) / np.linalg.norm(A - B); u = UP * k[0] - FW * k[1]; f = FW * k[0] + UP * k[1]; return u, f, A[1] * k[0] - A[0] * k[1]
+FRONT = 124; WISPS = [(s * a, *q) for s in (1, -1) for a, *q in ((80, .0019, 1.448, .42), (83, .0012, 1.462, .16), (88, .0010, 1.478, -.20))]      # 頭髮塞到耳朵後面，耳前留幾小撮（離正前方幾度、多寬、垂到哪裡、往前飄多少）
 def wool_hat(): 
-    kn = quick('knit', '#888888'); u, f, h0 = frame_of(.002, -.046); b, top, _ = beanie(kn); dye(b, '#d8963a', 1.36); p, tip = pompom(top, u, kn); dye(p, '#fff0d2'); set_attr(p, 'tint', np.clip(attr(p, 'tint', 3)[:, :3] * tip[:, None] * 1.7, 0, 1)); return dict(hat=[(b, .05), (p, .007)], hair=locks(quick('hair', '#5a4a42'), u, f, h0, None), tex='knit')
+    kn = quick('knit', '#888888'); u, f, h0 = frame_of(.002, -.046); b, top, _ = beanie(kn); dye(b, '#d8963a', 1.36); p, tip = pompom(top, u, kn); dye(p, '#fff0d2'); set_attr(p, 'tint', np.clip(attr(p, 'tint', 3)[:, :3] * tip[:, None] * 1.68, 0, 1)); return dict(hat=[(b, .05), (p, .007)], hair=locks(quick('hair', '#5a4a42'), u, f, h0, None, front=FRONT, wisps=WISPS), tex='knit', ears=True)
 def bucket_hat():
-    u, f, h0 = frame_of(.009, -.036); c_ = bucket(quick('cord', '#888888'), u, f, h0); [dye(o, '#d8c8a4', k) for o, k in zip(c_, (1, 1, 1, .86))]; return dict(hat=[(o, .05) for o in c_], hair=locks(quick('hair', '#5a4a42'), u, f, h0, None), tex='cord')
+    u, f, h0 = frame_of(.009, -.036); c_ = bucket(quick('cord', '#888888'), u, f, h0); [dye(o, '#d8c8a4', k) for o, k in zip(c_, (1, 1, 1, .86))]; return dict(hat=[(o, .05) for o in c_], hair=locks(quick('hair', '#5a4a42'), u, f, h0, None, front=FRONT, wisps=WISPS), tex='cord', ears=True)
 def scooter():
     u, f, _ = frame_of(.012, -.010); c_ = helmet(quick('paint', '#dddddd'), quick('rubber', '#222222'), u, f); return dict(hat=[(o, .06) for o in c_], hair=locks(quick('hair', '#5a4a42'), UP, FW, -.050, None, front=62, bangs=False), tex='enamel')
 def low_bun():
@@ -56,8 +57,10 @@ if __name__ == '__main__':
     g['base'] = int(d['I'].size)
     if len(sys.argv) > 4: import carry; c4 = carry.grip(g, d); print('提把經過', np.round(c4, 4).tolist()); json.dump(np.round(c4, 5).tolist(), open(sys.argv[4], 'w'))
     k_ = names.index('scarf'); D_[k_]['C'] = np.clip(np.round(D_[k_]['C'] * [1.55, 1.30, 1.25, 1]), 0, 255).astype(int); old['g'][k_], D_[k_] = cosy(old['g'][k_], D_[k_])
-    W_ = STYLE[st_](); HR = W_['hair']; FC, P2 = face(quick('skin', '#c9a58c', .5), ears='brow' in W_); LS = lashes(P2, quick('lash', '#1a1210')); old['g'][k_], D_[k_], S_ = over(old['g'][k_], D_[k_], FC); tuck(FC, S_); dye(HR, '#5a4a42', .92); set_attr(HR, 'tint', attr(HR, 'tint', 3)[:, :3] * (1 - .45 * attr(HR, 'deep'))[:, None]); hats_ = [o for o, _ in W_['hat']]
-    for o, r_ in W_['hat']: vertex_ao([o], n=24, dist=r_, also=[HR])
+    W_ = STYLE[st_](); HR = W_['hair']; FC, P2 = face(quick('skin', '#c9a58c', .5), ears=W_.get('ears', 'brow' in W_)); LS = lashes(P2, quick('lash', '#1a1210')); old['g'][k_], D_[k_], S_ = over(old['g'][k_], D_[k_], FC); tuck(FC, S_); dye(HR, '#86543a', 1.42); set_attr(HR, 'tint', attr(HR, 'tint', 3)[:, :3] * (1 - .45 * attr(HR, 'deep'))[:, None]); hats_ = [o for o, _ in W_['hat']]
+    for o, r_ in W_['hat']:
+        vertex_ao([o], n=24, dist=r_, also=[HR])
+        if r_ < .01: lift(o, .34)                                             # 毛球縫裡的暗處淡一點
     vertex_ao([HR], n=24, dist=.05, also=[S_] + hats_); vertex_ao([FC], n=32, dist=.05, also=[S_, HR] + hats_); lift(FC, .50); hat = join(hats_, 'hat'); fc = join([FC, LS] + ([dye(W_['brow'], '#6b5446') or W_['brow']] if 'brow' in W_ else []), 'face')
     for o in (hat, HR, fc): set_attr(o, 'ext', np.zeros((len(o.data.vertices), 2)))
     nm_ = 'wear_' + st_; export(nm_, [dict(o=HR, tex='hair', name='hair'), dict(o=hat, tex=W_['tex'], name='hat'), dict(o=fc, tex='own', name='face')]); new = pack.pack(json.load(open(light(nm_, NEAR))))

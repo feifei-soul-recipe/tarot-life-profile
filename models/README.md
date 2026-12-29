@@ -65,6 +65,7 @@ python level.py man.json 染好_a.webp man_a.webp                             # 
 ```
 
 - 做好的 `man.json`、`bag.json` 放進 `kitchen/assets/m`，貼圖放進 `kitchen/assets/t`。漁夫帽另外要 `python cord.py 輸出資料夾` 的燈芯絨貼圖。
+- 毛線帽和漁夫帽底下的頭髮塞在耳朵後面，臉頰、耳朵、眼睛都看得見，才不會像頭髮蓋住臉。從哪裡開始有頭髮、耳朵前面留幾撮碎髮，是 `wear.py` 的 `FRONT` 和 `WISPS`；瀏海往哪邊撥在 `hats.py` 的 `locks`；髮色是 `wear.py` 裡染頭髮的那個色碼。
 - 手指勾著提把的位置是 `crook.json` 四個點的平均，跟 `street.js` 的 `GRIP`、`walk/coat.py` 的 `GRIP` 要一樣。
 - 沒有 `bag.json` 的話，手就照空手的樣子擺。
 - 換了樣子，尋人啟事上的照片也要重拍：`tools/photos.js 照片資料夾 him`，再重印 `ink2`（看下面「有字的東西」）。
@@ -144,6 +145,7 @@ python -c "from fontTools.ttLib import TTCollection as C; C('ukai/usr/share/font
 | `umb.py` `drops.py` | umbrella | 透明的傘和傘布上的水珠 |
 | `catg.py` | cat | 貓。毛是一層一層疊的 |
 | `phone.py` | phone | 公用電話和罩子 |
+| `handset.py` | handset | 電話的話筒，單獨一個檔（會被拿起來，也常常湊近看）。`phone.py` 做好以後跑一次 `handset.py split`，把跟電話一起做的舊話筒拿掉，掛鉤套上橡膠套 |
 | `vend.py` | vend | 販賣機、塑膠椅、玻璃罐 |
 | `can.py` | can | 販賣機掉出來的那一罐。瓶身的圖和水珠是網頁畫的（`kitchen/js/lane/signs.js` 的 `tex.can`） |
 | `smooth_rough.py` | | 粗糙度那一層的壓縮格子抹順，鐵板加一點髮絲紋（販賣機用過） |

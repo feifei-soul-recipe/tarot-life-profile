@@ -65,18 +65,19 @@ def tubes(name, G_, U_, mat, per):
     return o
 def pompom(at_, u, mat, rr=.034, n=760, seed=5):
     """毛球：一撮一撮剪齊的毛線頭，密密的，外面鬆鬆的。尖端顏色亮一點，縫裡暗一點"""
-    rng = np.random.default_rng(seed); g = (1 + 5 ** .5) / 2; i = np.arange(n) + .5; ph = 2 * np.pi * i / g; ct = 1 - 2 * i / n; st_ = np.sqrt(1 - ct * ct); Dn = np.stack([np.cos(ph) * st_, ct, np.sin(ph) * st_], 1); c = at_ + u * rr * .74; Vs = []; Fs = []; Us = []; Ts = []; at = 0
+    rng = np.random.default_rng(seed); g = (1 + 5 ** .5) / 2; i = np.arange(n) + .5; ph = 2 * np.pi * i / g; ct = 1 - 2 * i / n; st_ = np.sqrt(1 - ct * ct); Dn = np.stack([np.cos(ph) * st_, ct, np.sin(ph) * st_], 1); c = at_ + u * rr * .74; Vs = []; Fs = []; Us = []; Ts = []; Ns = []; at = 0
     for d0 in Dn:
         if d0 @ u < -.80: continue
-        d_ = d0 + rng.normal(0, .10, 3); d_ /= np.linalg.norm(d_); x = np.cross(d_, [.3, .9, .2]); x /= np.linalg.norm(x); y = np.cross(d_, x); L = rr * rng.uniform(.95, 1.04) * (1 - .05 * abs(d0[1])); b1 = (x * rng.normal() + y * rng.normal()) * .0011 - np.array([0, 1, 0]) * .0012; w = rng.uniform(.0021, .0029); u0 = rng.random(); a0 = rng.uniform(0, 6.28); t0 = rng.uniform(.90, 1.06)
-        for l, ww, bb, tt in ((.74, .80, 0, .62), (.93, 1.12, .6, .96), (1.0, .70, 1.0, 1.10)):
-            for s_ in range(5): an = a0 + s_ / 5 * 6.2832; Vs.append(c + d_ * L * l + b1 * bb + (x * math.cos(an) + y * math.sin(an)) * w * ww); Us.append((u0 + s_ / 5 * .05, L * l / .10 + u0)); Ts.append(tt * t0)
+        d_ = d0 + rng.normal(0, .10, 3); d_ /= np.linalg.norm(d_); x = np.cross(d_, [.3, .9, .2]); x /= np.linalg.norm(x); y = np.cross(d_, x); L = rr * rng.uniform(.95, 1.04) * (1 - .05 * abs(d0[1])); b1 = (x * rng.normal() + y * rng.normal()) * .0011 - np.array([0, 1, 0]) * .0012; w = rng.uniform(.0021, .0029); a0 = rng.uniform(0, 6.28); t0 = rng.uniform(.90, 1.06)      # 貼圖只借同一個點的顏色：借一片的話，貼圖的凹凸會讓每一小面各亮各的，像揉皺的紙
+        for l, ww, bb, tt, out in ((.74, .80, 0, .78, .5), (.93, 1.12, .6, .96, 1.1), (1.0, .70, 1.0, 1.06, 2.6)):
+            for s_ in range(5): an = a0 + s_ / 5 * 6.2832; Ns.append(d_ * out + x * math.cos(an) + y * math.sin(an)); Vs.append(c + d_ * L * l + b1 * bb + (x * math.cos(an) + y * math.sin(an)) * w * ww); Us.append((.718, .567)); Ts.append(tt * t0)
         for k_ in range(2):
             for s_ in range(5): b_ = at + k_ * 5 + s_; e_ = at + k_ * 5 + (s_ + 1) % 5; Fs.append((b_, e_, e_ + 5, b_ + 5))
         Fs.append(tuple(at + 10 + s_ for s_ in range(5))); at += 15
-    o = mesh('pompom', np.array(Vs), Fs, mat, True, True); vi = np.empty(len(o.data.loops), 'i4'); o.data.loops.foreach_get('vertex_index', vi); set_uv(o, np.array(Us)[vi]); core = blob('core', c, rr * .80, 14, mat); set_uv(core, uv(core) * .5 if core.data.uv_layers else np.zeros((len(core.data.loops), 2))); m = len(core.data.vertices); o = join([o, core], 'pompom'); return o, np.r_[np.array(Ts), np.full(m, .55)]
+    o = mesh('pompom', np.array(Vs), Fs, mat, True, True); vi = np.empty(len(o.data.loops), 'i4'); o.data.loops.foreach_get('vertex_index', vi); set_uv(o, np.array(Us)[vi]); core = blob('core', c, rr * .80, 14, mat); set_uv(core, np.tile([.718, .567], (len(core.data.loops), 1))); m = len(core.data.vertices); o = join([o, core], 'pompom'); N_ = np.r_[np.array(Ns), to_w(verts(o))[len(Vs):] - c]; N_ /= np.linalg.norm(N_, axis=1)[:, None]; o.data.normals_split_custom_set_from_vertices(to_b(N_).tolist())      # 受光的方向朝外，整顆才是軟的
+    return o, np.r_[np.array(Ts), np.full(m, .74)]
 
-def locks(mat, u, f, h0, hat, low=1.424, seed=7, front=58, bangs=True, wide=1.0):
+def locks(mat, u, f, h0, hat, low=1.424, seed=7, front=58, bangs=True, wide=1.0, wisps=()):
     """露在帽子外面的頭髮：從帽口底下出來，兩側和後面往下，髮尾塞進圍巾。front：離正前方幾度以內不放頭髮（臉露出來）。hat：帽子裡面的那一層有多寬，頭髮不會穿出去"""
     rng = np.random.default_rng(seed); dirs = around(HC, u, f, LF); O, U_, Fs, W, Dp = [], [], [], [], []
     skull = lambda d_: (lambda h: np.array(h[0]) if h[0] is not None else HC + d_ * .09)(SK.ray_cast(Vector(HC + d_ * .30), Vector(-d_), .30))
@@ -91,23 +92,24 @@ def locks(mat, u, f, h0, hat, low=1.424, seed=7, front=58, bangs=True, wide=1.0)
         for i in range(n): x = np.linspace(-1, 1, kk); O.append(P[i] + B[i] * (x[:, None] * ww[i]) + N[i] * ((1 - x[:, None] ** 2) * ww[i] * thick)); U_.append(np.stack([u0 + x * ww[i] / .100, np.full(kk, s[i] * l[-1] / .14 + u0 * 3)], 1)); Dp.extend([deep] * kk)
         for i in range(n - 1):
             for j in range(kk - 1): b_ = at + i * kk + j; Fs.append((b_, b_ + 1, b_ + kk + 1, b_ + kk))
-    az_ = lambda i, n: front + (360 - 2 * front) * i / (n - 1)
-    for i in range(34): one(az_(i, 34), h0 + .020, .0050, .0135 * wide, low - .020, .10, tip=1.3, deep=1.0)                         # 貼著頭的一層，髮尾不收
-    for i in range(44): one(az_(i, 44) + rng.uniform(-2, 2), h0 + .018, .0085, .0110, low + rng.uniform(-.012, .002), bow=.0015)
-    for i in range(46): one(az_(i, 46) + rng.uniform(-3, 3), h0 + .016, .0115 + rng.uniform(0, .002), rng.uniform(.0050, .0085), low + rng.uniform(-.010, .010), .34, bow=.003, sway=rng.uniform(-.12, .12))
-    for i in range(26): one(rng.uniform(front + 4, 356 - front), h0 + .014, .0140 + rng.uniform(0, .003), rng.uniform(.0022, .0040), low + rng.uniform(-.004, .018), .45, bow=.004, sway=rng.uniform(-.2, .2))
-    if bangs:                                                                 # 帽口底下露一點點瀏海，往旁邊撥，眼睛看得見
-        for i in range(15): az = -46 + i * 5.2 + rng.uniform(-1.5, 1.5); one(az, h0 + .014, .0050 + rng.uniform(0, .003), rng.uniform(.0036, .0062), HC[1] + rel(np.array([HC + UP * (.0 - .010 - .012 * abs(math.sin(i * 1.7)) - .010 * max(0, (abs(az) - 26) / 20)) + FW * .08]))[0, 1] - .021, .35, n=6, sway=.85 * (1 if az > -20 else -.7))
+    az_ = lambda i, n: front + (360 - 2 * front) * i / (n - 1); K_ = lambda n: max(8, round(n * min(1, (360 - 2 * front) / 244)))      # 範圍小，就少放幾束，一樣密
+    for i in range(K_(34)): one(az_(i, K_(34)), h0 + .020, .0050, .0135 * wide, low - .020, .10, tip=1.3, deep=1.0)                         # 貼著頭的一層，髮尾不收
+    for i in range(K_(44)): one(az_(i, K_(44)) + rng.uniform(-2, 2), h0 + .018, .0085, .0110, low + rng.uniform(-.012, .002), bow=.0015)
+    for i in range(K_(46)): one(az_(i, K_(46)) + rng.uniform(-3, 3), h0 + .016, .0115 + rng.uniform(0, .002), rng.uniform(.0050, .0085), low + rng.uniform(-.010, .010), .34, bow=.003, sway=rng.uniform(-.12, .12))
+    for az, w, end, fr in wisps: one(az, h0 + .014, .0046, w, end, .34, n=12, bow=.003, fr=fr, tip=.05)                      # 耳朵前面散下來的碎髮
+    for i in range(K_(26)): one(rng.uniform(front + 4, 356 - front), h0 + .014, .0140 + rng.uniform(0, .003), rng.uniform(.0022, .0040), low + rng.uniform(-.004, .018), .45, bow=.004, sway=rng.uniform(-.2, .2))
+    if bangs:                                                                 # 帽口底下露一點點瀏海，全部往同一邊撥，另一邊的眼睛整個看得見。（離正前方幾度、多寬、垂多長、往旁邊多少）
+        for az, w, d, sw in ((-9, .0024, .003, .95), (-3, .0034, .007, .95), (3, .0042, .010, .95), (9, .0046, .014, .92), (15, .0046, .018, .88), (21, .0042, .021, .80), (27, .0036, .026, .66), (33, .0028, .032, .50), (-40, .0026, .016, -.55), (-46, .0022, .028, -.35)): one(az + rng.uniform(-1, 1), h0 + .014, .0050 + rng.uniform(0, .003), w, HC[1] + rel(np.array([HC - UP * d + FW * .08]))[0, 1] - .021, .35, n=8, sway=sw, tip=.06)
     V_ = np.concatenate(O); UU = np.concatenate(U_); o = mesh('hair', V_, Fs, mat, True, True); vi = np.empty(len(o.data.loops), 'i4'); o.data.loops.foreach_get('vertex_index', vi); set_uv(o, UU[vi]); set_attr(o, 'deep', np.array(Dp, float)); return o
 
 PATCH = None
 def face(mat, k=.80, ears=False, uv0=(.845, .964), size=.026):
     """帽子和圍巾中間露出來的臉：低頭看路，眼皮垂著。顏色記在頂點上（鼻子和臉頰凍得有點紅），貼圖借用手的皮膚"""
     P2 = look_down(k); rl = rel(P2); fc = [f for f in bf if all(P2[i][1] > 1.385 and abs(P2[i][0]) < .13 and (rl[i][2] > -.004 and rl[i][1] < .040 or ears and rl[i][2] > -.095 and rl[i][1] < .075) for i in f)]; o = mesh('face', P2, fc, mat, True, True); clean(o); v = to_w(verts(o)); q = rel(v); x, y, z = q[:, 0], q[:, 1], q[:, 2]; g = lambda cx, cy, s, e=1.0: np.exp(-(((np.abs(x) - cx) / (s * e)) ** 2 + ((y - cy) / s) ** 2))
-    base = np.array([.98, .92, .88]); C = np.tile(base, (len(v), 1)); red = np.clip(.55 * g(0, -.062, .012) + .50 * g(.047, -.050, .012, 1.15), 0, 1); C = C * (1 - red[:, None] * np.array([-.06, .15, .15])); lid = g(.031, -.020, .0085, 1.7); C = C * (1 - lid[:, None] * np.array([.10, .20, .20])); set_attr(o, 'tint', np.clip(C * .70, 0, 1)); vi = np.empty(len(o.data.loops), 'i4'); o.data.loops.foreach_get('vertex_index', vi); set_uv(o, np.stack([uv0[0] + x[vi] / .17 * size, 1 - (uv0[1] - y[vi] / .17 * size)], 1)); return o, P2
-def lashes(P2, mat, uv0=(.845, .964)):
-    """眼皮邊緣的睫毛：一條細細的深色"""
-    q = [f for f, g in zip(F, G) if g.startswith('helper-') and 'eyelashes' in g]; o = mesh('lash', P2, q, mat, True, True); clean(o); n = len(o.data.vertices); set_attr(o, 'tint', np.tile(np.array([.20, .145, .125]), (n, 1))); vi = np.empty(len(o.data.loops), 'i4'); set_uv(o, np.tile([uv0[0], 1 - uv0[1]], (len(vi), 1))); return o
+    base = np.array([.98, .92, .88]); C = np.tile(base, (len(v), 1)); red = np.clip(.55 * g(0, -.062, .012) + .50 * g(.047, -.050, .012, 1.15), 0, 1); C = C * (1 - red[:, None] * np.array([-.06, .15, .15])); lid = g(.031, -.020, .0085, 1.7); cold = np.clip((np.abs(x) - .066) / .012, 0, 1) * (z < .02); C = C * (1 - cold[:, None] * np.array([-.03, .13, .12])); C = C * (1 - lid[:, None] * np.array([.10, .20, .20])); set_attr(o, 'tint', np.clip(C * .70, 0, 1)); vi = np.empty(len(o.data.loops), 'i4'); o.data.loops.foreach_get('vertex_index', vi); set_uv(o, np.stack([uv0[0] + x[vi] / .17 * size, 1 - (uv0[1] - y[vi] / .17 * size)], 1)); return o, P2
+def lashes(P2, mat, uv0=(.845, .964), keep=.42):
+    """眼皮邊緣的睫毛：一條細細的深色。原本的太長，像畫了一條粗線，只留靠眼皮的 keep 那一截"""
+    q = [f for f, g in zip(F, G) if g.startswith('helper-') and 'eyelashes' in g]; o = mesh('lash', P2, q, mat, True, True); clean(o); v = to_w(verts(o)); T = bvh([(P2, bf)]); d = np.array([T.find_nearest(Vector(p))[3] for p in v]); R = v[d < .0012]; near = R[np.argmin(((v[:, None] - R[None]) ** 2).sum(-1), 1)]; print('睫毛 %d 點，貼著眼皮 %d，最長 %.1f mm' % (len(v), len(R), 1000 * np.linalg.norm(v - near, axis=1).max())); set_verts(o, to_b(near + (v - near) * keep)); n = len(v); set_attr(o, 'tint', np.tile(np.array([.22, .155, .13]), (n, 1))); vi = np.empty(len(o.data.loops), 'i4'); set_uv(o, np.tile([uv0[0], 1 - uv0[1]], (len(vi), 1))); return o
 def dye(o, col, k=1.0): n = len(o.data.vertices); set_attr(o, 'tint', np.tile(np.array([int(col[i:i + 2], 16) / 255 for i in (1, 3, 5)]) * .5 * k, (n, 1)))
 
 def ringpart(name, prof, u, f, mat, base, na=96, TILE=.10, wave=None, closed=False):

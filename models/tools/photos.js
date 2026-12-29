@@ -16,8 +16,8 @@ const SHOT = {
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   for (const n of only.length ? only : Object.keys(SHOT)) {
-    const [w, h, c, js, last = () => {}] = SHOT[n], p = await b.newPage({ viewport: { width: w, height: h } }); p.on('pageerror', (e) => console.log('錯誤', e.message));
-    await p.goto(`http://localhost:${process.env.PORT || 8000}/kitchen/lane.html?dev`); await p.waitForFunction(() => window.W && (!window.S || !S.more || S.full), null, { timeout: 60000, polling: 200 });
+    const [w, h, c, js, last = () => {}] = SHOT[n], p = await b.newPage({ viewport: { width: 320, height: 240 } }); p.on('pageerror', (e) => console.log('錯誤', e.message));
+    await p.goto(`http://localhost:${process.env.PORT || 8000}/kitchen/lane.html?dev`); await p.waitForFunction(() => window.W && (!window.S || !S.more || S.full), null, { timeout: 90000, polling: 200 }); await p.setViewportSize({ width: w, height: h });      // 先用小畫面載入，快很多
     const r = await p.evaluate(async ([w, h, c, js, last, food]) => {
       const run = (f) => (0, eval)('(' + f + ')')(), shot = () => { W.render(); return document.getElementById('scene').toDataURL('image/png'); };
       W.stop(); document.getElementById('poster')?.remove(); document.body.classList.add('ready'); S.me.on = false; S.umbrella = 0; W.setSize(w, h); Object.assign(aim, { ...c, yaw: c.yaw / 57.2958, pitch: c.pitch / 57.2958 }); Object.assign(me, aim); await run(js); for (let i = 0; i < 40; i++) W.update(0.04);

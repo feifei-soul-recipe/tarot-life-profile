@@ -72,6 +72,9 @@ vec3 warm(vec3 P,vec3 N,vec3 V,float r,float f0,float ao,out vec3 sp){vec3 e=uGa
 export const COVER = [3.12, -3.34];                                                   // 大廳的人孔蓋在哪裡（x、z）
 export const FS_OUT = COMMON + `
 in vec3 vW,vN;in vec2 vU,vL;in vec4 vC;in float vS;out vec4 o;uniform sampler2D tG,tP,tK;
+#ifdef FINE
+in vec3 vO;
+#endif
 #ifdef HALL
 uniform float uOn;
 #endif
@@ -105,7 +108,7 @@ void main(){
  if(!gl_FrontFacing)N=-N;
 #endif
  // 很細的東西，邊緣的取樣點會落在外面，頂點的顏色和明暗會被推算成很大的負數，畫面上就閃一塊白：先夾在 0 到 1
- vec4 C=clamp(vC,0.,1.);float ao=C.a,r=.6,f0=.04,tr=0.,mt=0.,rf=1.;vec3 alb=pow(C.rgb,vec3(2.2)),em=vec3(0.);int m=int(vS*255.+.5);float px=length(fwidth(P));
+ vec4 C=clamp(vC,0.,1.);float ao=C.a,r=.6,f0=.04,tr=0.,mt=0.,rf=1.,dw=0.;vec3 alb=pow(C.rgb,vec3(2.2)),em=vec3(0.);int m=int(vS*255.+.5);float px=length(fwidth(P));
 #ifdef TEX
  if(uOff>0.&&uBk<2.5&&ign(gl_FragCoord.xy)<uOff)discard;vec2 uv=vU;float A=1.,gw=0.;
 #ifdef HALL
@@ -117,9 +120,15 @@ void main(){
  vec4 ta=texture(tA,uv);alb=ta.rgb*pow(C.rgb*2.,vec3(2.2))*.62;mt=uMetal;
  if(uBk>2.5){A=ta.a*(1.-uOff);if(A<.02)discard;alb=ta.rgb*pow(C.rgb,vec3(2.2))*.80;gw=step(.75,vS);mt=gw>.5?0.:min(1.,vS*2.125);if(dot(vN,V)<0.&&mt+gw<.01)alb=mix(vec3(.50,.46,.38),alb,.14);}      // 紙的背面：只透過來一點點
  else if(uBk>.5){ao*=ta.a;alb*=1.6;mt=vS;if(uBk>1.5)tr=.42;}
- vec3 nr=texture(tN,uv).rgb;vec3 p1=dFdx(P),p2=dFdy(P);vec2 t1=dFdx(uv),t2=dFdy(uv);vec3 c2=cross(p2,N),c1=cross(N,p1),T=c2*t1.x+c1*t2.x,B=c2*t1.y+c1*t2.y;float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));vec2 mm=(nr.xy*2.-1.)*uNS;N=normalize(T*im*mm.x+B*im*mm.y+N*sqrt(max(.05,1.-dot(mm,mm))));r=clamp(nr.b*uRg*.80,.10,1.);f0=mix(.04,.5,mt);
+ vec3 nr=texture(tN,uv).rgb;vec3 p1=dFdx(P),p2=dFdy(P);vec2 t1=dFdx(uv),t2=dFdy(uv);vec3 c2=cross(p2,N),c1=cross(N,p1),T=c2*t1.x+c1*t2.x,B=c2*t1.y+c1*t2.y;float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));vec2 mm=(nr.xy*2.-1.)*uNS;
+#ifdef FINE
+ // 靠近看：烘好的貼圖放大就糊了，補一層零點幾毫米的紋路（顏色、粗糙、凹凸）。照東西自己的座標貼，東西動了也跟著走；離遠了就不算
+ float fk=uBk>.5&&uBk<1.5?smoothstep(.0021,.0007,px):0.;
+ if(fk>0.){vec3 a=abs(cross(dFdx(vO),dFdy(vO)));vec2 q=a.x>a.y&&a.x>a.z?vO.zy:a.y>a.z?vO.xz:vO.xy;float l=log2(max(px,1e-6))-.5;vec3 d=textureLod(tNo,q*19.,l+12.25).rgb*.55+textureLod(tNo,q.yx*5.3+.37,l+10.41).brg*.45-.5;alb*=1.+fk*mix(.24,.13,mt)*(d.r*.4+d.b);nr.b=clamp(nr.b+fk*.15*d.g,.0,1.);mm+=(textureLod(tG,q*4.3,l+11.69).rg*2.-1.)*fk*mix(.13,.045,mt);}
+#endif
+ N=normalize(T*im*mm.x+B*im*mm.y+N*sqrt(max(.05,1.-dot(mm,mm))));r=clamp(nr.b*uRg*.80,.10,1.);f0=mix(.04,.5,mt);
 #ifdef HALL
- {vec3 dn=fwidth(N);r=min(1.,sqrt(r*r+min(.20,.40*dot(dn,dn))));}      // 很細的邊，遠看只剩一兩個點：反光攤開一點，才不會閃成一條白線
+ {vec3 dn=fwidth(N);float d2=dot(dn,dn);r=min(1.,sqrt(r*r+min(.20,.40*d2)));dw=min(.7,.6*sqrt(d2));}      // 很細的邊，遠看只剩一兩個點：反光攤開一點，才不會閃成一條白線、一串珠子
 #endif
 #else
  if(m==0){ // 二丁掛：小口磚，一塊一塊顏色、角度都差一點
@@ -165,6 +174,7 @@ void main(){
  else if(m==18){ // 印在麻布上的字：只有墨留在線頭上，其他地方看到的是袋子
   vec4 t=texture(tK,tu(vU));vec2 q=vU*vec2(420.,538.)*6.2832,fw=fwidth(q);float k=clamp((t.r-t.g-.03)*7.,0.,1.),we=.5+.5*cos(q.x)*cos(q.y)*(1.-smoothstep(1.,2.6,max(fw.x,fw.y)));if(k<.30+.34*we)discard;alb=t.rgb*vec3(1.1,.95,.90);r=.88;f0=.02;}
  else if(m==17){float s=abs(fract(vU.y/.0036)-.5)*2.;s=mix(s,.5,smoothstep(.0012,.0032,px));ao*=.35+.65*smoothstep(1.,.62,s);r=.30;mt=1.;f0=.5;}      // 一節一節的鎧裝線
+ {vec3 dn=fwidth(N);float d2=dot(dn,dn);if(m==16||m==17){r=min(1.,sqrt(r*r+min(.20,.40*d2)));dw=min(.7,.6*sqrt(d2));}}      // 傘骨、鐵絲：同上
  if(m==5&&N0.z>0.)N.z=-N.z;
  if(m==0||m==14)ao*=touch(P,N0.z>0.?2:1);if(m==10||m==11||m==13)rf=0.;
 #endif
@@ -238,7 +248,7 @@ void main(){
 #endif
  {vec3 sp,L;vec3 e=warm(P,N,V,r,f0,ao,sp);vec3 st=street(P,L);float nl=dot(N,L);vec3 sc=mix(vec3(1.),min(alb*1.7,1.),mt),da=alb*(1.-mt*mix(.92,.62,smoothstep(.18,.42,r)));c=da*(uSky*(.55+.45*N.y)*ao+st*max(nl,0.)+e)+(sp+st*ggx(N,V,L,r,f0)*ao)*sc;
 #ifdef HALL
-  if(rf>0.&&r<.72){float nv=max(dot(N,V),0.),q=pow(1.-nv,5.);vec3 f3=mix(vec3(.04),alb,mt);f3+=(max(vec3(1.-r),f3)-f3)*q;c+=around(P,reflect(-V,N),r)*f3*ao*rf*smoothstep(.72,.45,r);}
+  if(rf>0.&&r<.72){float nv=min(1.,max(dot(N,V),0.)+dw),q=pow(1.-nv,5.);vec3 f3=mix(vec3(.04),alb,mt);f3+=(max(vec3(1.-r),f3)-f3)*q;c+=around(P,reflect(-V,N),r)*f3*ao*rf*smoothstep(.72,.45,r);}
 #endif
 #if defined(HALL)&&defined(TEX)
   if(uBk>.5){c+=da*around(P,N,1.)*ao*.42;if(tr>0.)c+=alb*tr*around(P,-N,1.)*ao*1.5;}      // 四周的光：旁邊亮著的窗、招牌，也會染到東西上；葉子還會從背後透過來
@@ -424,7 +434,7 @@ function build(G, hall) {
 /* ---------- 組起來 ---------- */
 export async function createOutside(W, { base = './assets/', plate = 'plate22', slip = 'slip0', hall = null } = {}) {
   const { G, st, nodes, prog, use, plug, T, M, cam } = W, { gl } = G;
-  const D = hall ? { HALL: 1 } : {}, wide = hall ? { AROUND: 1 } : {}; prog('out', VS, FS_OUT, D); prog('outTex', VS, FS_OUT, { TEX: 1, ...D }); prog('outPane', VS, FS_PANE, D); prog('outWin', VS, FS_WIN, D); prog('rain', VS_RAIN, FS_RAIN, wide); prog('drip', VS_RAIN, FS_RAIN, { DRIP: 1, ...wide }); prog('splash', VS_SPLASH, FS_SPLASH, wide); hall?.programs(prog, COMMON, VS); prog('haze', VS_HAZE, FS_HAZE);
+  const D = hall ? { HALL: 1 } : {}, wide = hall ? { AROUND: 1 } : {}; prog('out', VS, FS_OUT, D); prog('outTex', VS, FS_OUT, { TEX: 1, ...D, ...(hall ? { FINE: 1 } : {}) }); prog('outPane', VS, FS_PANE, D); prog('outWin', VS, FS_WIN, D); prog('rain', VS_RAIN, FS_RAIN, wide); prog('drip', VS_RAIN, FS_RAIN, { DRIP: 1, ...wide }); prog('splash', VS_SPLASH, FS_SPLASH, wide); hall?.programs(prog, COMMON, VS); prog('haze', VS_HAZE, FS_HAZE);
   const lane = G.texImage(await G.loadImage(base + 't/lane_n.jpg')), { mesh, stand } = build(G, hall), props = hall ? null : createProps(W, { move: {}, seen: () => true });
   // 門牌、門上的紙條：印好的圖（models/signs.py）。大廳的門牌會翻面，另外畫（lane/ink.js）
   const [tSign, tSlip] = await Promise.all([hall ? null : `${plate}.webp`, `${slip}.webp`].map((f) => f && G.loadImage(base + 't/' + f).then((i) => G.texImage(i, { wrap: false }))));

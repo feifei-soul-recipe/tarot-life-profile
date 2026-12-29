@@ -11,6 +11,9 @@ in vec3 aP;in vec3 aN;in vec2 aU;in vec4 aC;in float aS;in vec2 aL;in vec4 iP;in
 uniform mat4 uM,uVP;uniform vec3 uPc;
 ${TIP}
 out vec3 vW,vN;out vec2 vU,vL;out vec4 vC;out float vS;
+#ifdef FINE
+out vec3 vO;
+#endif
 vec3 qr(vec4 q,vec3 v){vec3 t=2.*cross(q.xyz,v);return v+q.w*t+cross(q.xyz,t);}
 void main(){vec3 p=aP,n=aN;
 #ifndef INST
@@ -19,7 +22,11 @@ tip(p,n);
 #ifdef INST
 p=qr(iQ,(p-uPc)*iP.w)+iP.xyz;n=qr(iQ,n);
 #endif
-vec4 w=uM*vec4(p,1.);vW=w.xyz;vN=mat3(uM)*n;vU=aU;vC=aC;vS=aS;vL=vec2(aL.x,1.-aL.y);gl_Position=uVP*w;}`;
+vec4 w=uM*vec4(p,1.);vW=w.xyz;vN=mat3(uM)*n;vU=aU;vC=aC;vS=aS;vL=vec2(aL.x,1.-aL.y);gl_Position=uVP*w;
+#ifdef FINE
+vO=p;
+#endif
+}`;
 export const VS_SHADOW = `
 in vec3 aP;in vec4 iP;in vec4 iQ;uniform mat4 uM,uVP;uniform vec3 uPc;
 ${TIP}
