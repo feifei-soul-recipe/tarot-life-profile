@@ -17,9 +17,9 @@ export { v3, quat, m4, clamp, mix, smooth, Node, lin };
 
 /* 鏡位：看著 at，從 dir 方向拍，畫面至少容納 w×h 公尺；直式、橫式都會自動退到剛好的距離 */
 export const SHOTS = {
-  title:  { at: [0.050, 0.385, -1.80], dir: [-0.004, 0.036, 1], w: 1.16, h: 2.12, fov: 44, focus: [0.06, 0.55, -1.8], ap: 0.50, full: 1, wide: { at: [-0.36, 0.50, -1.80], w: 1.9, h: 1.36 } },
+  title:  { at: [0.050, 0.385, -1.80], dir: [-0.004, 0.036, 1], w: 1.16, h: 2.12, fov: 44, focus: [0.06, 0.55, -1.8], ap: 0.50, full: 1, far: 2.72, wide: { at: [-0.36, 0.50, -1.80], w: 1.9, h: 1.36 } },
   lamp:   { at: [0.045, 0.600, -0.60], dir: [-0.02, -0.02, 1], w: 0.46, h: 0.74, fov: 40, focus: [0.08, 0.50, -0.03], ap: 0.55 },
-  table:  { at: [0, 0.015, 0.035], dir: [0, 1, 0.92], w: 0.66, h: 0.42, fov: 32, focus: [0, 0.04, 0.06], ap: 0.75 },
+  table:  { at: [0, 0.015, 0.035], dir: [0, 1, 0.92], w: 0.66, h: 0.42, fov: 32, focus: [0, 0.04, 0.06], ap: 0.75, low: { at: [0.030, 0.015, 0.035] } },
   tableP: { at: [0, 0.015, 0.045], dir: [0, 1, 0.80], w: 0.43, h: 0.62, fov: 34, focus: [0, 0.04, 0.06], ap: 0.70 },
   chest:  { at: [-0.385, 0.075, -0.09], dir: [0.36, 0.62, 1], w: 0.36, h: 0.30, fov: 34, focus: [-0.385, 0.06, -0.07], ap: 1.0 },
   drawer: { at: [-0.372, 0.040, -0.022], dir: [0.16, 1.45, 0.72], w: 0.30, h: 0.25, fov: 34, focus: [-0.372, 0.03, -0.03], ap: 0.9 },
@@ -30,12 +30,12 @@ export const SHOTS = {
   cutLook: { eye: [-0.66, 0.44, 0.60], at: [0.03, 0.46, -1.80], fov: 36, fovL: 34, lift: 0.26, focus: [0.06, 0.6, -1.8], ap: 0.70 },
   pot:    { eye: [0.74, 0.46, 0.70], at: [0.36, 0.24, -0.5], fov: 52, lift: 0.18, focus: [0.545, 0.13, 0.03], ap: 0.62, wide: { eye: [0.88, 0.46, 0.74], at: [0.24, 0.19, -0.5], fov: 48, lift: 0.26 } },
   potNear: { eye: [0.71, 0.42, 0.56], at: [0.37, 0.24, -0.5], fov: 50, lift: 0.17, focus: [0.545, 0.15, 0.05], ap: 0.62, wide: { eye: [0.82, 0.42, 0.60], at: [0.27, 0.20, -0.5], fov: 47, lift: 0.26 } },
-  potUp:  { at: [0.545, 0.135, 0.015], dir: [0.12, 1, 0.52], w: 0.29, h: 0.27, fov: 34, focus: [0.545, 0.13, 0.03], ap: 1.0, tall: { w: 0.325, h: 0.365, lift: 0.52 }, wide: { focus: [0.545, 0.115, 0.05], ap: 0.42 } },
+  potUp:  { at: [0.545, 0.135, 0.015], dir: [0.12, 1, 0.52], w: 0.29, h: 0.27, fov: 34, focus: [0.545, 0.13, 0.03], ap: 1.0, tall: { w: 0.325, h: 0.391, lift: 0.52 }, wide: { focus: [0.545, 0.115, 0.05], ap: 0.42 } },
   // 手上的事：點火、攪拌、試味道、盛湯
   stove:  { at: [0.545, 0.066, 0.050], dir: [-0.24, 0.190, 1], w: 0.30, h: 0.23, fov: 50, focus: [0.545, 0.040, 0.11], ap: 0.6, wide: { fov: 32, dir: [-0.24, 0.155, 1] } },
-  stir:   { eye: [0.70, 0.56, 0.62], at: [0.43, 0.22, -0.40], fov: 60, lift: 0.16, focus: [0.545, 0.135, 0.02], ap: 0.62, wide: { eye: [0.756, 0.463, 0.520], at: [0.36, 0.21, -0.36], fov: 64, lift: 0.46 } },
+  stir:   { eye: [0.70, 0.56, 0.62], at: [0.43, 0.22, -0.40], fov: 60, lift: 0.16, focus: [0.545, 0.135, 0.02], ap: 0.62, wide: { eye: [0.756, 0.463, 0.520], at: [0.36, 0.21, -0.36], fov: 64, lift: 0.46 }, low: { fov: 70, lift: 0.62 } },       // low：手機打橫，鍋子讓到字的上面
   taste:  { at: [0.500, 0.300, 0.150], dir: [0.10, 0.62, 1], w: 0.17, h: 0.15, fov: 34, focus: [0.500, 0.300, 0.170], ap: 1.0 },
-  serve:  { at: [0.475, 0.100, 0.130], dir: [-0.14, 1, 0.92], w: 0.42, h: 0.36, fov: 34, focus: [0.37, 0.06, 0.25], ap: 0.8, tall: { lift: 0.17 }, wide: { at: [0.475, 0.100, 0.115], h: 0.40 } },
+  serve:  { at: [0.475, 0.100, 0.130], dir: [-0.14, 1, 0.92], w: 0.42, h: 0.36, fov: 34, focus: [0.37, 0.06, 0.25], ap: 0.8, tall: { lift: 0.17 }, wide: { at: [0.475, 0.100, 0.115], h: 0.40 }, low: { h: 0.43, lift: 0.28 }, under: 860 },           // low：畫面高度不到 under，碗要讓到按鈕上面
   knob:   { at: [0.375, 0.02, -1.78], dir: [-0.30, 0.30, 1], w: 0.27, h: 0.27, fov: 30, focus: [0.408, 0.01, -1.76], ap: 0.9 },
   lock:   { at: [0.404, 0.000, -1.772], dir: [-0.62, 0.30, 1], w: 0.185, h: 0.185, fov: 30, focus: [0.406, 0.0, -1.765], ap: 0.8 },
   clock:  { at: [0.92, 0.92, -1.74], dir: [-0.34, -0.10, 1], w: 0.42, h: 0.40, fov: 30, focus: [0.92, 0.92, -1.72], ap: 0.8 },
@@ -66,7 +66,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
     await Promise.all(parts.filter((p) => p.tex !== 'none').map((p) => tex(p.tex, p.g.flat))); return parts;      // flat：光已經算好在貼圖裡，沒有凹凸圖
   });
   // 貼圖個別的調整：法線強度、粗糙度、明度
-  const TUNE = { counter: { ns: 0.6, rg: 1.05 }, cabinet: { ns: 0.8 }, plaster: { ns: 0.8 }, enamel: { ns: 0.5 }, glaze: { ns: 0.6 }, linen: { ns: 0.9, sb: 0.5 }, steel: { ns: 0.28 }, fknit: { ns: 0.8 }, fskin: { ns: 0 }, fhand: { ns: 0.9 } };
+  const TUNE = { daikon: { th: 0.11 }, counter: { ns: 0.6, rg: 1.05 }, cabinet: { ns: 0.8 }, plaster: { ns: 0.8 }, enamel: { ns: 0.5 }, glaze: { ns: 0.6 }, linen: { ns: 0.9, sb: 0.5 }, steel: { ns: 0.28 }, fknit: { ns: 0.8 }, fskin: { ns: 0 }, fhand: { ns: 0.9 } };
 
   const env = async () => {
     const [L, img] = await Promise.all([track(json('light.json')), track(picture('env.png'))]);
@@ -112,7 +112,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   /* ---------- 鏡頭 ---------- */
   const cam = { a: SHOTS.title, b: SHOTS.title, t: 1, dur: 1, e: ease.io, fd: 2.7, focus: null, rate: 3.2, shake: 0, eye: [0, 0, 1], px: 0, py: 0, tx: 0, ty: 0, near: 1 };
   let W = 0, H = 0, scale = 1, aspect = 1;
-  const resolve = (s) => { if (aspect > 1 && s.wide) s = { ...s, ...s.wide }; if (aspect < 0.8 && s.tall) s = { ...s, ...s.tall }; if (s.eye) { const e = v3.sub(s.eye, s.at), a = s.fovL && aspect > 1 ? s.fovL : s.fov; return { at: s.at, dir: v3.norm(e), d: v3.len(e), fov: a, lift: aspect < 0.8 ? (s.lift ?? 0.2) : (s.lift ?? 0.2) * 0.5, ap: s.ap, focus: s.focus || s.at }; } const safe = s.full ? 1 : aspect < 0.8 ? 0.64 : aspect < 1.25 ? 0.72 : 0.80, t0 = Math.tan(s.fov * Math.PI / 360), far = Math.max(s.h / safe / 2 / t0, s.w / 2 / (t0 * aspect)), d = far; return { at: s.at, dir: v3.norm(s.dir), d, fov: Math.atan(t0 * far / d) * 360 / Math.PI, lift: s.full ? (s.lift || 0) : (s.lift ?? 1 - safe), ap: s.ap, focus: s.focus || s.at }; };
+  const resolve = (s) => { if (aspect > 1 && s.wide) s = { ...s, ...s.wide }; if (aspect < 0.8 && s.tall) s = { ...s, ...s.tall }; if (s.low && aspect > 1 && canvas.clientHeight < (s.under || 480)) s = { ...s, ...s.low }; if (s.eye) { const e = v3.sub(s.eye, s.at), a = s.fovL && aspect > 1 ? s.fovL : s.fov; return { at: s.at, dir: v3.norm(e), d: v3.len(e), fov: a, lift: aspect < 0.8 ? (s.lift ?? 0.2) : (s.lift ?? 0.2) * 0.5, ap: s.ap, focus: s.focus || s.at }; } const safe = s.full ? 1 : aspect < 0.8 ? 0.64 : aspect < 1.25 ? 0.72 : 0.80, t0 = Math.tan(s.fov * Math.PI / 360), far = Math.max(s.h / safe / 2 / t0, s.w / 2 / (t0 * aspect)), d = Math.min(far, s.far || far); return { at: s.at, dir: v3.norm(s.dir), d, fov: Math.atan(t0 * far / d) * 360 / Math.PI, lift: s.full ? (s.lift || 0) : (s.lift ?? 1 - safe), ap: s.ap, focus: s.focus || s.at }; };
   const shoot = (s, dur = 2.4, e = ease.io) => { const n = typeof s === 'string' ? SHOTS[s] : s; cam.a = cam.t >= 1 ? cam.b : { ...freeze() }; cam.b = n; cam.t = dur > 0 ? 0 : 1; cam.dur = dur; cam.e = e; cam.focus = null; if (dur <= 0) cam.snap = true; return new Promise((ok) => { cam.ok = ok; if (dur <= 0) ok(); }); };
   let cur = null; const freeze = () => ({ frozen: cur, focus: cur.focus });
   const pick = (s) => (s.frozen ? s.frozen : resolve(s));
@@ -177,7 +177,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
     for (let i = 0; i < n; i++) {
       const k = i % g.var.length, c = g.var[k].c, w = c.w; let x = 0, y = 0, z = 0, q = quat.euler(0, i * 97, 0);
       if (how === 'ring') { const a = i / n * 6.283 + 0.5, r = Math.min(0.036, w / Math.sin(Math.PI / n) * 1.02); x = Math.cos(a) * r; z = Math.sin(a) * r; }
-      else if (how === 'fan') { const a = i / n * 6.283, r = w * 1.06; x = Math.cos(a) * r; z = Math.sin(a) * r; y = 0.0035 + i * 0.0004; q = quat.mul(quat.axis([-Math.cos(a) * 0.55 - Math.sin(a), 0, -Math.sin(a) * 0.55 + Math.cos(a)], -9), quat.euler(0, i * 40, 0)); }
+      else if (how === 'fan') { const a = i / n * 6.283, r = w * 1.06; x = Math.cos(a) * r; z = Math.sin(a) * r; y = 0.0035 + i * 0.0009; q = quat.mul(quat.axis([-Math.cos(a) * 0.55 - Math.sin(a), 0, -Math.sin(a) * 0.55 + Math.cos(a)], -9), quat.euler(0, i * 40, 0)); }
       else if (how === 'row') { const m = Math.min(n, 4), up = i >= m, d = c.r > 0.045 ? 0.0185 : 0.0265; z = up ? 0.004 : (i - (m - 1) / 2) * d; y = up ? c.h * 1.7 : 0; q = quat.euler(0, (c.r > 0.045 ? 0 : 90) + [4, -5, 3, -4, 38][i % 5], 0); }
       else { let best = null; for (let t = 0; t < 24; t++) { const a = (i * 7 + t) * 2.39996, r = Math.max(0, 0.040 - w * 0.55) * Math.sqrt(((t * 5 + i) % 24) / 24), px = Math.cos(a) * r, pz = Math.sin(a) * r; let py = 0; for (const o of out) if (Math.hypot(o.x - px, o.z - pz) < (o.w + w) * 0.72) py = Math.max(py, o.y + o.h * 1.75); const cost = py * 3 + r * 0.1; if (!best || cost < best.cost) best = { x: px, y: py, z: pz, cost }; } ({ x, y, z } = best); if (y) q = quat.euler((i * 53) % 24 - 12, i * 97, (i * 31) % 24 - 12); }
       const o = { x, y, z, w, k, h: c.h, fix: 1, r: c.r, s: 1, v: [0, 0, 0], gr: 6.2, q: quat.mul(q, LAY[c.up]), ax: v3.norm([Math.sin(i), 0.3, Math.cos(i)]), wet: 0, sink: 0, melt: 0, ph: i, up: c.up, p: [base[0] + x, base[1] + y + c.h, base[2] + z] }; out.push(o); g.list.push(o);
@@ -199,12 +199,18 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
     }
     for (const g of groups) g.list = g.list.filter((o) => o.fix || o.s > 0.02);
   };
+  // 舀進碗裡的料。list：{ id, parts, max }，max 是最多幾塊；n：大約共幾塊
   const garnish = (list, n = 7) => {
-    const b = m4.pt(nodes.bowl.world(), [0, 0.0535, 0]); let i = 0;
-    for (const { id, parts } of list) {
-      const g = pieceGroup('b' + id, parts); if (!g.var.length) continue;
-      for (let k = 0; k < Math.ceil(n / list.length); k++, i++) { const a = i * 2.4 + 0.5, r = 0.012 + 0.033 * Math.sqrt((i % 7) / 7), v = (k * 7 + id) % g.var.length, c = g.var[v].c, s1 = Math.min(1, 0.0125 / c.w), lay = LAY[c.up]; g.list.push({ k: v, fix: 1, r: c.r * s1, s: s1, wet: 1, p: [b[0] + Math.cos(a) * r, b[1] + 0.0010 - c.h * s1 * 0.25, b[2] + Math.sin(a) * r], v: [0, 0, 0], q: quat.mul(quat.euler(i * 47 % 16 - 8, i * 97, i * 31 % 16 - 8), lay), ax: [0, 1, 0], w: 0, sink: 0, melt: 0, ph: i }); }
+    const b = m4.pt(nodes.bowl.world(), [0, 0.0535, 0]), all = list.map((o) => ({ ...o, g: pieceGroup('b' + o.id, o.parts) })).filter((o) => o.g.var.length), L = [];
+    for (let k = 0; k < Math.ceil(n / list.length); k++) for (const o of all) if (k < (o.max ?? n)) L.push([o, k]);         // 一輪一輪放，每種輪流放一塊
+    // 怎麼擺：試四百種，挑最自然的。同一種的兩塊一樣高、一左一右，看起來就是一雙眼睛；全擠在一起、全偏一邊，又像分好類
+    let seed = 7, best = { sum: 1e9, at: [] }; const rnd = (m) => (seed = seed * 16807 % 2147483647) % m;                    // 亂數固定：盛湯和結尾是同一碗
+    const odd = (at) => { let sum = 0; for (const o of all) { const q = at.filter((_, i) => L[i][0] === o), w = o.id === 13 ? 3 : q.length < 3 ? 1 : 0.4; if (q.length > 1) sum += Math.abs(q.reduce((v, p) => v + p[0], 0) / q.length) * 45; q.forEach((p, i) => { for (const e of q.slice(0, i)) { const x = Math.abs(p[0] - e[0]), z = Math.abs(p[1] - e[1]); sum += w * ((x > 0.012 ? 2 * clamp(2 - z / x) * clamp(1.5 - Math.abs(p[0] + e[0]) / 0.03) : 0) + clamp(1.3 - Math.hypot(x, z) / 0.028)); } }); } return sum; };
+    for (let t = 0; t < 400; t++) {
+      const turn = t ? 0.5 + rnd(63) / 10 : 0.5, at = L.map((_, i) => { const a = i * 2.4 + turn, r = 0.012 + 0.033 * Math.sqrt((i % 7) / 7); return [Math.cos(a) * r, Math.sin(a) * r]; });
+      if (t) for (let i = at.length - 1; i > 0; i--) { const j = rnd(i + 1); [at[i], at[j]] = [at[j], at[i]]; } const sum = odd(at); if (sum < best.sum - 1e-4) best = { sum, at };
     }
+    L.forEach(([{ id, g }, k], i) => { const [x, z] = best.at[i], v = (k * 7 + id) % g.var.length, c = g.var[v].c, s1 = Math.min(1, 0.0125 / c.w), lay = LAY[c.up]; g.list.push({ k: v, fix: 1, r: c.r * s1, s: s1, wet: 1, p: [b[0] + x, b[1] + 0.0010 - c.h * s1 * 0.25, b[2] + z], v: [0, 0, 0], q: quat.mul(quat.euler(i * 47 % 16 - 8, i * 97, i * 31 % 16 - 8), lay), ax: [0, 1, 0], w: 0, sink: 0, melt: 0, ph: i }); });
   };
   const stream = { on: 0, a: 0, b: 0, col: [0.8, 0.5, 0.1], solid: 0, w: 0.0032, from: null, to: null };                // from、to 沒給，就是從正上方倒進鍋裡
   const stepStream = (dt) => { if (stream.on) { stream.b = Math.min(1, stream.b + dt * 3.4); stream.a = 0; if (stream.b >= 1 && !stream.bowl && Math.random() < dt * 16) { const e = stream.to || [POT[0] - 0.012, 0, POT[2] + 0.01]; ripple(e[0] + (Math.random() - 0.5) * 0.006, e[2], 0.45); } } else if (stream.b > 0) { stream.a += dt * 3.2; if (stream.a >= stream.b) { stream.a = stream.b = 0; } } };
@@ -256,7 +262,12 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
     }
   };
   const withShadow = (o, p, draw) => { if (o.sh) p.set(o.sh); draw(); if (o.sh) p.set({ uSM: lampVP, uSR: common.uSR, tSD: shadowT.tex, tSC: shadowT.tex }); };
-  const drawParts = (o, prg, filt, mat) => { for (const p of o.parts) { if (!filt(p) || o.skip === p.tex || o.skip === true) continue; const g = p.g, t = T[p.tex], k = TUNE[p.tex] || {}; if (!t) continue; prg.set({ uM: mat, tA: t.a, tN: t.n, uMetal: g.metal, uGlow: g.glow * (p.tex === 'bulb' ? 5 : 5.5), uNS: (k.ns ?? 0.9) * (o.ns ?? 1), uRg: k.rg ?? 1, uSB: k.sb ?? 0, uGain: k.gain || ONE, uAmb: (o.amb ?? 1) * st.amb, uCol: g.col || [1, 1, 1], uAdd: o.hot ? [o.hot, o.hot * 0.8, o.hot * 0.55] : [0, 0, 0], ...tilt(o, p) }); p.mesh.draw(p.from || 0, g.base); } };
+  // 門把和靠近門的鑰匙：告訴它門在哪裡、朝哪邊、玻璃多亮（鑰匙飛過來的時候慢慢換過去）
+  const byDoor = (o, p, draw) => {
+    if (o !== nodes.knob && o !== nodes.key) return draw(); const D = door.world(), n = v3.norm([D[8], D[9], D[10]]), c = m4.pt(D, [0.751, 0.015, 0.0214]), w = v3.dot(n, c), m = o.world(), k = 1 - smooth(0.16, 0.34, v3.dot(n, [m[12], m[13], m[14]]) - w);
+    if (k > 0) p.set({ uBe: k, uBk: [...n, w], uBp: c.slice(0, 3), uPane: v3.mul([0.30, 0.50, 0.74], 0.6 * st.ext) }); draw(); if (k > 0) p.set({ uBe: 0 });
+  };
+  const drawParts = (o, prg, filt, mat) => { for (const p of o.parts) { if (!filt(p) || o.skip === p.tex || o.skip === true) continue; const g = p.g, t = T[p.tex], k = TUNE[p.tex] || {}; if (!t) continue; prg.set({ uM: mat, tA: t.a, tN: t.n, uMetal: g.metal, uGlow: g.glow * (p.tex === 'bulb' ? 5 : 5.5), uNS: (k.ns ?? 0.9) * (o.ns ?? 1), uRg: k.rg ?? 1, uSB: k.sb ?? 0, uTh: k.th ?? 0, uGain: k.gain || ONE, uAmb: (o.amb ?? 1) * st.amb, uCol: g.col || [1, 1, 1], uAdd: o.hot ? [o.hot, o.hot * 0.8, o.hot * 0.55] : [0, 0, 0], ...tilt(o, p) }); p.mesh.draw(p.from || 0, g.base); } };
   const drawInst = (g, prg, full) => {
     for (const p of g.ps) {
       let off = 0; const rng = p.g.pcs.map((c) => { const s = off; for (const o of g.list) if (g.var[o.k].c === c && off < 120) { p.data.set([o.p[0], o.p[1], o.p[2], o.s, ...o.q], off * 8); off++; } return [s, off - s]; }); if (!off) continue;
@@ -282,13 +293,13 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
     // 靜態場景（烘焙光照）
     const occ = new Float32Array(48), top = plug.occ || 8; let on = 0; each((o) => { if (o.occ && on < top) { const w = m4.pt(o.world(), o.occ); occ.set([w[0], w[1], w[2], o.occ[3] * (typeof o.s === 'number' ? o.s : 1)], on++ * 4); } });
     let p = use('lm'); p.set({ tLL: T.LL, tLW: T.LW, uLS: [L.lm[0] * L.k[0], L.lm[1] * L.k[1]], uOcc: occ, uOccN: on }); drawParts({ parts: stat }, p, () => true, I4);
-    for (const k of person ? ['obj', 'fine'] : ['obj']) { p = use(k); p.set({ uOccN: 0 }); each((o) => { if (!person || !!o.fine === (k === 'fine')) withShadow(o, p, () => drawParts(o, p, (q) => q.g.kind === 'std', o.world())); }); }
+    for (const k of person ? ['obj', 'fine'] : ['obj']) { p = use(k); p.set({ uOccN: 0 }); each((o) => { if (!person || !!o.fine === (k === 'fine')) byDoor(o, p, () => withShadow(o, p, () => drawParts(o, p, (q) => q.g.kind === 'std', o.world()))); }); }
     if (person && nodes.fhead.shown()) { p = use('hair'); const m = nodes.fhead.world(); p.set({ uCen: m4.pt(m, [0, 0.735, -0.012]).slice(0, 3) }); drawParts(nodes.fhead, p, (q) => q.g.kind === 'hair', m); }
     if (groups.some((g) => g.list.length)) { p = use('inst'); p.set({ uOccN: 0 }); for (const g of groups) if (g.list.length) drawInst(g, p, true); }
     p = use('liq'); p.set({ uOccN: 0 }); each((o) => withShadow(o, p, () => drawParts(o, p, (q) => q.g.kind === 'liquid', o.world())));
     if (s.on) { p = use('soup'); p.set({ tNo: T.noise, uC: [POT[0], POT[1] + s.level, POT[2]], uBroth: s.broth, uSwirl: s.swirl, uR: SOUP_R, uBoil: s.boil, uBub: s.fizz, uFoam: s.foam, uOil: s.oil, uMix: cut(s.mix), uWind: s.wind, uSpin: [s.turn, clamp(s.spin * 0.34, -1.5, 1.5)], uShade: 1, uDeep: 0.45, uDome: hump(), uShd: 1, uRip: rip }); M.soup.draw(); }
     const pool = (c, r, broth, oil, deep) => { p = use('soup'); p.set({ tNo: T.noise, uC: [c[0], c[1], c[2]], uBroth: broth, uSwirl: broth, uR: r, uBoil: st.flip ? -0.04 : 0, uBub: st.t * 0.9, uFoam: 0, uOil: oil, uMix: 9, uWind: 0, uSpin: [0, 0], uShade: 1, uDeep: deep, uDome: 0, uShd: 1, uRip: STILL }); M.soup.draw(); };
-    if (st.bowlSoup.on && st.bowlSoup.fill > 0.01 && nodes.bowl.shown()) { const y = mix(0.0155, 0.0545, st.bowlSoup.fill); pool(m4.pt(nodes.bowl.world(), [0, y, 0]), inner(BOWL_IN, y) * nodes.bowl.s, st.bowlSoup.broth, st.bowlSoup.oil, 0.4); }
+    if (st.bowlSoup.on && st.bowlSoup.fill > -0.06 && nodes.bowl.shown()) { const y = mix(0.0155, 0.0545, st.bowlSoup.fill); pool(m4.pt(nodes.bowl.world(), [0, y, 0]), inner(BOWL_IN, y) * nodes.bowl.s, st.bowlSoup.broth, st.bowlSoup.oil, 0.4); }
     if (st.spoon.on && st.spoon.fill > 0.02 && nodes.ladle.shown()) { const c = cupSoup(); if (c) pool(c.at, c.r, s.broth, 0.5, 0.35); }
     for (const b of pools) if (b.node.shown()) pool(m4.pt(b.node.world(), [0, b.y, 0]), b.r * b.node.s, b.broth, b.oil ?? 0.3, b.deep ?? 0.4);
     if (s.over > 0.005) { p = use('foam'); p.set({ tNo: T.noise, uC: POT, uOver: s.over, uPuff: s.puff, uBroth: s.broth }); M.foam.draw(); }
@@ -300,7 +311,8 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
     // 透明的東西：保留景深用的 alpha
     gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
     p = use('glass'); p.set({ uOccN: 0 }); gl.enable(gl.CULL_FACE); for (const f of [gl.FRONT, gl.BACK]) { gl.cullFace(f); each((o) => drawParts(o, p, (q) => q.g.kind === 'glass', o.world())); } gl.disable(gl.CULL_FACE);
-    if (stream.b > 0) { p = use('stream'); p.set({ uA0: stream.from || [POT[0] + 0.004, POT[1] + 0.46, POT[2]], uA1: stream.to || [POT[0] - 0.012, level() - 0.001, POT[2] + 0.01], uW: stream.w, uCut0: stream.a, uCut1: Math.max(stream.a + 0.001, stream.b), uCol: stream.col, uSolid: stream.solid }); gl.depthMask(true); gl.bindVertexArray(null); G.strip(82); gl.depthMask(false); }
+    // 倒下來的那一柱畫兩次：先把後面染成它的顏色（蜂蜜、麻油是透的），再加上它自己的顏色和反光
+    if (stream.b > 0) { p = use('stream'); p.set({ uA0: stream.from || [POT[0] + 0.004, POT[1] + 0.46, POT[2]], uA1: stream.to || [POT[0] - 0.012, level() - 0.001, POT[2] + 0.01], uW: stream.w, uCut0: stream.a, uCut1: Math.max(stream.a + 0.001, stream.b), uCol: stream.col, uSolid: stream.solid, uTint: 1 }); gl.blendFuncSeparate(gl.ZERO, gl.SRC_COLOR, gl.ZERO, gl.ONE); G.strip(82); gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); p.set({ uTint: 0 }); gl.depthMask(true); G.strip(82); gl.depthMask(false); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); }
     const bill = (o, n = 1) => { p.set(o); G.strip(4); };
     if (st.steam.pot > 0.01) { p = use('steam'); p.set({ tNo: T.noise, uRight: cam.right }); const a = st.steam.pot, r = Math.min(1.8, 0.8 + a * 0.35); for (let i = 0; i < 3; i++) bill({ uC: [POT[0] + [-0.035, 0.03, 0.0][i], POT[1] + 0.085, POT[2] + [-0.03, 0.0, 0.035][i]], uSz: [0.26 * r, 0.40 * r], uA: 0.42 * Math.min(2, a) * [0.8, 1, 0.8][i], uSeed: i * 3.7 + 0.4, uRun: st.steam.run }); }
     if (st.steam.bowl > 0.01 && nodes.bowl.shown()) { p = use('steam'); p.set({ tNo: T.noise, uRight: cam.right }); const c = m4.pt(nodes.bowl.world(), [0, 0.056, 0]), k = nodes.bowl.s; for (let i = 0; i < 2; i++) bill({ uC: [c[0] + [-0.012, 0.014][i] * k, c[1], c[2] + [-0.01, 0.012][i] * k], uSz: [0.13 * k, 0.24 * k], uA: 0.55 * st.steam.bowl, uSeed: i * 2.9 + 1.3, uRun: st.t * 0.8 }); }

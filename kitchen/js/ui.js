@@ -80,7 +80,8 @@ export function createUI(W, { T = FIRST, reduced = false, onStart = () => {}, on
   const quietLines = () => { line?.end(); for (const b of sayBox.children) drop(b); };
   const panel = (c, ...kids) => { const p = el('div', 'panel ' + c); p.append(...kids.filter(Boolean)); return p; };
   const slip = (label, on, c = '') => { const b = lines('button', 'slip ' + c, label); b.type = 'button'; b.onclick = on; return b; };
-  const chips = (items, done) => { const row = el('div', 'row'); items.forEach((i) => { const c = el('button', 'chip', i.label); c.type = 'button'; c.onclick = () => done(i.v); row.append(c); }); return row; };
+  // 分成兩半：橫的畫面跟桌上的食材一樣三個一排，才不會壓到旁邊的食材；直的畫面照樣連在一起
+  const chips = (items, done) => { const row = el('div', 'row'), n = items.length > 3 ? Math.ceil(items.length / 2) : items.length; items.forEach((i, k) => { if (k % n === 0) row.append(el('span', 'half')); const c = el('button', 'chip', i.label); c.type = 'button'; c.onclick = () => done(i.v); row.lastChild.append(c); }); return row; };
   // 畫一塊面板，等玩家做出一個決定
   const ask = (build, onTap) => new Promise((ok) => { const e = epoch, done = (v) => { if (e !== epoch) return; hide(); ok(v); }; quietLines(); show(build(done), true); tap = onTap ? (x, y) => { const v = onTap(x, y); if (v != null) done(v); } : null; });
   // 下廚時的按鈕：下面多一個「夠了」，放過第一次才出現

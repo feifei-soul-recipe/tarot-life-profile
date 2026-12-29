@@ -15,6 +15,9 @@ h1, h2, p { margin: 0; }
 
 #scene, #poster img { position: fixed; inset: 0; width: 100%; height: var(--h, 100%); display: block; }   /* --h：手機寫字的時候，高度先固定 */
 #poster img { object-fit: cover; }
+/* 第一夜的底圖拍得比畫面大一圈，縮放跟 world.js 的 title 鏡位同一個算法（直的 1.16×2.12 公尺、橫的 1.9×1.36 公尺放得進去就好），接到 3D 的時候門和燈才不會跳一下 */
+#poster img[src*="poster_"] { inset: 50% auto auto 50%; transform: translate(-50%, -50%); height: auto; min-width: 100%; min-height: 100%; width: min(148.28vw, 81.13vh); width: min(148.28vw, 81.13dvh); }
+@media (min-aspect-ratio: 1/1) { #poster img[src*="poster_"] { width: min(173.68vw, 242.65vh); width: min(173.68vw, 242.65dvh); } }
 #scene { opacity: 0; transition: opacity 1.1s; }
 .ready #scene { opacity: 1; }
 #ui { position: fixed; inset: 0; height: var(--h, auto); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
@@ -104,6 +107,7 @@ a.btn { text-decoration: none; }
 .err { font-size: 15px; color: var(--him); text-align: center; }
 .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px 8px; }
 .chip { min-height: 46px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: rgba(38, 29, 24, .80); font-size: 16px; cursor: pointer; transition: border-color .2s, background .2s; }
+.half { display: contents; }
 @media (hover: hover) { .chip:hover { border-color: var(--ivory); background: rgba(66, 51, 43, .92); } }
 
 /* ---------- 紙條：說的話 ---------- */
@@ -184,6 +188,7 @@ a.btn { text-decoration: none; }
   .has-panel .stage { padding-right: 0; }
   .has-panel #act { position: absolute; right: max(5vw, 28px); top: 64px; bottom: 24px; width: min(40vw, 430px); align-items: flex-start; overflow-y: auto; scrollbar-width: none; }
   .has-panel #act .panel { margin-block: auto; }
+  .half { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px 8px; width: 100%; }
   .pick { width: 100%; margin-inline: 0; }
   .line { font-size: clamp(20px, 2.1vw, 27px); max-width: 26em; }
   .line.big { font-size: clamp(28px, 3.4vw, 44px); }
@@ -197,6 +202,7 @@ a.btn { text-decoration: none; }
   #title .btn { margin-top: 14px; }
   .hint { margin-top: 8px; }
   #act { min-height: 58px; }
+  .btn.hold { min-height: 52px; padding-block: 8px; }
   .panel { gap: 9px; }
   .slips { gap: 7px; }
   .slip { min-height: 44px; padding: 7px 14px; font-size: 16px; }
