@@ -148,7 +148,8 @@ void main(){
  else if(m==4||m==5){ // 鐵皮雨遮、鐵捲門
   vec3 no=texture(tNo,vU*1.1).rgb,n2=texture(tNo,vU*vec2(.8,6.)).rgb;float ru=smoothstep(.56,.72,no.r*.62+n2.g*.45);if(m==5){float s=vU.y/.078,q=fract(s)-.5;N=normalize(vec3(0.,sin(q*6.2832)*.55,-1.));ao*=.45+.55*smoothstep(.02,.16,.5-abs(q));}alb=mix(alb*(.62+.60*no.g),vec3(.105,.048,.022),ru*.75);r=mix(.34+.18*n2.r,.75,ru);f0=mix(.22,.04,ru);tr=m==4?.05:0.;}
  else if(m==6){vec3 no=texture(tNo,vU*2.3).rgb;alb*=.70+.55*no.r;N=normalize(N+(texture(tNo,vU*11.).rgb-.5)*.10);r=.62;}
- else if(m==7){float v=abs(vU.x-.5)*2.;alb*=.70+.45*texture(tNo,vU*vec2(3.,.6)).r;r=.30;f0=.045;tr=.55;ao*=mix(.75,1.,v);}
+ else if(m==7){float v=min(1.,abs(vU.x-.5)*2.);          // 葉子。葉尖比一個像素還細，不設上限會冒出一點一點很亮的綠光
+  alb*=.70+.45*texture(tNo,vU*vec2(3.,.6)).r;r=.30;f0=.045;tr=.55;ao*=mix(.75,1.,v);}
  else if(m==8){r=.35;f0=.05;alb*=.75+.5*texture(tNo,vU*1.7).g;}
  else if(m==9){vec4 t=texture(tP,tu(vU));alb=pow(t.rgb,vec3(2.2))*.80;r=.26;f0=.05;}
  else if(m==10){vec4 t=texture(tK,tu(vU));alb=pow(t.rgb,vec3(2.2))*vec3(1.02,.98,.92);if(t.a<.5)discard;r=.90;f0=.02;tr=.10;}
@@ -361,7 +362,7 @@ void main(){int id=gl_VertexID/6;vec2 k=K[gl_VertexID%6];vec3 h=h3(float(id)+1.)
  vL=vL*2.6;
 #endif
  gl_Position=c+vec4(s*k.x*mw/uRes*2.*c.w,0.,0.);if(al<=0.||A.w<.06||B.w<.06)gl_Position=vec4(2.,2.,2.,1.);}`;
-const FS_RAIN = 'in vec2 vQ;in vec3 vL;out vec4 o;void main(){float a=(1.-vQ.x*vQ.x)*smoothstep(0.,.25,vQ.y)*smoothstep(1.,.45,vQ.y);o=vec4(vL*a,0.);}';
+const FS_RAIN = 'in vec2 vQ;in vec3 vL;out vec4 o;void main(){float a=max(0.,1.-vQ.x*vQ.x)*smoothstep(0.,.25,vQ.y)*smoothstep(1.,.45,vQ.y);o=vec4(vL*a,0.);}';
 const VS_SPLASH = `
 uniform mat4 uVP;uniform vec3 uEye;uniform float uT,uRain,uPx;uniform vec4 uRa;uniform vec3 uGa,uStC;out vec3 vL;
 #ifdef AROUND
@@ -474,7 +475,7 @@ export async function createOutside(W, { base = './assets/', plate = 'plate22', 
   // 屋裡先畫成一張小圖，給玻璃用
   const room = (solids, common) => {
     const keep = [door.on, nodes.grille.on]; door.on = false; nodes.grille.on = false;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, TI.fb); gl.viewport(0, 0, TI.w, TI.h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); common((c) => ({ uEL: c.uEL * X.back })); solids(); common(); [door.on, nodes.grille.on] = keep;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, TI.fb); gl.viewport(0, 0, TI.w, TI.h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); common((c) => ({ uEL: c.uEL * X.back })); W.view = [TI.w, TI.h]; solids(); W.view = null; common(); [door.on, nodes.grille.on] = keep;
     gl.bindTexture(gl.TEXTURE_2D, TI.tex); gl.generateMipmap(gl.TEXTURE_2D);
   };
   const kit = hall && { get U() { return U; }, X, mesh, stand, lane, tSign, tSlip, leaf, glass, haze, quads }, near = () => !hall || hall.near() > 0;

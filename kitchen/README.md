@@ -122,7 +122,7 @@ python3 -m http.server 8000
 
 # 第二夜：換你站在門外
 
-`second.html`，約五到七分鐘。同一間廚房，這次客人站在門外、煮湯的人始終背對著：敲門、坐下、填點菜單、六碟上桌、掀菜罩、翻食譜本，最後是結帳單。
+`second.html`，約五到七分鐘。同一間廚房，這次客人站在門外、煮湯的人面對門，低著頭，戴一頂棒球帽，看不出是誰：敲門、坐下、填點菜單、六碟上桌、掀菜罩、翻食譜本，最後是結帳單。
 第一夜的流程和畫面不受影響，兩夜共用 3D 廚房、聲音和字幕的程式。
 
 | 檔案 | 內容 |
@@ -133,10 +133,17 @@ python3 -m http.server 8000
 | `js/second/night.js` | 七幕的流程、鏡頭、停頓 |
 | `js/second/panels.js` | 點菜單、解讀卡、結帳單、結尾 |
 | `js/second/book.js`、`ink.js` | 食譜本；手寫的字、水漬、擦得掉的霧氣 |
-| `js/second/outside.js`、`cook.js`、`paper.js` | 雨夜的巷子和門、煮湯的人的背影、桌上那張點菜單 |
+| `js/second/outside.js`、`cook.js`、`paper.js` | 雨夜的巷子和門、煮湯的人、桌上那張點菜單和食譜本封面的名牌 |
+| `js/second/room.js` | 屋裡第二夜才換上的東西：鍋子、湯勺、木箱，煮湯的人後面的櫃子、罐子、碗架、牆，還有燈罩和爐子的質感。第一夜用的是原本那一份，不會被換掉。這些和兩隻手隔著門上的玻璃看不清楚，所以標題出來以後才在背景載入，轉門把之前會等它載完。它載入時會把共用的 `shaders.js` 換掉一小段（影子、邊緣），以後改到那一段的話，瀏覽器的主控台會出現一行「room.js：shaders.js 改過了」，要回來一起改 |
+| `assets/m/cook*.json` | 煮湯的人：身體（`cookf`）、戴帽子的頭（`cookfhead`）、左手（`cookhand`），右手分成上臂（`cookarm`）和前臂加手（`cookfore`），攪湯時手肘才會跟著彎 |
+| `assets/m/back.json`、`pot2.json`、`ladle2.json`、`chest.json`、`book2.json`、`bookcover2.json` | 後面的櫃子和牆架、鍋子、湯勺、木箱、食譜本（書身和封面） |
+| `assets/t/` 的 `cookhand`、`cookfore`、`strand`、`teak`、`wall`、`back`、`brush`、`enam`、`cast`、`ledger` | 上面這些東西的貼圖：兩隻手、頭髮、木頭、牆、罐子和櫃子、金屬、琺瑯、鑄鐵、書皮。每一種都有一張顏色（`_a.webp`）和一張凹凸（`_n.jpg`） |
+| `make/` | 雕第二夜模型的 Python 程式（`pip install numpy pillow xatlas`）：`front.py` 身體和圍裙、`cap.py` 頭和帽子（這兩支會借用 `cook.py` 裡的程式，`cook.py` 不用單獨跑）、`grip.py` 握湯勺的手、`hands.py` 左手、`flesh.py` 手的皮膚、`back.py` 後面的櫃子和牆、`pot.py` 鍋子和湯勺、`book.py` 食譜本和木箱。網站用不到，要改造型時才跑，跑完會覆蓋上面那些模型和貼圖。**最後一定要再跑 `slim.mjs`**（檔案開頭寫了用法）：把看不出差別的面合併掉，檔案會少一半以上，手機才不會等太久 |
 | `assets/lane_*.webp`、`assets/og_lane.jpg` | 載入時的底圖；連結貼到 LINE 時的預覽圖 |
 
 本機看：`http://localhost:8000/kitchen/second.html`。
+
+煮湯的人站的，就是第一夜玩家站的位置。玩過第一夜的人，進門後會多看到一句「那個位置，上次站的是你。」（`story.js` 的 `place`）。
 
 ## 哪些是免費的，哪些是暈開的
 
@@ -159,7 +166,7 @@ python3 -m http.server 8000
 ## 隱私
 
 名字的筆跡、生日、煩惱只留在那支裝置上，沒有任何東西會傳出去。
-進度記在 `sessionStorage`（`kitchen.second`），關掉分頁就清掉，三小時後也不再接續；`localStorage` 只記一件事：走完過一次沒有。
+進度記在 `sessionStorage`（`kitchen.second`），關掉分頁就清掉，三小時後也不再接續；`localStorage` 只記一件事：走完過一次沒有。另外會看一下第一夜走完了沒有（`kitchen.seen`），只用來決定上面那句旁白。
 
 ## 動到共用檔案時
 

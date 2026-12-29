@@ -14,13 +14,18 @@ export function createPaper(W, HAND) {
     WORRY.slice(0, 5).forEach((w, i) => { const y = 662 + i * 58; x.lineWidth = 2.5; x.strokeRect(L + 6, y - 15, 30, 30); x.font = '400 26px "Noto Sans TC",sans-serif'; x.fillText(w.label || T.slip.other, L + 54, y + 1); if (o?.worry?.k === w.k) { x.save(); x.strokeStyle = INK; x.lineWidth = 6; x.lineCap = 'round'; x.beginPath(); x.moveTo(L + 8, y); x.lineTo(L + 20, y + 14); x.lineTo(L + 48, y - 26); x.stroke(); x.restore(); } });
     if (!o) return; name(x, o.name, [L + 60, 232, 390, 170]); x.save(); x.fillStyle = INK; x.font = `400 46px ${HAND}`; x.textAlign = 'right'; x.fillText(`${o.birth.y}.${o.birth.m}.${o.birth.d}`, R - 12, 492); x.restore();
   };
+  // 封面標籤：印好的框和一條寫名字的線（名牌在貼圖上的範圍是 102–922 × 597–1169）
+  const tag = (x) => {
+    x.save(); x.strokeStyle = RED; x.lineWidth = 7; x.strokeRect(142, 636, 740, 494); x.lineWidth = 2.5; x.strokeRect(157, 651, 710, 464); x.globalAlpha = 0.7; x.lineWidth = 3; x.beginPath(); x.moveTo(214, 1068); x.lineTo(810, 1068); x.stroke();
+    x.globalCompositeOperation = 'multiply'; for (const [a, b, r, k] of [[110, 600, 260, 0.20], [915, 1160, 330, 0.24], [900, 610, 170, 0.12], [330, 1150, 210, 0.10]]) { const g = x.createRadialGradient(a, b, 0, a, b, r); g.addColorStop(0, `rgba(150,112,62,${k * 2})`); g.addColorStop(1, 'rgba(150,112,62,0)'); x.globalAlpha = 1; x.fillStyle = g; x.fillRect(0, 588, 1024, 588); } x.restore();      // 舊了，角落泛黃
+  };
   return {
     name,
     async paint(o, label) {
       const key = JSON.stringify([!!o, o?.name, o?.birth, o?.worry, label]); if (key === last) return; last = key; img ??= await W.G.loadImage('assets/t/slip_a.webp');
       const words = [T.slip.head, T.slip.no, T.slip.name, T.slip.birth, T.slip.worry, T.slip.other, ...WORRY.map((w) => w.label || '')].join(''); if (document.fonts?.load) await Promise.allSettled([document.fonts.load('600 60px "Noto Serif TC"', words), document.fonts.load('500 30px "Noto Sans TC"', words), document.fonts.load(`60px ${HAND}`, (o?.name?.text || '') + (label?.text || '') + '0123456789.')]);
       const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 2048; c.height = 1176; x.drawImage(img, 0, 0, 128, 128, 0, 0, 1024, 588); x.drawImage(img, 40, 40, 80, 80, 0, 588, 1024, 588); x.drawImage(img, 40, 30, 80, 90, 1024, 0, 1024, 1176);
-      x.save(); x.beginPath(); x.rect(0, 0, 1024, 588); x.clip(); x.translate(16, 588 + 9); x.rotate(-Math.PI / 2); form(x, o); x.restore(); if (label) name(x, label, [190, 660, 640, 440], 0.05);
+      x.save(); x.beginPath(); x.rect(0, 0, 1024, 588); x.clip(); x.translate(16, 588 + 9); x.rotate(-Math.PI / 2); form(x, o); x.restore(); tag(x); if (label) name(x, label, [190, 660, 640, 420], 0.05);
       const T3 = W.T, t = W.G.texImage(c, { srgb: true }); if (T3.slip.own) W.G.gl.deleteTexture(T3.slip.a); T3.slip = { a: t, n: T3.slip.n, own: 1 };
     },
   };

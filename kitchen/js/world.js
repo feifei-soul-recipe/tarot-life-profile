@@ -68,7 +68,8 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
   const track = (p) => { total++; return p.then((r) => { tick(); return r; }); };
   // 網路斷一下很常見：隔一秒、三秒再試，真的不行才放棄
   const retry = async (f) => { for (const s of [1, 3]) try { return await f(); } catch { await new Promise((r) => setTimeout(r, s * 1000)); } return f(); };
-  const json = (u) => retry(() => fetch(base + u).then((r) => { if (!r.ok) throw new Error('載入失敗 ' + u); return r.json(); })), picture = (u) => retry(() => G.loadImage(base + 't/' + u)), skin = (u) => retry(() => G.loadTex(base + 't/' + u));
+  // 斷線、檔案不在、傳到一半斷掉，都算「載入失敗」：兩夜的 main.js 看到這幾個字，會跳出重試的畫面
+  const json = (u) => retry(async () => { try { const r = await fetch(base + u); if (r.ok) return await r.json(); } catch { /* 跟下面一樣 */ } throw new Error('載入失敗 ' + u); }), picture = (u) => retry(() => G.loadImage(base + 't/' + u)), skin = (u) => retry(() => G.loadTex(base + 't/' + u));
   const T = {}, texP = {}, models = {};
   // 已經開始走動了，一格只交一張圖給顯示卡，不要擠在一起。畫得慢的裝置一格多交幾張，一秒至少三十張，不然會載很久
   let live = false, lap = 0; const line = [], turn = () => new Promise((r) => { if (!live) return r(); if (line.push(r) === 1) { lap = performance.now(); requestAnimationFrame(pass); } }), pass = (t) => { const n = Math.max(1, Math.round((t - lap) / 33)); lap = t; for (const r of line.splice(0, n)) r(); if (line.length) requestAnimationFrame(pass); }, upload = async (i, o) => { await turn(); return G.texImage(i, o); };
@@ -284,7 +285,7 @@ export async function createWorld(canvas, { base = './assets/', quality = null, 
     if (o !== nodes.knob && o !== nodes.key) return draw(); const D = door.world(), n = v3.norm([D[8], D[9], D[10]]), c = m4.pt(D, [0.751, 0.015, 0.0214]), w = v3.dot(n, c), m = o.world(), k = 1 - smooth(0.16, 0.34, v3.dot(n, [m[12], m[13], m[14]]) - w);
     if (k > 0) p.set({ uBe: k, uBk: [...n, w], uBp: c.slice(0, 3), uPane: v3.mul([0.30, 0.50, 0.74], 0.6 * st.ext) }); draw(); if (k > 0) p.set({ uBe: 0 });
   };
-  const drawParts = (o, prg, filt, mat) => { for (const p of o.parts) { if (!filt(p) || o.skip === p.tex || o.skip === true) continue; const g = p.g, t = T[p.tex], k = TUNE[p.tex] || {}; if (!t) continue; prg.set({ uM: mat, tA: t.a, tN: t.n, uMetal: g.metal, uGlow: g.glow * (p.tex === 'bulb' ? 5 : 5.5), uNS: (k.ns ?? 0.9) * (o.ns ?? 1), uRg: k.rg ?? 1, uSB: k.sb ?? 0, uTh: k.th ?? 0, uGain: k.gain || ONE, uAmb: (o.amb ?? 1) * st.amb, uCol: g.col || [1, 1, 1], uAdd: o.hot ? [o.hot, o.hot * 0.8, o.hot * 0.55] : [0, 0, 0], ...tilt(o, p) }); p.mesh.draw(p.from || 0, g.base); } };
+  const drawParts = (o, prg, filt, mat) => { for (const p of o.parts) { if (!filt(p) || o.skip === p.tex || o.skip === true) continue; const g = p.g, t = T[p.tex], k = TUNE[p.tex] || {}; if (!t) continue; prg.set({ uM: mat, tA: t.a, tN: t.n, uMetal: g.metal, uGlow: g.glow * (p.tex === 'bulb' ? 5 : 5.5), uNS: (k.ns ?? 0.9) * (o.ns ?? 1), uRg: k.rg ?? 1, uSB: o.sb ?? k.sb ?? 0, uTh: k.th ?? 0, uGain: k.gain || ONE, uAmb: (o.amb ?? 1) * st.amb, uCol: g.col || [1, 1, 1], uAdd: o.hot ? [o.hot, o.hot * 0.8, o.hot * 0.55] : [0, 0, 0], ...tilt(o, p) }); p.mesh.draw(p.from || 0, g.base); } };
   const drawInst = (g, prg, full) => {
     for (const p of g.ps) {
       let off = 0; const rng = p.g.pcs.map((c) => { const s = off; for (const o of g.list) if (g.var[o.k].c === c && off < 120) { p.data.set([o.p[0], o.p[1], o.p[2], o.s, ...o.q], off * 8); off++; } return [s, off - s]; }); if (!off) continue;
