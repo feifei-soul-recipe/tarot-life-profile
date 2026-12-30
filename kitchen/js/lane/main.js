@@ -148,12 +148,14 @@ async function boot() {
   const again = () => { if (modal) return; leave(); loop.restart(); body.jump(stop('start')); };
   root.addEventListener('contextmenu', (e) => { if (!e.target.closest('a,select')) e.preventDefault(); });   // 按住是往前走，不要跳出系統的選單
   burger.onclick = () => menu(box.hidden); addEventListener('pointerdown', (e) => { if (!box.hidden && !e.target.closest('.tools')) menu(false); }, true);
-  for (const k of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, () => { if (snd.on) snd.unlock(); }, true);
+  // 碰到畫面的第一下就有雨聲，不一定要按到按鈕；接電話、切出去再回來，再碰一下就接回來
+  const hear = () => { const first = !snd.on; snd.unlock(); if (first) for (const [k, v] of [['rain', loop.wet ? 1 : 0], ['tone', 0.25], ['boil', 0.05]]) snd.set(k, v, 2); };
+  for (const k of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, hear, true);
 
   /* ---------- 開場 ---------- */
   const g = $('go'); g.disabled = false; g.lastChild.textContent = T.go; const first = read('sessionStorage', 'lane.at'), tools = () => { body.on = true; for (const q of [root.querySelector('.tools'), $('left'), $('right'), $('walk')]) q.hidden = false; };
   g.onclick = async () => {
-    if (body.on) return; g.disabled = true; snd.unlock(); (globalThis.LANE_TILT || askTilt)(); for (const [k, v] of [['rain', loop.wet ? 1 : 0], ['tone', 0.25], ['boil', 0.05]]) snd.set(k, v, 2);
+    if (body.on) return; g.disabled = true; hear(); (globalThis.LANE_TILT || askTilt)();
     $('title').classList.add('out'); setTimeout(() => { $('title').hidden = true; root.classList.remove('on-title'); }, 700); if (first && STOPS[first]) { tools(); visit(first); return; }
     await body.go({ x: -0.1, z: tall() ? -6.1 : -5.6, yaw: 0, pitch: -0.05 }, 2.6); tools(); const L = T.arrive[phone ? (body.felt ? 'turn' : 'phone') : 'desk']; await wait(0.4); if (A.free) say(L[0], 4.6); await wait(5); if (A.free) say(L[1], 4.6);
   };
