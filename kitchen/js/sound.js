@@ -12,6 +12,20 @@ export function createSound() {
   const loop = (buf, to, rate = 1) => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.loopEnd = buf.duration - 0.05; s.playbackRate.value = rate; s.connect(to); s.start(0, rnd(1)); return s; };
   const pan = (v, to) => { if (!ctx.createStereoPanner) return to; const n = ctx.createStereoPanner(); n.pan.value = v; n.connect(to); return n; };
 
+  /* iPhone 的靜音開關會把網頁自己合成的聲音一起關掉，影片和歌不會。所以要跟手機說「這一頁在播放」：
+     一、Safari 有一個設定可以直接說（audioSession）。可是網頁放在別人的框裡就不算數，舊的 iPhone 也沒有
+     二、再墊一段完全沒有聲音、一直循環的音檔，手機就會把整頁當成在播歌
+     切走、按了靜音都要放開：不佔著手機，鎖定畫面也不會留一個播放鍵 */
+  const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); let still = null, url = '';
+  const kind = (t) => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch { /* 沒有這個設定 */ } };
+  const silence = () => { const r = ctx.sampleRate, n = r * 4, b = new DataView(new ArrayBuffer(44 + n * 2)), s = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt())); s(0, 'RIFF'); b.setUint32(4, 36 + n * 2, true); s(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, r, true); b.setUint32(28, r * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); s(36, 'data'); b.setUint32(40, n * 2, true); return URL.createObjectURL(new Blob([b], { type: 'audio/wav' })); };
+  const hold = (v) => {
+    kind(v ? 'playback' : 'ambient'); if (!IOS || !ctx) return; if (!v) { if (still?.hasAttribute('src')) { still.pause(); still.removeAttribute('src'); still.load(); } return; }
+    if (!still) { still = new Audio(); still.loop = true; still.preload = 'auto'; still.disableRemotePlayback = true; still.setAttribute('playsinline', ''); still.setAttribute('x-webkit-airplay', 'deny'); }
+    if (!still.hasAttribute('src')) still.src = url ||= silence(); if (still.paused) still.play()?.catch(() => { /* 這一下不算碰到畫面；下一下再試 */ });
+  };
+  const wake = () => { if (!muted) hold(true); if (ctx.state !== 'running') ctx.resume(); };
+
   function init() {
     if (ctx) return; const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ctx = new AC({ latencyHint: 'interactive' });
     white = noise(2.2, 'white'); pink = noise(3.1, 'pink'); brown = noise(3.7, 'brown');
@@ -29,7 +43,7 @@ export function createSound() {
     // 湯勺刮過鍋底
     g.stir = gain(0, dry); loop(pink, filt('bandpass', 640, 0.9, gain(0.30, g.stir)), 0.8); loop(brown, filt('lowpass', 340, 0.6, gain(0.30, g.stir)), 1.4);
     timer = setInterval(tick, 90); nextDrip = ctx.currentTime + 1;
-    document.addEventListener('visibilitychange', () => { document.hidden ? ctx.suspend() : ctx.resume(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) return wake(); ctx.suspend(); hold(false); });
   }
   const ramp = (p, v, t) => { const n = ctx.currentTime; p.cancelScheduledValues(n); p.setValueAtTime(p.value, n); p.linearRampToValueAtTime(v, n + Math.max(0.01, t)); };
   // 各種底噪的音量：雨要輕，敲門才聽得清楚
@@ -58,9 +72,9 @@ export function createSound() {
 
   const S = {
     get on() { return !!ctx; }, get muted() { return muted; },
-    // iPhone 開靜音時也要聽得到，跟按下播放看影片一樣；不想聽，右上角可以關
-    unlock() { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* 舊版沒有這個設定 */ } init(); if (ctx && ctx.state !== 'running') ctx.resume(); },
-    mute(v) { muted = v; if (ctx) ramp(out.gain, v ? 0 : MASTER, 0.15); }, set, level: lv,
+    // 要在手指碰到的那一下裡面叫：瀏覽器規定，碰過畫面才准出聲
+    unlock() { if (!muted) kind('playback'); init(); if (ctx) wake(); },
+    mute(v) { muted = v; if (ctx) { ramp(out.gain, v ? 0 : MASTER, 0.15); hold(!v); } }, set, level: lv,
     lampClick(ok) { if (!ctx) return; const t = now(); hit(t, 'highpass', 2600, 0.6, 0.012, 0.20, { p: 0.05 }); metal(t, 2150, 0.045, 0.045); hit(t + 0.085, 'highpass', 1900, 0.6, 0.016, 0.15); metal(t + 0.085, 1560, 0.05, 0.035); if (ok) blip(t + 0.02, 118, 96, 0.11, 0.10, { wet: 0.5 }); },
     buzz(sec = 0.35, v = 1) { if (!ctx) return; const t = now(), o = ctx.createOscillator(), a = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = 120; for (let k = 0; k < sec; k += 0.035) a.gain.setValueAtTime(Math.random() < 0.55 ? rnd(0.05, 0.13) * v : 0.002, t + k); a.gain.setValueAtTime(0, t + sec); const f = filt('bandpass', 1900, 0.7, a); o.connect(f); send(a, 0.2); o.start(t); o.stop(t + sec + 0.05); },
     // 敲門：times 是每一下的秒數，由玩家點燈的節奏決定
@@ -89,6 +103,11 @@ export function createSound() {
     slide(v = 1) { if (!ctx) return; const t = now(), s = ctx.createBufferSource(), a = ctx.createGain(), f = filt('bandpass', 760, 0.9, a); s.buffer = pink; f.frequency.setValueAtTime(1150, t); f.frequency.exponentialRampToValueAtTime(430, t + 0.72); a.gain.setValueAtTime(0.0001, t); a.gain.linearRampToValueAtTime(0.15 * v, t + 0.09); a.gain.exponentialRampToValueAtTime(0.0001, t + 0.76); send(a, 0.2); s.connect(f); s.start(t, rnd(1.5)); s.stop(t + 0.8); },
     step(v = 1) { if (!ctx) return; const t = now(); blip(t, 96, 58, 0.075, 0.20 * v, { wet: 0.3 }); hit(t, 'lowpass', 700, 0.6, 0.05, 0.16 * v, { buf: pink, wet: 0.3 }); hit(t + 0.02, 'bandpass', rnd(1700, 2600), 0.7, 0.09, 0.055 * v, { at: 0.015, wet: 0.5 }); },
     gush(sec = 1.6, v = 1) { if (!ctx) return; hit(now(), 'highpass', 2400, 0.4, sec, 0.13 * v, { at: 0.18, p: 0.3, wet: 0.3 }); hit(now(), 'bandpass', 620, 0.6, sec * 0.7, 0.13 * v, { at: 0.12, p: 0.3, buf: pink }); },
+    // 配方巷的貓：很輕的一聲
+    meow(v = 1) { if (!ctx) return; const t = now(), o = ctx.createOscillator(), a = ctx.createGain(), f = filt('bandpass', 900, 1.8, a); o.type = 'sawtooth'; o.frequency.setValueAtTime(430, t); o.frequency.linearRampToValueAtTime(640, t + 0.13); o.frequency.linearRampToValueAtTime(400, t + 0.50); f.frequency.setValueAtTime(700, t); f.frequency.linearRampToValueAtTime(1900, t + 0.17); f.frequency.linearRampToValueAtTime(800, t + 0.50); a.gain.setValueAtTime(0.0001, t); a.gain.linearRampToValueAtTime(0.13 * v, t + 0.08); a.gain.linearRampToValueAtTime(0.09 * v, t + 0.3); a.gain.linearRampToValueAtTime(0.0001, t + 0.55); o.connect(f); send(a, 0.5); o.start(t); o.stop(t + 0.6); },
+    // 配方巷：公用電話的鈴（兩聲一組）、腳踏車的鈴鐺
+    ring(v = 1) { if (!ctx) return; for (const b of [0, 0.62]) for (let i = 0; i < 9; i++) metal(now(b + i * 0.046), i % 2 ? 1180 : 1490, 0.075, 0.020 * v, { p: -0.2, wet: 0.7, r: [1, 2.41] }); },
+    bell(v = 1) { if (!ctx) return; for (const d of [0, 0.13]) metal(now(d), 2350, 0.42, 0.030 * v, { p: 0.2, wet: 0.7, r: [1, 1.52, 2.7] }); },
     stamp(v = 1) { if (!ctx) return; const t = now(); blip(t, 150, 78, 0.10, 0.42 * v, { wet: 0.4 }); hit(t, 'lowpass', 900, 0.7, 0.045, 0.30 * v, { buf: pink, wet: 0.4 }); },
     keyPick(v = 1) { if (!ctx) return; const t = now(); [0, 0.07, 0.13, 0.22].forEach((d) => metal(t + d, rnd(2600, 3700), 0.16, 0.030 * v, { wet: 0.8, r: [1, 1.51, 2.67] })); },
     keyIn(v = 1) { if (!ctx) return; const t = now(); for (let i = 0; i < 5; i++) hit(t + i * 0.032, 'bandpass', rnd(2200, 3400), 2.2, 0.015, 0.19 * v, { wet: 0.5 }); metal(t + 0.17, 1420, 0.08, 0.05 * v); },
