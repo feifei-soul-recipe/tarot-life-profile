@@ -88,5 +88,5 @@ window.kit2=(outdoor)=>{night.reset?.();Object.assign(W.st,{t:300,run:true,grain
 window.thing=(id,t,{push=.1,hand=.10,gap=0}={})=>{const q=things.L[id],o=gap?S.blanks[0].c:0,p=[q.p[0]+o,q.p[1],q.p[2]],f=46*Math.PI/180,k=Math.tan(f/2),d=Math.min(4.6,Math.max(.42,q.r/(k*Math.min(.62,W.aspect*.9))))-push*t,e=v3.mad(p,v3.norm(q.d),d);e[1]=Math.max(-1.02+.24,e[1]);const g=v3.sub(p,e),l=v3.len(g);Object.assign(F,{x:e[0],y:e[1],z:e[2],yaw:Math.atan2(-g[0],g[2]),pitch:Math.asin(g[1]/l),fov:46,fd:l,ap:.085,hand:1.4});const m=v3.mix(p,e,.55);S.hand={p:v3.add(m,[(p[2]>e[2]?-1:1)*.14,.18,0]),a:hand}};
 window.PHONE_X=()=>things.L.phone.p[0];
 // 食材：放在巷子裡
-window.foods=async(list,f)=>{const o=await Promise.all(list.map(n=>W.load('f'+n)));S.foods=o.map((parts,i)=>({parts,n:list[i],p:[0,-9,0],q:quat.id(),s:1,...f?.(i,list[i])}));return S.foods};
+window.foods=async(list,f)=>{const {tidy}=await import('/kitchen/js/lane/things.js'),o=await Promise.all(list.map(n=>W.load('f'+n).then(p=>tidy(n,p))));S.foods=o.map((parts,i)=>({parts,n:list[i],p:[0,-9,0],q:quat.id(),s:1,...f?.(i,list[i])}));return S.foods};
 })();

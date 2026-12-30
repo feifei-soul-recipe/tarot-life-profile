@@ -5,7 +5,7 @@ import { el, lines, btn, link } from '../ui.js';
 import { cardNote } from '../sound.js';
 import { CARDS, external } from '../cards.js';
 import { T as FIRST } from '../story.js';
-import { SIZE } from './things.js';
+import { SIZE, tidy } from './things.js';
 import { T } from './story.js';
 
 const E = T.end, U = FIRST.ui;
@@ -29,11 +29,11 @@ export async function ending(A, way) {
   const rings = () => { const r = el('div', 'six'); for (let i = 0; i < 6; i++) r.append(el('span')); return r; };
   const birth = await ask((ok) => { const f = dates(ok), r = rings(); f.prepend(el('h2', '', E.lock), lines('p', '', E.ask), r); f.append(link(E.skip, () => ok(null)), el('p', 'note', FIRST.birthNote)); A.show(f); });
   if (birth) {
-    const six = external(...birth), r = rings(), list = [...r.children]; A.panel(el('h2', '', E.lock), r); const load = Promise.all(six.map((n) => W.load('f' + n).catch(() => null)));
-    // 六樣材料一樣一樣浮上來，排在光的前面
+    const six = external(...birth), r = rings(), list = [...r.children]; A.panel(el('h2', '', E.lock), r); const load = Promise.all(six.map((n) => W.load('f' + n).then((p) => tidy(n, p)).catch(() => null)));
+    // 六樣材料一樣一樣浮上來，排在光的前面。它們比眼睛高，要往這邊傾，才看得到碟子裡裝什麼（矮的傾多一點）
     const wide = body.wide(), f = body.fwd, rt = v3.norm(v3.cross(f, [0, 1, 0])), D = 1.3, hh = W.cam.tn * D, hw = hh * W.aspect, gap = wide ? Math.min(0.24 * hw, 0.42 * hh) : 0.60 * hw, high = wide ? 0.26 : 0.52, size = gap * 0.44, spots = six.map((_, i) => [(i % 3 - 1) * gap, high * hh - Math.floor(i / 3) * gap * (wide ? 1.05 : 1.12)]), models = await load, base = () => v3.mad([body.me.x, body.me.y, body.me.z], f, D); body.focus = D;
-    S.foods = []; const items = []; hook = () => { for (const o of items) { o.a += 0.45; const [x, y] = o.at, c = v3.add(v3.mad(base(), rt, x), [0, y + 0.006 * Math.sin(st.t * 1.3 + o.i) - 0.16 * (1 - o.u), 0]), q = quat.mul(quat.euler(0, way > 0 ? 90 : -90, 0), quat.mul(quat.euler(-14, 0, 0), quat.euler(0, o.a, 0))); o.f.q = q; o.f.p = v3.sub(c, quat.rot(q, [0, SIZE[o.n][0] * o.f.s, 0])); } S.hand.p = v3.add(v3.mad([body.me.x, body.me.y, body.me.z], f, 0.45), [0, 0.35, 0]); }; W.hooks.add(hook); to(S.hand, 'a', 0.42, 1.2);
-    for (let i = 0; i < 6; i++) { const n = six[i]; list[i].textContent = CARDS[n].food; list[i].classList.add('in'); snd.note(cardNote(n) - 12, 0.40); snd.clink(0.35); if (models[i]) { const o = { f: { parts: models[i], p: base(), q: quat.id(), s: 0.001 }, i, n, at: spots[i], a: i * 60, u: 0 }; items.push(o); S.foods.push(o.f); to(o.f, 's', size / SIZE[n][1], reduced ? 0.2 : 0.7, ease.back); to(o, 'u', 1, reduced ? 0.2 : 0.9, ease.out); } await A.wait(0.62); }
+    S.foods = []; const items = []; hook = () => { for (const o of items) { o.a += 0.45; const [x, y] = o.at, c = v3.add(v3.mad(base(), rt, x), [0, y + 0.006 * Math.sin(st.t * 1.3 + o.i) - 0.16 * (1 - o.u), 0]), q = quat.mul(quat.euler(0, way > 0 ? 90 : -90, 0), quat.mul(quat.euler(o.lean, 0, 0), quat.euler(0, o.a, 0))); o.f.q = q; o.f.p = v3.sub(c, quat.rot(q, [0, SIZE[o.n][0] * o.f.s, 0])); } S.hand.p = v3.add(v3.mad([body.me.x, body.me.y, body.me.z], f, 0.45), [0, 0.35, 0]); }; W.hooks.add(hook); to(S.hand, 'a', 0.42, 1.2);
+    for (let i = 0; i < 6; i++) { const n = six[i]; list[i].textContent = CARDS[n].food; list[i].classList.add('in'); snd.note(cardNote(n) - 12, 0.40); snd.clink(0.35); if (models[i]) { const o = { f: { parts: models[i], p: base(), q: quat.id(), s: 0.001 }, i, n, at: spots[i], a: i * 60, u: 0, lean: SIZE[n][0] < 0.035 ? -46 : -28 }; items.push(o); S.foods.push(o.f); to(o.f, 's', size / SIZE[n][1], reduced ? 0.2 : 0.7, ease.back); to(o, 'u', 1, reduced ? 0.2 : 0.9, ease.out); } await A.wait(0.62); }
     await A.wait(0.5); snd.unlatch(0.7); snd.melody(six, 0.30, 0.34); const got = [...new Set(six)].filter((n) => things.found.has(n)).length, a = A.anchor(E.manual, A.links.manual, 'paper'); A.leaveTo(a, true);
     await ask((ok) => A.panel(el('p', 'tag', E.done), lines('h2', '', E.six), r, got ? el('p', 'note', E.got(got)) : null, a, link(E.stay, ok)));
   } else { const a = A.anchor(E.manual, A.links.manual, 'paper'); A.leaveTo(a, true); await ask((ok) => A.panel(el('p', 'tag', E.done), lines('h2', '', E.line), a, link(E.stay, ok))); }

@@ -67,6 +67,10 @@ const TOUCH = {
 };
 // 每一樣食材的模型：中心離底多高、半徑（公尺）
 export const SIZE = [0, [0.051, 0.070], [0.022, 0.085], [0.056, 0.078], [0.015, 0.085], [0.012, 0.070], [0.030, 0.085], [0.016, 0.083], [0.030, 0.085], [0.019, 0.080], [0.012, 0.070], [0.022, 0.085], [0.038, 0.090], [0.021, 0.075], [0.071, 0.085], [0.013, 0.076], [0.016, 0.085], [0.018, 0.085], [0.046, 0.080], [0.048, 0.082], [0.022, 0.076], [0.016, 0.068], [0.012, 0.092]];
+/* 食材旁邊單獨的那幾塊：[第幾組, 從第幾個索引, 到哪裡（沒寫就是到最後）]。第一夜把散落的留在桌上（night.js 的 LOOSE），巷子裡食材是浮起來的，沒碰到別塊的都不跟著飄。
+   洋蔥是掉在旁邊的那片皮，黑巧克力多一小塊 */
+const LOOSE = { 4: [[1, 14640]], 8: [[1, 43944]], 12: [[1, 0]], 15: [[0, 10368, 11712], [0, 13920]], 16: [[1, 41184]], 17: [[0, 83655]], 22: [[1, 39240]] };
+export const tidy = (n, parts) => (LOOSE[n] ? parts.flatMap((q, i) => { const keep = []; let a = 0; for (const [g, from, to = q.g.base] of LOOSE[n]) if (g === i) { keep.push([a, from]); a = to; } keep.push([a, q.g.base]); return keep.filter(([x, y]) => y > x).map(([x, y]) => ({ ...q, from: x, g: { ...q.g, base: y - x } })); }) : parts);
 export const HIDDEN = Object.keys(L).filter((k) => L[k].n).sort((a, b) => L[a].n - L[b].n);
 
 export function createThings(A) {
@@ -116,7 +120,7 @@ export function createThings(A) {
   /* ---------- 食材浮上來 ---------- */
   // 手上的一點光：在你和東西中間，偏右上
   const torch = (p, e, a) => { const c = Array.isArray(e) ? e : [e.x, e.y, e.z], m = v3.mix(p, c, 0.55); S.hand.p = v3.add(m, [(p[2] > c[2] ? -1 : 1) * 0.14, 0.18, 0]); to(S.hand, 'a', a, 0.9); };
-  const bag = {}, food = (n) => (bag[n] ??= W.load('f' + n).then((p) => { W.sharpen(p.map((q) => q.tex)); return p; }).catch(() => { bag[n] = null; return null; }));
+  const bag = {}, food = (n) => (bag[n] ??= W.load('f' + n).then((p) => { W.sharpen(p.map((q) => q.tex)); return tidy(n, p); }).catch(() => { bag[n] = null; return null; }));
   async function reveal(more = '') {
     cur.next = cur.tap = null; cur.done = true; const { t, o } = cur, n = t.n, C = CARDS[n], e = A.epoch, fresh = !found.has(n), parts = await food(n); if (e !== A.epoch) return;
     const v = v3.sub(put(v3.add(cur.at || t.p, [0, t.dy || 0, 0]), o), cam.eye), d = v3.len(v), wide = body.wide(), tn = Math.tan(body.shot.fov * Math.PI / 360), k = clamp(SIZE[n][1] / (0.62 * tn * Math.min(wide ? 0.80 : 0.62, W.aspect * (wide ? 0.58 : 0.90))), 0.34, d * 0.80);
