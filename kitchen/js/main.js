@@ -9,7 +9,7 @@ import { T } from './story.js';
 import * as share from './share.js';
 
 const $ = (id) => document.getElementById(id), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const SITE = 'https://feifei-soul-recipe.github.io/tarot-life-profile/02_建立命卡頁.html';
+const IG = 'https://www.instagram.com/babybabyfeifei/';
 
 /* 只記在這支裝置上的小事。關掉分頁，今晚的進度和寫過的話就清掉 */
 const keep = (where, k) => ({
@@ -77,7 +77,7 @@ function ending(S, { W, ui, snd, restart }) {
     const r = await share.send(at, S.knock); if (r === 'cancel') return; tell(r === 'shared' ? T.ui.shared + T.shareSecret : r === 'copied' ? T.ui.copied + T.shareSecret : T.ui.manual);
     if (r === 'manual') { const u = el('input', 'url'); u.id = 'share-url'; u.readOnly = true; u.value = share.link(at, S.knock); u.setAttribute('aria-label', T.shareGo); u.onfocus = () => u.select(); extra.append(u); }
   });
-  const pick = el('div', 'pick'), row = el('div', 'row'), site = el('div', 'site'), a = el('a', 'link', T.siteGo), box = el('div', 'panel end'); a.href = SITE; a.target = '_blank'; a.rel = 'noopener';
+  const pick = el('div', 'pick'), row = el('div', 'row'), site = el('div', 'site'), a = el('a', 'link', T.siteGo), box = el('div', 'panel end'); a.href = IG; a.target = '_blank'; a.rel = 'noopener noreferrer';
   pick.append(prev, deck, next); row.append(link(T.ui.cardGo, () => picture(S, W)), link(T.again, () => restart({}))); site.append(lines('span', '', T.site), a);
   // 直式：湯往上移，把下半邊讓給紙條。矮的手機，碗要讓到標題上面：再高一點，還是不夠就小一點（0.1075 是碗看起來的高度，0.075 是中心到碗底，公尺）。面板變高變矮、手機轉方向時，重新取景
   const tall = () => innerHeight > innerWidth, frame = (dur) => {

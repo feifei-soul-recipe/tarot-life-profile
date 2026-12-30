@@ -31,6 +31,7 @@ const count = (id, k, few) => (id === 13 ? Math.max(1, Math.round(3 * k)) : CUTS
 
 export function createNight(W, ui, snd, { reduced = false, onAct = () => {} } = {}) {
   const { st, nodes, to } = W; let S = {}, pile = [];                                              // pile：小碟子上切好、還沒下鍋的
+  W.pot.ns = 0.25;                                                                                 // 鍋面平滑一點：凹凸太重，光斜斜擦過鍋口會變成一排鋸齒
   const wait = (sec) => new Promise((ok) => { let t = 0; const h = (dt) => { t += dt; if (t >= sec) { W.hooks.delete(h); ok(); } }; W.hooks.add(h); });
   const tall = () => W.G.canvas.clientHeight > W.G.canvas.clientWidth * 1.05;
   const shoot = (s, d = 2.4, e) => W.shoot(s, reduced ? Math.min(d, 0.9) : d, e);
@@ -52,13 +53,13 @@ export function createNight(W, ui, snd, { reduced = false, onAct = () => {} } = 
     const h = (dt) => { t = Math.min(1, t + dt / sec); const up = ease.io(clamp(t / 0.44)), go = ease.io(clamp((t - 0.31) / 0.50)), dn = ease.io(clamp((t - 0.64) / 0.36)); o.pos = [mix(a[0], p[0], go), mix(mix(a[1], y, up), p[1], dn), mix(a[2], p[2], go)]; o.s = mix(s0, s, go); o.q = quat.slerp(q0, q, go); if (t >= 1) { W.hooks.delete(h); ok(); } }; W.hooks.add(h);
   });
 
-  /* ---------- 湯勺：勺口在 L.p，手握在 L.h，roll 是往旁邊倒的角度 ---------- */
-  const L = { p: [0, 0, 0], h: [0, 1, 0], roll: 0 }, GRIP = [0.130, 0.235, 0.064], REST = [[0.86, 0.46, 0.34], [1.02, 0.70, 0.46]];
-  const pose = () => { const l = nodes.ladle; if (!l.on) return; const y = v3.norm(v3.sub(L.h, L.p)), f = v3.norm([L.h[0] - L.p[0], 0, L.h[2] - L.p[2]]), x = v3.norm(v3.mul(v3.sub(f, v3.mul(y, v3.dot(f, y))), -1)); l.pos = L.p; l.q = quat.mul(quat.axis(y, L.roll), quat.mul(quat.basis(x, y, v3.cross(x, y)), quat.euler(0, 0, -9.5))); };
+  /* ---------- 湯勺：勺口在 L.p，手握在 L.h，tip 是整支往 WAY 那個方向倒的角度 ---------- */
+  const WAY = [-1, 0, 0], L = { p: [0, 0, 0], h: [0, 1, 0], tip: 0 }, GRIP = [0.130, 0.235, 0.064], REST = [[0.86, 0.46, 0.34], [1.02, 0.70, 0.46]];
+  const pose = () => { const l = nodes.ladle; if (!l.on) return; const y = v3.norm(v3.sub(L.h, L.p)), f = v3.norm([L.h[0] - L.p[0], 0, L.h[2] - L.p[2]]), x = v3.norm(v3.mul(v3.sub(f, v3.mul(y, v3.dot(f, y))), -1)); l.pos = L.p; l.q = quat.mul(quat.axis([WAY[2], 0, -WAY[0]], L.tip), quat.mul(quat.basis(x, y, v3.cross(x, y)), quat.euler(0, 0, -9.5))); };
   // 把手只斜一點點，勺口就是平的。舀了湯以後都這樣拿，湯才留得住；移動時手和勺口一起走
   const upright = (p) => [p[0] + 0.0403, p[1] + 0.27, p[2] + 0.0200], bring = (p, sec, e) => { to(L, 'h', upright(p), sec, e); return to(L, 'p', p, sec, e); };
   const dip = (x = 0.02, z = 0.02, y = -0.029) => [SOUP[0] + x, SOUP[1] + y, SOUP[2] + z], grip = () => v3.add(SOUP, GRIP);
-  async function ladleIn() { nodes.ladle.on = true; Object.assign(L, { p: [...REST[0]], h: [...REST[1]], roll: 0 }); Object.assign(st.spoon, { on: false, fill: 0 }); pose(); to(L, 'h', v3.add(grip(), [0, 0.17, 0]), 0.75); await to(L, 'p', dip(0.03, 0.02, 0.150), 0.75); to(L, 'h', grip(), 0.45); await to(L, 'p', dip(0.03, 0.02), 0.45); snd.scoop(0.6); W.ripple(L.p[0], L.p[2], 0.8); }
+  async function ladleIn() { nodes.ladle.on = true; Object.assign(L, { p: [...REST[0]], h: [...REST[1]], tip: 0 }); Object.assign(st.spoon, { on: false, fill: 0 }); pose(); to(L, 'h', v3.add(grip(), [0, 0.17, 0]), 0.75); await to(L, 'p', dip(0.03, 0.02, 0.150), 0.75); to(L, 'h', grip(), 0.45); await to(L, 'p', dip(0.03, 0.02), 0.45); snd.scoop(0.6); W.ripple(L.p[0], L.p[2], 0.8); }
   async function ladleOut() { st.soup.push = null; to(L, 'h', v3.add(grip(), [0, 0.19, 0]), 0.45); await to(L, 'p', [L.p[0], SOUP[1] + 0.165, L.p[2]], 0.45); W.ripple(SOUP[0], SOUP[2], 0.5); to(L, 'h', REST[1], 0.65, ease.in); await to(L, 'p', REST[0], 0.65, ease.in); nodes.ladle.on = false; st.spoon.on = false; }
 
   function reset() {
@@ -66,7 +67,7 @@ export function createNight(W, ui, snd, { reduced = false, onAct = () => {} } = 
     Object.assign(st, { run: false, sec: 0, skip: 0, lamp: 0, buzz: 0, ext: 0.92, rain: 1, slide: 1, flash: 0, exposure: 1, flip: 0, vig: 0.55, cold: 0, black: 0, fog: 0, side: 0, flame: 0, pivot: [0.02, 1.876, -0.06], amb: 1, dust: 1 }); Object.assign(st.man, { a: 0.62, dist: 0.8, x: 0, y: 0, s: 1, follow: 1 });
     Object.assign(st.soup, { on: true, level: 0.0705, broth: lin('#e2c8a0'), swirl: lin('#e2c8a0'), mix: 0, boil: 0.05, foam: 0, oil: 0.22, dome: 0, over: 0, puff: 1, spin: 0, push: null }); Object.assign(st.steam, { pot: 0.25, bowl: 0, spoon: 0 }); Object.assign(st.bowlSoup, { on: false, fill: 1 }); Object.assign(st.spoon, { on: false, fill: 0 }); Object.assign(W.stream, { on: 0, a: 0, b: 0, from: null, to: null, bowl: 0 });
     for (const n of ['key', 'slip', 'bowl', 'figure', 'ladle', 'plate']) { nodes[n].on = false; nodes[n].parent = null; nodes[n].s = 1; } nodes.door.on = true; W.openDoor(0); nodes.lamp.skip = null; nodes.knob.q = quat.id(); nodes.dial.q = quat.id(); drawer(0, 0); W.slices.forEach((s) => { s.on = false; s.parent = null; });
-    Object.assign(nodes.daikon, { pos: [...CUT], s: 1, on: true }); Object.assign(nodes.knife, { pos: [...KNIFE.pos], q: KNIFE.q, on: true }); Object.assign(nodes.lid, { pos: [0.93, 0.001, -0.12], q: quat.id() }); Object.assign(nodes.clock, { pos: [0.92, 0.92, -1.745], q: quat.id() }); W.cam.shake = 0;
+    Object.assign(nodes.daikon, { pos: [...CUT], s: 1, on: true }); Object.assign(nodes.knife, { pos: [...KNIFE.pos], q: KNIFE.q, on: true }); Object.assign(nodes.lid, { pos: [0.93, 0.001, -0.12], q: quat.id() }); Object.assign(nodes.clock, { pos: [0.92, 0.92, -1.745], q: quat.id() }); W.cam.shake = 0; nodes.bowl.near = 0;
   }
 
   /* ---------- 一、點燈 ---------- */
@@ -90,15 +91,15 @@ export function createNight(W, ui, snd, { reduced = false, onAct = () => {} } = 
   const place = (i) => { const [x, z] = LAY[tall() ? 'tall' : 'wide'][i]; return [x, 0.0065, z]; };
   const dish = (parts, i, from = [0, 0, 0]) => { const o = { pos: v3.add(place(i), from), q: quat.euler(0, TURN[i], 0) }, [main, loose] = apart(S.six[i], parts), n = new Node({ ...o, parts: main, card: S.six[i], occ: [0, 0.025, 0, 0.046], home: i, near: near(S.six[i]) }); W.extras.push(n); if (loose) W.extras.push(n.crumbs = new Node({ ...o, pos: [...o.pos], parts: loose, stay: 1 })); return n; };
   const dishes = () => W.extras.filter((e) => e.home != null), tableShot = () => (tall() ? 'tableP' : 'table');
-  const askTable = (q, next) => { const d = dishes(); return ui.shelf(q, [...new Set(d.map((o) => o.card))].map((v) => ({ v, label: CARDS[v].food })), next, (x, y) => W.hit(x, y, d)?.card); };
+  const askTable = (q, next) => { const d = dishes(); return ui.shelf(q, [...new Set(d.map((o) => o.card))].map((v) => ({ v, label: CARDS[v].food })), next, (x, y) => W.hit(x, y, d)).then((r) => (typeof r === 'number' ? d.filter((o) => o.card === r).at(-1) : r)); };   // 點到哪一個就是哪一個；按下面的字，有兩個一樣的就拿前面那個
   async function tableScene() {
     shoot(tableShot(), 3.2); await wait(1.4); await say(T.birthIntro[0]); S.birth = await ui.birth(); const { y, m, d } = S.birth; S.six = external(y, m, d); S.hid = hidden(y, m, d);
     const parts = await ui.busy(Promise.all(S.six.map(food))); S.hid.forEach(food); W.later();
     for (let i = 0; i < 6; i++) { const p = place(i), n = dish(parts[i], i, [0, 0.075, 0.98 - p[2]]); if (n.crumbs) to(n.crumbs, 'pos', p, 0.95, ease.slow); to(n, 'pos', p, 0.95, ease.slow); wait(0.72).then(() => { snd.plop(0.004); }); snd.note(cardNote(S.six[i]) - 12, 0.42, 0.34, 3.2); await wait(0.50); }
     await wait(0.5); await say(T.shelf); const cnt = {}; S.six.forEach((n) => { cnt[n] = (cnt[n] || 0) + 1; }); for (const n in cnt) if (cnt[n] > 1) await say(T.repeat[Math.min(4, cnt[n])](CARDS[n].food));
     for (;;) {
-      const pick = await askTable(T.shelfAsk, T.shelfNext); if (pick === 'next') break;
-      const o = dishes().find((e) => e.card === pick), h = [...o.pos], q = [...o.q]; await lookAt(o, [0, 0.155, 0.02], () => ui.card(CARDS[pick], T.shelfPut)); shoot(tableShot(), 1.25); wait(0.5).then(() => { o.near = near(o.card); }); await carry(o, h, { q, sec: 1.0 }); snd.clink(0.5);
+      const o = await askTable(T.shelfAsk, T.shelfNext); if (o === 'next') break;
+      const h = [...o.pos], q = [...o.q]; await lookAt(o, [0, 0.155, 0.02], () => ui.card(CARDS[o.card], T.shelfPut)); shoot(tableShot(), 1.25); wait(0.5).then(() => { o.near = near(o.card); }); await carry(o, h, { q, sec: 1.0 }); snd.clink(0.5);
     }
     ui.clear();
   }
@@ -231,10 +232,10 @@ export function createNight(W, ui, snd, { reduced = false, onAct = () => {} } = 
   async function addScene() {
     ui.clear(); shoot('pot', 2.8); snd.set('boil', 0.16, 3); to(st.soup, 'boil', 0.16, 3); to(st.steam, 'pot', 0.7, 3); await wait(1.3); await say(T.addIntro);
     while (S.added.length < 3 && dishes().length) {
-      ui.clear(); shoot(tableShot(), 1.9); await wait(1.1); const r = await askTable(S.added.length ? T.addMore : T.addAsk, S.added.length ? T.addDone : null); if (r === 'next') break;
-      const k = await addFood(dishes().find((e) => e.card === r)), much = k > 0.62; S.added.push({ id: r, k }); const mixed = tint(r, k); shoot('stir', 1.7); putAway(); to(st.man, 'dist', 0.12, 2);
+      ui.clear(); shoot(tableShot(), 1.9); await wait(1.1); const o = await askTable(S.added.length ? T.addMore : T.addAsk, S.added.length ? T.addDone : null); if (o === 'next') break;
+      const r = o.card, k = await addFood(o), much = k > 0.62; S.added.push({ id: r, k }); const mixed = tint(r, k); shoot('stir', 1.7); putAway(); to(st.man, 'dist', 0.12, 2);
       // 你在攪，他在外面聞到了：先說聽到、聞到的，再說一句提點；短的就一起說。第二樣，他多問一句抽屜的事；第三樣，他把鍋子裡的都說出來
-      const n = S.added.length, [hear, hint] = CARDS[r][much ? 'much' : 'just'], o = { look: false, flow: 1 }, first = n > 2 ? T.addAll(...S.added.map((a) => CARDS[a.id].food)) : hear, talk = async () => { await wait(1.6); if (n < 3 && (hear + hint).length <= 24) return he(hear + hint, o); await he(first, o); await he(hint, o); };
+      const n = S.added.length, [hear, hint] = CARDS[r][much ? 'much' : 'just'], how = { look: false, flow: 1 }, first = n > 2 ? T.addAll(...S.added.map((a) => CARDS[a.id].food)) : hear, talk = async () => { await wait(1.6); if (n < 3 && (hear + hint).length <= 24) return he(hear + hint, how); await he(first, how); await he(hint, how); };
       await Promise.all([stir(mixed), talk()]); if (n === 2) { await wait(0.2); await he(T.addDrawer); } await say(T.addNotes[n - 1]);
     }
   }
@@ -282,20 +283,24 @@ export function createNight(W, ui, snd, { reduced = false, onAct = () => {} } = 
   async function swirl(mixed) { const s = st.soup, a0 = 0.6; let k = 0, d = 0; await ladleIn(); await new Promise((ok) => { const h = (dt) => { k = Math.min(1, k + dt / 2.6); const e = ease.io(k), a = a0 + e * 9.2, r = 0.048 * clamp(k * 5); L.p = v3.mix(L.p, [SOUP[0] + Math.cos(a) * r, SOUP[1] - 0.029, SOUP[2] + Math.sin(a) * r], 1 - Math.exp(-dt * 12)); s.push = L.p; s.spin += (4.2 * Math.sin(k * 3.14) - s.spin) * (1 - Math.exp(-dt * 2)); blend(mixed, e); snd.set('stir', 0.6 * Math.sin(k * 3.14), 0.15); if ((d += dt) > 0.16) { d = 0; W.ripple(L.p[0], L.p[2], 0.5); } if (k >= 1) { W.hooks.delete(h); snd.set('stir', 0, 0.3); to(s, 'spin', 0, 4, ease.out); ok(); } }; W.hooks.add(h); }); await ladleOut(); }
 
   /* ---------- 十、盛一碗 ---------- */
+  const TIPPING = (x) => (x < 0.18 ? x * x / 0.36 : x < 0.65 ? x - 0.09 : 0.735 - (1 - x) ** 2 / 0.7) / 0.735;              // 倒湯的手：慢慢歪、穩穩倒，最後慢慢停
   const BOWL = [0.370, 0.001, 0.262], REST_MORE = 20;                                                 // 抽屜裡那一樣下鍋以後，又煮了二十分鐘
   async function serveScene() {
-    ui.clear(); to(nodes.dial, 'q', quat.id(), 0.5); to(st, 'flame', 0, 0.5); await ui.busy(W.later()); const b = nodes.bowl, s = st.bowlSoup; Object.assign(s, { on: true, fill: -0.07, broth: [...st.soup.broth], oil: 0.5 }); Object.assign(b, { on: true, parent: null, s: 1, q: quat.id(), pos: [0.31, 0.001, 0.62] }); shoot('serve', 2.0); await wait(0.5); to(b, 'pos', BOWL, 0.9, ease.out).then(() => snd.clink(1)); await wait(0.5); await ladleIn(); st.skip = SIMMER + REST_MORE;   // 鏡頭已經低頭看碗，看不到鐘了
-    const P = [dip(-0.005, 0.030), [0.520, 0.262, 0.075], [0.418, 0.196, 0.208]], H = [v3.add(P[0], [0.125, 0.235, 0.075]), upright(P[1]), upright(P[2])], TIP = [0.595, 0.420, 0.345], q2 = (A, u) => { const a = ease.io(clamp(u / 0.55)), c = ease.io(clamp((u - 0.45) / 0.55)); return v3.mix(v3.mix(A[0], A[1], a), A[2], c); }; to(L, 'h', H[0], 0.3); await to(L, 'p', P[0], 0.3);
-    let u = 0, live = true; const move = (dt) => { if (!live) return; u = clamp(u + (ui.holding ? dt / 1.45 : -dt / 1.1)); L.p = q2(P, u); L.h = v3.mix(H[0], upright(L.p), clamp(u / 0.10)); }; W.hooks.add(move); Object.assign(st.spoon, { on: true, fill: 1 });
+    ui.clear(); to(nodes.dial, 'q', quat.id(), 0.5); to(st, 'flame', 0, 0.5); await ui.busy(W.later()); const b = nodes.bowl, s = st.bowlSoup; Object.assign(s, { on: true, fill: -0.07, broth: [...st.soup.broth], oil: 0.5 }); Object.assign(b, { on: true, parent: null, s: 1, q: quat.id(), pos: [0.31, 0.001, 0.62], near: 1 }); shoot('serve', 2.0); await wait(0.5); to(b, 'pos', BOWL, 0.9, ease.out).then(() => snd.clink(1)); await wait(0.5); await ladleIn(); st.skip = SIMMER + REST_MORE;   // 鏡頭已經低頭看碗，看不到鐘了
+    // 勺口停在碗的右上方，往碗那邊歪。提過來的路上，握把從右前方慢慢轉到後面，倒的時候才不會擋住勺口（turn：轉了幾成）
+    const RIM = 0.0355, LIP = [BOWL[0] + 0.036, 0.160, BOWL[2]], turn = (p, k) => { const a = mix(0.46, -1.05, k); return [p[0] + 0.045 * Math.cos(a), p[1] + 0.27, p[2] + 0.045 * Math.sin(a)]; };
+    const P = [dip(-0.005, 0.030), [0.520, 0.262, 0.075], v3.mad(LIP, WAY, -RIM)], H = [v3.add(P[0], [0.125, 0.235, 0.075]), upright(P[1])], q2 = (A, u) => { const a = ease.io(clamp(u / 0.55)), c = ease.io(clamp((u - 0.45) / 0.55)); return v3.mix(v3.mix(A[0], A[1], a), A[2], c); }; to(L, 'h', H[0], 0.3); await to(L, 'p', P[0], 0.3);
+    let u = 0, live = true; const move = (dt) => { if (!live) return; u = clamp(u + (ui.holding ? dt / 1.45 : -dt / 1.1)); L.p = q2(P, u); L.h = v3.mix(H[0], turn(L.p, ease.io(clamp((u - 0.12) / 0.80))), clamp(u / 0.10)); }; W.hooks.add(move); Object.assign(st.spoon, { on: true, fill: 1 });
     const ctl = ui.keep(T.serveAsk[0]);
     for (let n = 0; n < 2; n++) {
       await ctl.until(() => u > 0.12); snd.scoop(1); W.ripple(L.p[0], L.p[2], 1); await ctl.until(() => u >= 1); ctl.label(T.serveAsk[1]); ui.haptic(8); await ctl.released(); live = false; ctl.rest();
-      // 倒：勺子往旁邊一歪，湯從勺口流進碗裡
-      const side = v3.norm([-(TIP[2] - L.p[2]), 0, TIP[0] - L.p[0]]), f1 = n ? 1 : 0.52; to(L, 'h', TIP, 0.45); to(L, 'roll', -64, 0.5); await wait(0.32); const lip = v3.add(v3.mad(L.p, side, 0.027), [0, -0.022, 0]); Object.assign(W.stream, { on: 1, a: 0, b: 0, solid: 0.85, w: 0.0052, col: [...st.soup.broth], from: lip, to: [BOWL[0] + 0.010, 0, BOWL[2] - 0.008], bowl: 1 });
+      // 倒：勺口最低的那一點不動，整支勺子以它當軸心往碗那邊歪；湯就從那一點流出來，歪得越多，勺子裡剩得越少
+      const f1 = n ? 1 : 0.52, spill = () => { const a = L.tip * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); L.p = v3.add(v3.mad(LIP, WAY, -RIM * c), [0, RIM * s, 0]); L.h = turn(L.p, 1); W.stream.from = v3.add(v3.mad(LIP, WAY, -0.0015), [0, 0.0014, 0]); W.stream.w = 0.0056 * mix(1, 0.5, clamp((L.tip - 12) / 34)); };
+      W.hooks.add(spill); to(L, 'tip', 62, 2.0, TIPPING); await wait(0.30); Object.assign(W.stream, { on: 1, a: 0, b: 0, solid: 0.85, col: [...st.soup.broth], to: [BOWL[0], 0, BOWL[2]], bowl: 1 });
       // 湯柱的腳一直踩在湯面上；湯落到碗裡，碗裡才開始有湯
-      const foot = () => { const k = clamp(s.fill * 4); W.stream.to = [BOWL[0] + 0.010 * k, BOWL[1] + mix(0.0155, 0.0545, s.fill), BOWL[2] - 0.008 * k]; }; foot(); W.hooks.add(foot); snd.set('pour', 0.8, 0.1); to(st.spoon, 'fill', 0, 0.85); await wait(0.24); const up = to(s, 'fill', f1, 1.0); await wait(0.68); W.stream.on = 0; snd.set('pour', 0, 0.3); to(st.steam, 'bowl', n ? 1 : 0.5, 1.2); await up; W.hooks.delete(foot);
-      if (n) { ctl.end(); W.garnish(await bowlful(), 8); const bits = W.groups.flatMap((g) => g.list.filter((p) => p.fix)).map((p) => [p, p.s]); let t = 0; const grow = (dt) => { t = Math.min(1, t + dt / 0.35); for (const [p, k] of bits) p.s = k * ease.out(t); if (t >= 1) W.hooks.delete(grow); }; W.hooks.add(grow); to(L, 'roll', 0, 0.4); break; }
-      ctl.label(T.serveAsk[2]); to(L, 'roll', 0, 0.4); await Promise.all([to(L, 'p', P[1], 0.45), to(L, 'h', H[1], 0.45)]); await Promise.all([to(L, 'p', P[0], 0.45), to(L, 'h', H[0], 0.45)]); W.ripple(L.p[0], L.p[2], 0.8); st.spoon.fill = 1; u = 0; live = true;
+      const foot = () => { const k = clamp(s.fill * 4); W.stream.to = [BOWL[0] + 0.004 * k, BOWL[1] + mix(0.0155, 0.0545, s.fill), BOWL[2]]; }; foot(); W.hooks.add(foot); snd.set('pour', 0.8, 0.1); await wait(0.26); const up = to(s, 'fill', f1, 1.15); await wait(0.78); W.stream.on = 0; snd.set('pour', 0, 0.3); to(st.steam, 'bowl', n ? 1 : 0.5, 1.2); await up; W.hooks.delete(foot); W.hooks.delete(spill); st.spoon.fill = 0;
+      if (n) { ctl.end(); W.garnish(await bowlful(), 8); const bits = W.groups.flatMap((g) => g.list.filter((p) => p.fix)).map((p) => [p, p.s]); let t = 0; const grow = (dt) => { t = Math.min(1, t + dt / 0.35); for (const [p, k] of bits) p.s = k * ease.out(t); if (t >= 1) W.hooks.delete(grow); }; W.hooks.add(grow); to(L, 'tip', 0, 0.5); break; }
+      ctl.label(T.serveAsk[2]); to(L, 'tip', 0, 0.45); await Promise.all([to(L, 'p', P[1], 0.45), to(L, 'h', H[1], 0.45)]); await Promise.all([to(L, 'p', P[0], 0.45), to(L, 'h', H[0], 0.45)]); W.ripple(L.p[0], L.p[2], 0.8); st.spoon.fill = 1; u = 0; live = true;
     }
     W.hooks.delete(move); to(L, 'h', REST[1], 0.9, ease.in); to(L, 'p', REST[0], 0.9, ease.in).then(() => { nodes.ladle.on = false; st.spoon.on = false; }); shoot({ ...SHOTS.serve, wide: null, low: null, at: [BOWL[0], 0.055, BOWL[2] - 0.02], w: 0.27, h: 0.24, focus: [BOWL[0], 0.056, BOWL[2]] }, 2.6); await wait(0.9); await say(T.serveAfter); await wait(0.4);
   }
@@ -315,12 +320,12 @@ export function createNight(W, ui, snd, { reduced = false, onAct = () => {} } = 
   async function mirrorScene() {
     ui.clear(); await W.later(); await wait(1.3); snd.set('heart', 0.8, 1); ui.dark(true); await say(T.dark[0], { dim: 1, min: 2.0 }); await wait(0.9); await say(T.dark[1], { dim: 1, min: 2.4 }); await wait(2.0); await say(T.dark[2], { dim: 1, min: 2.0 }); await wait(1.2);
     // 鏡子裡：燈和鐘都在你身後，鐘面左右相反
-    nodes.door.on = false; Object.assign(st, { flip: 1, ext: 0, exposure: 1.25, lamp: 0, pivot: [0.06, 2.2, -0.80], vig: 0.7 }); nodes.lamp.skip = 'board'; W.extras.length = 0; W.clearPieces(); Object.assign(nodes.figure, { on: true, amb: 0.80, pos: [0, 0, -1.0], q: quat.euler(0, 180, 0) }); nodes.fbody.amb = 1.25; nodes.fhead.amb = 0.07; Object.assign(nodes.bowl, { on: true, parent: nodes.figure, pos: [0, 0.258, 0.238], s: 1, q: quat.id() }); Object.assign(st.bowlSoup, { on: true, fill: 1, broth: [...st.soup.broth] }); st.steam.bowl = 1; nodes.clock.pos = [-0.62, 1.02, 1.44]; nodes.clock.q = quat.euler(0, 180, 0);
-    const NECK = [0, 0.60, -0.03], sway = () => {      // 呼吸：肩膀起伏一點點，頭慢慢地、不規則地動，手裡的碗是平的
+    nodes.door.on = false; Object.assign(st, { flip: 1, ext: 0, exposure: 1.25, lamp: 0, pivot: [0.06, 2.2, -0.80], vig: 0.7 }); nodes.lamp.skip = 'board'; W.extras.length = 0; W.clearPieces(); Object.assign(nodes.figure, { on: true, amb: 0.80, pos: [0, 0, -1.0], q: quat.euler(0, 180, 0) }); nodes.fbody.amb = 1.25; nodes.fhead.amb = 0.30; Object.assign(nodes.bowl, { on: true, near: 0, parent: nodes.figure, pos: [0, 0.258, 0.238], s: 1, q: quat.id() }); Object.assign(st.bowlSoup, { on: true, fill: 1, broth: [...st.soup.broth] }); st.steam.bowl = 1; nodes.clock.pos = [-0.62, 1.02, 1.44]; nodes.clock.q = quat.euler(0, 180, 0);
+    const show = { x: 0 }, NECK = [0, 0.60, -0.03], sway = () => {      // 呼吸：肩膀起伏一點點，頭慢慢地、不規則地動，手裡的碗是平的
       const t = reduced ? 0 : st.t, b = Math.sin(t * 1.35 + 0.5 * Math.sin(t * 0.31)), q = quat.euler(0.5 * Math.sin(t * 0.37) + 0.3 * b, 0.9 * Math.sin(t * 0.23 + 1), 0.45 * Math.sin(t * 0.29 + 2));
-      nodes.figure.pos = [W.cam.px * -0.05, b * 0.0008, -1.0]; nodes.fbody.pos = [0, b * 0.0015, 0]; nodes.fbody.q = quat.euler(b * 0.20, 0, 0.16 * Math.sin(t * 0.21)); nodes.fhead.pos = v3.add(v3.sub(NECK, quat.rot(q, NECK)), [0, b * 0.0021, b * 0.0010]); nodes.fhead.q = q;
+      nodes.figure.pos = [show.x + W.cam.sway * 0.04, b * 0.0008, -1.0]; nodes.fbody.pos = [0, b * 0.0015, 0]; nodes.fbody.q = quat.euler(b * 0.20, 0, 0.16 * Math.sin(t * 0.21)); nodes.fhead.pos = v3.add(v3.sub(NECK, quat.rot(q, NECK)), [0, b * 0.0021, b * 0.0010]); nodes.fhead.q = q;
     }; W.hooks.add(sway); shoot('mirror', 0); st.black = 0; ui.dark(false); snd.set('heart', 0, 0.3); snd.lampClick(true); snd.buzz(0.4, 0.6); st.lamp = 0.5; await wait(0.08); st.lamp = 0; await wait(0.35); st.buzz = 0.5; to(st, 'buzz', 0, 0.8); st.lamp = 0.35; to(st, 'lamp', 1, 2.6); await wait(1.6); await say(T.dark[3], { min: 2.6 }); snd.melody(S.six, 0.34); await wait(1.2);
-    knock(0.55); for (const t of S.knock) wait(t + 0.03).then(async () => { st.lamp = 0.55; await wait(0.07); st.lamp = 1; }); await say(T.proof[0], { min: 2.8 }); const px = W.cam.tx; if (!reduced) { W.pointer(-0.9, 0); wait(1.5).then(() => W.pointer(px, 0)); } await say(T.proof[1], { min: 2.6 }); await say(T.proof[2], { min: 2.6 }); await wait(0.8); await say(T.truth, { big: 1, min: 3.6 }); shoot(NEAR, 7); await wait(0.6); await say(T.turn[0]); await say(T.turn[1]); await wait(0.6); await say(S.reply, { who: 'g2y', big: 1, min: 4.2 }); await wait(0.8); await to(st, 'black', 1, 1.6); W.hooks.delete(sway);
+    knock(0.55); for (const t of S.knock) wait(t + 0.03).then(async () => { st.lamp = 0.55; await wait(0.07); st.lamp = 1; }); await say(T.proof[0], { min: 2.8 }); const px = W.cam.tx; if (!reduced) { W.cam.still = 1; W.pointer(-0.9, 0); to(show, 'x', -0.045, 1.1); wait(1.6).then(async () => { W.pointer(px, 0); await to(show, 'x', 0, 1.4); W.cam.still = 0; }); } await say(T.proof[1], { min: 2.6 }); await say(T.proof[2], { min: 2.6 }); await wait(0.8); await say(T.truth, { big: 1, min: 3.6 }); shoot(NEAR, 7); await wait(0.6); await say(T.turn[0]); await say(T.turn[1]); await wait(0.6); await say(S.reply, { who: 'g2y', big: 1, min: 4.2 }); await wait(0.8); await to(st, 'black', 1, 1.6); W.hooks.delete(sway);
   }
 
   /* ---------- 十三、趁熱 ---------- */

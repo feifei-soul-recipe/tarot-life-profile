@@ -109,7 +109,7 @@ export const T = {
   again: '再煮一晚',
   egg: '第二次來，聽聽看他敲門的節奏。',
   site: '你桌上的六樣食材，還有話沒說完',
-  siteGo: '看完整的解讀',
+  siteGo: '@babybabyfeifei',
   names: { g: '門外的人', y: '你', f: '敲門的人' },
 
   // 介面上的小字
