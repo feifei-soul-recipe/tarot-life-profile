@@ -147,7 +147,7 @@ python -c "from fontTools.ttLib import TTCollection as C; C('ukai/usr/share/font
 | `phone.py` | phone | 公用電話和罩子 |
 | `handset.py` | handset | 電話的話筒，單獨一個檔（會被拿起來，也常常湊近看）。`phone.py` 做好以後跑一次 `handset.py split`，把跟電話一起做的舊話筒拿掉，掛鉤套上橡膠套 |
 | `vend.py` | vend | 販賣機、塑膠椅、玻璃罐 |
-| `can.py` | can | 販賣機掉出來的那一罐。瓶身的圖和水珠是網頁畫的（`kitchen/js/lane/signs.js` 的 `tex.can`） |
+| `can.py` | can | 販賣機掉出來的那一罐。罐身的圖和水珠是網頁畫的（`kitchen/js/lane/signs.js` 的 `tex.can`） |
 | `smooth_rough.py` | | 粗糙度那一層的壓縮格子抹順，鐵板加一點髮絲紋（販賣機用過） |
 | `shop.py` `rice.py` | shop、rice | 米行門口和門面 |
 | `facade.py` `gap.py` | facade、gap、win、gas | 對面牆上的東西、鐵窗、瓦斯桶、空巷那一節 |

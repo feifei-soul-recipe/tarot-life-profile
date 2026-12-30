@@ -73,6 +73,7 @@ const LOOSE = { 4: [[1, 14640]], 8: [[1, 43944]], 12: [[1, 0]], 15: [[0, 10368, 
 export const tidy = (n, parts) => (LOOSE[n] ? parts.flatMap((q, i) => { const keep = []; let a = 0; for (const [g, from, to = q.g.base] of LOOSE[n]) if (g === i) { keep.push([a, from]); a = to; } keep.push([a, q.g.base]); return keep.filter(([x, y]) => y > x).map(([x, y]) => ({ ...q, from: x, g: { ...q.g, base: y - x } })); }) : parts);
 export const HIDDEN = Object.keys(L).filter((k) => L[k].n).sort((a, b) => L[a].n - L[b].n);
 
+const taste = (text) => { const e = el('p', 'taste'); for (const s of text.match(/[^。]+。?/g)) e.append(lines('span', 'tasteline', s)); return e; };        // 前一句是它的好，後一句是太過的時候，各站一行
 export function createThings(A) {
   const { W, S, X, st, to, snd, body, say, panel, sheet, reduced } = A, { cam } = W, Q = T.bag, found = new Set((A.read('localStorage', 'lane.found') || []).filter((n) => n >= 1 && n <= 22));
   let cur = null, busy = false, was = null, spin = null;
@@ -128,7 +129,7 @@ export function createThings(A) {
     if (parts) { const a = put(t.f, o), b = v3.mad(cam.eye, v3.norm(v), k); spin = { a, m: v3.add(v3.mix(a, b, 0.25), [0, 0.12, 0]), b, u: 0, ang: -30, n, lean: cam.eye[2] > b[2] ? 14 : -14 }; S.food = { parts, p: a, q: quat.id(), s: 0.001 }; const f = S.food; to(f, 's', 1, reduced ? 0.2 : 0.9, ease.back); to(spin, 'u', 1, reduced ? 0.2 : 1.25, ease.io); body.shot.d = k; torch(b, cam.eye, 0.17); S.glow = 0; to(S, 'glow', 1.5, reduced ? 0.2 : 1.1, ease.out).then(() => { if (S.food === f) to(S, 'glow', 0.7, 1.6); }); }
     if (fresh) { found.add(n); A.save('localStorage', 'lane.found', [...found]); snd.note(cardNote(n) - 12, 0.42); snd.note(cardNote(n), 0.34, 0.16); snd.note(cardNote(n) + 7, 0.22, 0.36); buzz([12, 60, 18]); chip(); } else snd.note(cardNote(n) - 12, 0.26);
     const all = fresh && found.size === 22, i = [...found].indexOf(n) + 1; document.getElementById('live').textContent = `${Q.found(i)}，${C.food}`;
-    panel(...head(fresh ? Q.found(i) : Q.again, C.food), el('p', 'card', C.name), more && lines('p', 'more', more), lines('p', 'taste', C.taste), fresh && i === 1 && lines('p', 'first', Q.first), btn(Q.keep, 'paper', () => { A.away(); if (all) setTimeout(full, 900); }));
+    panel(...head(fresh ? Q.found(i) : Q.again, C.food), el('p', 'card', C.name), more && lines('p', 'more', more), taste(C.taste), fresh && i === 1 && lines('p', 'first', Q.first), btn(Q.keep, 'paper', () => { A.away(); if (all) setTimeout(full, 900); }));
   }
   const full = () => { const a = A.anchor(T.end.manual, A.links.manual, 'paper'); A.leaveTo(a); snd.chord([50, 57, 62, 66, 69], 0.34); panel(el('h2', '', Q.all[0]), lines('p', '', Q.all[1]), a, link(T.ui.back, A.away)); };
 
@@ -155,7 +156,8 @@ export function createThings(A) {
     if (parts) { spin = { can: true, a: put(CAN.home, cur.o), m: null, b: null, z: -0.125, u: 0, ang: 0, face: 0, yaw: 0, lean: 15 }; S.food = { parts, p: spin.a, q: quat.id(), s: 1, h: CAN.h }; S.glow = 0; const g = spin; A.wait(0.20).then(() => { snd.slide(0.35); to(g, 'z', 0, reduced ? 0.2 : 0.8, ease.back).then(() => !gone() && snd.clink(0.45)); }); }
     await to(S.o, 'vend', 1, 0.5, ease.out); if (gone()) return; if (parts) { await A.wait(0.75); if (gone()) return; lift(); await A.wait(reduced ? 0.3 : 1.75); if (gone()) return; spin.face = 180; cur.tap = turn; }
     busy = false; if (hot) snd.chord([62, 66, 69, 74], 0.15, 0.11); const more = !found.has(t.n); cur.next = () => (more ? reveal() : choose()); document.getElementById('live').textContent = bare(line);
-    panel(el('p', 'tag', (hot ? T.signs.warm : T.signs.feel)[i]), lines('p', 'hand', bare(line)), btn(more ? T.things.mail.more : w.other, 'call', () => cur.next()), back());
+    const [, from, say] = bare(line).match(/^(?:(.*?)：)?(.*)$/);        // 冒號前面放小字，那句話自己站兩行
+    panel(el('p', 'tag', [(hot ? T.signs.warm : T.signs.feel)[i], from].filter(Boolean).join('・')), lines('p', 'hand quote', say), btn(more ? T.things.mail.more : w.other, 'call', () => cur.next()), back());
   }
   // 罐子浮到眼前，站直，正面朝你
   function lift() {

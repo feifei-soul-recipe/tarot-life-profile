@@ -54,8 +54,10 @@
 .place .tag { font: 500 14px/1.5 var(--sans); color: var(--him); }
 .place .btn { margin-top: 14px; }
 .place .hand { font: 400 22px/1.7 var(--hand); }
+.place .quote { font-size: 27px; line-height: 1.6; letter-spacing: .05em; text-indent: .05em; } .place .quote .ph { display: block; }        /* 販賣機那罐上的句子：一句分兩行，比別的字大 */
 .place .card { font: 500 16px/1.4 var(--serif); color: var(--him); }
 .place .taste, .place .more { font-size: 17px; }
+.tasteline { display: block; text-wrap: balance; } .tasteline + .tasteline { margin-top: 5px; }
 .place .more { color: var(--soft); }
 .place .first { margin-top: 4px; font: 400 15px/1.6 var(--sans); color: var(--soft); }
 .place h2.big { line-height: 1.6; }
