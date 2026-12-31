@@ -48,6 +48,8 @@ python leafsplit.py plants.json 新的.json                                     
 | 腰以下垂幾道波、多深 | `coat/dress.py` 的 `FLUTE`，一組是一道：從正面算幾度、往下偏多少、下襬多深（公釐）、多寬、從多高開始 |
 | 領子、後腰帶、口袋蓋、袖口、扣子、布邊的厚度 | `coat/trim_.py` |
 | 接縫、車線、顏色、縫隙的暗 | `coat/bake.py` |
+| 手腕伸進袖子多深、袖口裡面往裡折的那一圈 | `coat/export.py` 的 `wrist()`、`deep` |
+| 手腕的深淺、人的貼圖空出來的地方塗平 | `coat/tidy.py`（從換大衣之前的 `man_a.webp`、`man_n.jpg` 做，不要拿做好的再做一次） |
 | 人字紋、毛邊那圈亮、光照進皺褶多少 | `kitchen/js/second/outside.js` 裡 `#ifdef COAT` 的那幾段 |
 
 一片布看起來會像塑膠、像一整片，通常是少了這五樣：
@@ -160,7 +162,7 @@ python -c "from fontTools.ttLib import TTCollection as C; C('ukai/usr/share/font
 | `scarffix.py` | man | 大衣從圍巾底下穿出來的地方往裡收 |
 | `hats.py` `wear.py` | man | 撐傘的人頭上的東西：毛線帽、漁夫帽、安全帽、紮起來的頭髮，低頭看路的臉，圍巾蓋到鼻子 |
 | `carry.py` `bag.py` `bagtex.py` | man、bag | 左手勾著提把、紅白塑膠袋和一把蔥 |
-| `coat/` | coat、man | 撐傘的人現在穿的大衣，做法看上面「從頭做一次」。`man.json` 只剩兩隻手，圍巾換成貼著新大衣的位置 |
+| `coat/` | coat、man | 撐傘的人現在穿的大衣，做法看上面「從頭做一次」。`man.json` 只剩兩隻手（手腕往袖子裡接長），圍巾換成貼著新大衣的位置 |
 | `coatdye.py` `level.py` | man_a | 大衣和領子換顏色，手、長褲、靴子不變；再把貼圖一塊一塊的深淺接平 |
 | `cord.py` | cord | 漁夫帽的燈芯絨（現在沒有用到） |
 | `umb.py` `drops.py` | umbrella | 透明的傘和傘布上的水珠 |

@@ -5,7 +5,7 @@
 #   MESHOPT=路徑/x.js   meshoptimizer
 #   MAKEHUMAN=路徑/makehuman/data   身體的底稿（models/README.md 最上面有寫）
 #   ../pose.pkl   撐傘的姿勢，head.py 的 pose_all() 會做
-# 做好的在 工作資料夾/out：coat.json、man.json 放進 kitchen/assets/m，coat_n.jpg、coat_a.webp 放進 kitchen/assets/t
+# 做好的在 工作資料夾/out：coat.json、man.json 放進 kitchen/assets/m，coat_n.jpg、coat_a.webp、man_n.jpg、man_a.webp 放進 kitchen/assets/t
 set -e
 C=$(cd "$(dirname "$0")" && pwd); R=$C/../..; mkdir -p "$1/cut" "$1/out"; cd "$1"; PY=${PY:-python3}; BL=${BL:-python3}; export PYTHONDONTWRITEBYTECODE=1
 for f in cloth ras; do g++ -O3 -march=native -fopenmp -shared -fPIC "$C/$f.cpp" -o $f.so; done
@@ -19,4 +19,6 @@ node "$C/cut.mjs" 15000 4200
 node "$C/../walk/poses.mjs" walk.json; $BL "$C/open.py" old_man.json walk.json
 $PY "$C/bake.py" coat 2048
 $PY "$C/export.py" out; cp coat_n.jpg coat_a.webp out/
+for f in man_a.webp man_n.jpg; do git -C "$R" show a22062e:kitchen/assets/t/$f > old_$f; done
+$PY "$C/tidy.py" out/man.json old_man_a.webp old_man_n.jpg out                                             # 人的貼圖：空出來的地方塗平，手腕的深淺接平
 $BL "$C/legs.py" out/coat.json out/man.json walk.json                                                     # 走路時腿有沒有戳出來
