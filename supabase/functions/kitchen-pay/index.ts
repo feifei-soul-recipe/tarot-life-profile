@@ -4,6 +4,8 @@
    notify  PAYUNi 的伺服器來通知付款結果
    return  客人付完款，PAYUNi 把客人送回來；確認以後轉到指令頁
    open    指令頁來拿指令：確認收到錢的付款單才拿得到
+   taken   客人第一次複製（或下載）成功：從這時候算 24 小時，到了指令頁就關閉
+   mail    把同一份指令寄到客人填的信箱，整份放在附件。信是這裡寫的（letter.js），網頁只能送稱呼、生日、性別和信箱
 
    價錢和方案以這裡為準，網頁那邊改不了。
    金鑰放在 Supabase 後台的 Edge Function Secrets，不要寫在這個檔案裡：
@@ -11,7 +13,12 @@
      PAYUNI_MODE      填 live 才會真的收錢；沒填就是 PAYUNi 的測試環境
      PAYUNI_METHODS   只想開某幾種付款方式才填，例如 Credit,ApplePay,GooglePay；沒填就照商店後台開通的
      TEST_UNTIL       正式環境想先用 1 元試刷才填，例如 2027-01-05T12:00:00+08:00；時間一到自動恢復原價
-     SITE_URL         網頁搬家才填 */
+     SITE_URL         網頁搬家才填
+     MAIL_USER、MAIL_PASS   寄信用的 Gmail 和它的「應用程式密碼」；沒填就不寄信，指令頁也不會出現信箱那一格 */
+
+import { buildDataBlock, intakeOf, isFutureDate } from './facts.js';          // 跟 kitchen/js/pickup/facts.js 是同一份，寄出去的才會和頁面上複製到的一樣
+import { letter } from './letter.js';
+import { type Dial, send } from './mail.ts';
 
 const PLANS: Record<string, { price: number; name: string }> = {
   A: { price: 888, name: '靈魂配方完整版' },
@@ -23,7 +30,7 @@ const NO = /^K22(-[0-9A-HJKMNP-TV-Z]{4}){3}$/, LETTERS = '0123456789ABCDEFGHJKMN
 type Dict = Record<string, string>;
 type Env = (name: string) => string | undefined;
 type Shop = { id: string; key: string; iv: string; api: string };
-type Tools = { env: Env; go: typeof fetch };
+type Tools = { env: Env; go: typeof fetch; dial: Dial };
 
 /* ---------- PAYUNi 的加密和簽章 ---------- */
 const enc = new TextEncoder(), dec = new TextDecoder();
@@ -60,7 +67,7 @@ async function unseal(s: Shop, form: Dict): Promise<Dict | null> {
   } catch { return null; }
 }
 
-/* ---------- 資料庫：只透過三個專用的函式 ---------- */
+/* ---------- 資料庫：只透過專用的函式 ---------- */
 async function db({ env, go }: Tools, fn: string, args: unknown) {
   let key = ''; try { key = JSON.parse(env('SUPABASE_SECRET_KEYS') || '{}').default || ''; } catch { /* 舊的專案沒有這一項 */ }
   key ||= env('SUPABASE_SERVICE_ROLE_KEY') || '';
@@ -90,7 +97,23 @@ async function ask(tools: Tools, s: Shop, no: string) {
   return row.MerTradeNo === no ? await settle(tools, row, d.Status, '主動查詢') : '';
 }
 
-/* ---------- 四個入口 ---------- */
+/* ---------- 寄信 ---------- */
+const EMAIL = /^[\w.!#$%&'*+/=?^`{|}~-]{1,64}@([a-z\d-]+\.)+[a-z]{2,}$/i;
+const mailbox = (env: Env) => { const user = (env('MAIL_USER') || '').trim(), pass = (env('MAIL_PASS') || '').replace(/\s+/g, ''); return EMAIL.test(user) && pass ? { user, pass } : null; };          // 應用程式密碼複製下來中間會有空格
+/* facts.js 用的是「今天幾號」。後台的時鐘是格林威治時間，早上八點以前會差一天，所以算的那一下借它台灣的時鐘 */
+function inTaiwan<T>(work: () => T): T {
+  const Real = globalThis.Date, shift = 8 * 36e5 + new Real().getTimezoneOffset() * 6e4;
+  globalThis.Date = class extends Real { constructor(...a: unknown[]) { super(...(a.length ? a : [Real.now() + shift]) as [number]); } } as DateConstructor;
+  try { return work(); } finally { globalThis.Date = Real; }
+}
+/* 客人填的四樣，少一樣、寫得不對都不寄 */
+function guest(j: Record<string, unknown>) {
+  const name = String(j?.name ?? '').replace(/[\s\p{Cc}]+/gu, ' ').trim(), sex = String(j?.sex), to = String(j?.to ?? '').trim(), [y, m, d] = (Array.isArray(j?.born) ? j.born : []).map(Number), last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const born = [y, m, d].every(Number.isInteger) && y >= 1900 && m >= 1 && m <= 12 && d >= 1 && d <= last && !inTaiwan(() => isFutureDate(y, m, d));
+  return born && name && name.length <= 20 && ['女', '男', '不指定'].includes(sex) && to.length <= 120 && EMAIL.test(to) ? { name, y, m, d, sex, to } : null;
+}
+
+/* ---------- 六個入口 ---------- */
 export async function handle(req: Request, tools: Tools): Promise<Response> {
   const { env } = tools, site = new URL(env('SITE_URL') || SITE), what = new URL(req.url).pathname.split('/').filter(Boolean).pop();
   const headers = { 'access-control-allow-origin': site.origin, 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-max-age': '86400', 'cache-control': 'no-store', vary: 'origin' };
@@ -125,9 +148,21 @@ export async function handle(req: Request, tools: Tools): Promise<Response> {
       let now = ''; try { now = await ask(tools, shop(env), no); } catch (e) { console.error(String(e)); }
       if (now === 'unpaid') { if (o.state === 'new') o.state = 'unpaid'; } else if (now) o = await db(tools, 'kitchen_order_open', { p_no: no });
     }
-    delete o.ask; return say(o);
+    delete o.ask; if (o.state === 'paid') o.mail = !!mailbox(env); return say(o);
+  }
+  if (what === 'taken') {
+    const no = String(j?.no || ''); if (NO.test(no)) await db(tools, 'kitchen_order_taken', { p_no: no }); return say({ ok: true });
+  }
+  if (what === 'mail') {
+    const no = String(j?.no || ''), who = guest(j), box = mailbox(env); if (!NO.test(no) || !who) return say({ error: 'no' }, 400); if (!box) return say({ state: 'off' });
+    const o = await db(tools, 'kitchen_order_mail', { p_no: no }); if (o.state !== 'go') return say({ state: o.state });
+    const { day, facts } = inTaiwan(() => { const t = new Date(); return { day: [t.getFullYear(), t.getMonth() + 1, t.getDate()].map((n) => String(n).padStart(2, '0')).join('-'), facts: buildDataBlock(intakeOf(who.name, who.y, who.m, who.d, who.sex)) }; });
+    try { await send(tools.dial, box, who.to, { ...letter({ plan: o.plan, name: who.name, no, day }), attach: o.text + '\n\n' + facts }); } catch (e) {
+      const why = String((e as Error).message); console.error('信沒寄出去：' + why); await db(tools, 'kitchen_order_mail', { p_no: no, p_fail: why }).catch((x) => console.error(String(x))); return say({ error: 'mail' }, 502);
+    }
+    return say({ state: 'sent' });
   }
   return say({ error: 'no' }, 404);
 }
 
-if (typeof Deno !== 'undefined') Deno.serve((req) => handle(req, { env: (n) => Deno.env.get(n), go: fetch }).catch((e) => { console.error(String(e)); return Response.json({ error: 'later' }, { status: 500, headers: { 'access-control-allow-origin': '*' } }); }));
+if (typeof Deno !== 'undefined') Deno.serve((req) => handle(req, { env: (n) => Deno.env.get(n), go: fetch, dial: (hostname, port) => Deno.connectTls({ hostname, port }) }).catch((e) => { console.error(String(e)); return Response.json({ error: 'later' }, { status: 500, headers: { 'access-control-allow-origin': '*' } }); }));

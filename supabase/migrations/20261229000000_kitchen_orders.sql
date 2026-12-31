@@ -1,5 +1,5 @@
 -- 深夜靈魂廚房：付款單
--- 資料放在 kitchen 這一區，網頁和訪客都讀不到；只有後台程式 kitchen-pay 能用最下面三個函式。
+-- 資料放在 kitchen 這一區，網頁和訪客都讀不到；只有後台程式 kitchen-pay 能用最下面那幾個函式。
 -- 整份可以重複執行，不會弄壞已經有的付款單。
 
 create schema if not exists kitchen;
@@ -17,8 +17,12 @@ create table if not exists kitchen.orders (
   pay_info  jsonb,                                                               -- 轉帳或超商繳費：要繳到哪裡
   asked_at  timestamptz,                                                         -- 上一次主動去問 PAYUNi 的時間
   opened_at timestamptz,                                                         -- 第一次打開指令的時間（談退費時看得出有沒有交付）
-  opens     integer not null default 0
+  opens     integer not null default 0,
+  taken_at  timestamptz,                                                         -- 第一次複製或下載成功的時間；過 24 小時，指令頁就關閉
+  mails     integer not null default 0                                           -- 寄過幾次信（沒寄成的也算）
 );
+alter table kitchen.orders add column if not exists taken_at timestamptz;
+alter table kitchen.orders add column if not exists mails integer not null default 0;
 create index if not exists orders_made_at on kitchen.orders (made_at);
 
 create table if not exists kitchen.prompts (
@@ -83,6 +87,7 @@ begin
   select * into o from kitchen.orders where no = p_no for update;
   if not found then return jsonb_build_object('state', 'lost'); end if;
   if o.state = 'closed' then return jsonb_build_object('state', 'closed', 'plan', o.plan); end if;
+  if o.state = 'paid' and o.taken_at < now() - interval '24 hours' then return jsonb_build_object('state', 'used', 'plan', o.plan); end if;
   if o.state = 'paid' then
     select body into t from kitchen.prompts where plan = o.plan;
     if t is not null then update kitchen.orders set opens = opens + 1, opened_at = coalesce(opened_at, now()) where no = p_no; end if;
@@ -93,9 +98,43 @@ begin
   return jsonb_build_object('state', o.state, 'plan', o.plan, 'amount', o.amount, 'pay', o.pay_info, 'ask', ask);
 end $$;
 
+-- 客人第一次把指令複製（或下載）走：開始算 24 小時。之後再複製，時間不會重算
+create or replace function public.kitchen_order_taken(p_no text)
+returns text language plpgsql security definer set search_path = '' as $$
+begin
+  update kitchen.orders set taken_at = now() where no = p_no and state = 'paid' and taken_at is null;
+  if found then insert into kitchen.log (no, what) values (p_no, 'taken'); end if;
+  return 'ok';
+end $$;
+
+-- 要寄信：收到錢、還沒關閉、寄不到六次的，才給指令。信箱、稱呼、生日都不記。p_fail 有寫，就只是記下這次為什麼沒寄成
+create or replace function public.kitchen_order_mail(p_no text, p_fail text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare o kitchen.orders; t text;
+begin
+  if p_fail is not null then
+    insert into kitchen.log (no, what, note) values (p_no, 'mailfail', left(p_fail, 60));
+    return jsonb_build_object('state', 'noted');
+  end if;
+  select * into o from kitchen.orders where no = p_no for update;
+  if not found then return jsonb_build_object('state', 'lost'); end if;
+  if o.state <> 'paid' then return jsonb_build_object('state', o.state); end if;
+  if o.taken_at < now() - interval '24 hours' then return jsonb_build_object('state', 'used'); end if;
+  if o.mails >= 6 then return jsonb_build_object('state', 'full'); end if;
+  select body into t from kitchen.prompts where plan = o.plan;
+  if t is null then return jsonb_build_object('state', 'late'); end if;
+  update kitchen.orders set mails = mails + 1, opened_at = coalesce(opened_at, now()) where no = p_no;
+  insert into kitchen.log (no, what) values (p_no, 'mail');
+  return jsonb_build_object('state', 'go', 'plan', o.plan, 'text', t);
+end $$;
+
 revoke all on function public.kitchen_order_new(text, text, integer, text) from public, anon, authenticated;
 revoke all on function public.kitchen_order_settle(text, integer, text, text, text, jsonb, text) from public, anon, authenticated;
 revoke all on function public.kitchen_order_open(text) from public, anon, authenticated;
+revoke all on function public.kitchen_order_taken(text) from public, anon, authenticated;
+revoke all on function public.kitchen_order_mail(text, text) from public, anon, authenticated;
 grant execute on function public.kitchen_order_new(text, text, integer, text) to service_role;
 grant execute on function public.kitchen_order_settle(text, integer, text, text, text, jsonb, text) to service_role;
 grant execute on function public.kitchen_order_open(text) to service_role;
+grant execute on function public.kitchen_order_taken(text) to service_role;
+grant execute on function public.kitchen_order_mail(text, text) to service_role;
