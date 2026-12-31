@@ -36,7 +36,7 @@ vec2 tu(vec2 u){float a=u.x*uFlp,b=floor(a);return uFlp>0.?vec2((b+1.-a+b)/uFlp,
 #endif
 #ifdef COAT
 // 大衣：每一點都記著從哪一邊看得到外面（gV），被皺褶、手臂、圍巾擋住的那一邊，燈就照不進去。nd：呢料的毛會把光往暗的那一面帶過去一點，明暗交界是軟的
-in vec3 vB;uniform float uFace;vec4 gV=vec4(0.,0.,0.,1.);float vis(vec3 l){return clamp((gV.w+dot(gV.xyz,l)-.5)*1.6+.5,0.,1.);}float nd(float d){return pow(clamp((d+0.08)/1.08,0.,1.),1.80);}
+in vec3 vB;uniform float uFace;vec4 gV=vec4(0.,0.,0.,1.);float vis(vec3 l){return clamp((gV.w+dot(gV.xyz,l)-.5)*1.6+.5,0.,1.);}float nd(float d){return pow(clamp((d+.08)/1.08,0.,1.),1.60);}
 #else
 #define vis(l) 1.
 #define nd(d) max(d,0.)
@@ -56,6 +56,15 @@ vec3 street(vec3 P,out vec3 L){
  vec3 d=uStP-P;float d2=dot(d,d);L=d*inversesqrt(d2);float t=(1.56-P.y)/max(d.y,.05);float s=1.;if(t>0.&&t<1.){vec2 q=P.xz+d.xz*t;s=1.-inbox(q,vec4(${EAVE.x0.toFixed(2)},${EAVE.x1.toFixed(2)},${EAVE.z.toFixed(2)},ZW+.1),.10+.10*t);}return uStC*s/d2;
 #endif
 }
+#ifdef COAT
+/* 大衣的路燈一盞一盞算。street() 把前後幾盞平均成一個方向，人走到兩盞中間時就變成正上方打下來的光，布只要稍微朝下就全黑，遠看像髒掉一塊一塊。
+   路燈在巷子正中間，幾乎都從人的正前方或正後方來，照在布上看不出垂下來的波浪，所以每一盞都往旁邊轉 34 度再照（拍片的人也把主燈放在側面）。
+   raw：沒有被擋的光，暗面用它補一點（濕地和雨霧彈回來的）；on：照到布上的；rim：照到毛邊的；L：平均的方向，算反光用 */
+void lamps(vec3 P,vec3 N,out vec3 raw,out vec3 on,out vec3 rim,out vec3 L){raw=on=rim=vec3(0.);L=vec3(0.,1e-5,0.);
+ for(int i=0;i<4;i++){float k=uStL[i].y;if(k<.002)continue;vec3 d=vec3(uStL[i].x-gO,uStP.yz)-P;float d2=dot(d,d);if(d2>190.)continue;float t=(1.56-P.y)/max(d.y,.05),s=1.42;if(t>0.&&t<1.){vec2 q=P.xz+d.xz*t;s*=1.-inbox(q,vec4(${EAVE.x0.toFixed(2)},${EAVE.x1.toFixed(2)},${EAVE.z.toFixed(2)},ZW+.1),.10+.10*t);}
+  vec3 q=uStC*(k*s/d2),l=d*inversesqrt(d2);l.xz=mat2(.829,-.559,.559,.829)*l.xz;float v=vis(l),n=dot(N,l);raw+=q;on+=q*v*nd(n);rim+=q*v*(.18+.82*nd(n+.45));L+=l*(q.g*v*max(n,.02));}
+ L=normalize(L);}
+#endif
 // 門打開以後，燈光從門縫照出來
 vec3 beam(vec3 P,out vec3 L){vec3 c=lamp(P,L);if(P.z>ZW||uOpen<.001)return vec3(0.);float t=(-1.87-P.z)/(uLP.z-P.z);vec2 q=mix(P.xy,uLP.xy,t);return c*inbox(q,uGap,.012+.03*t);}
 float ggx(vec3 N,vec3 V,vec3 L,float r,float f0){float a=max(r*r,.002);vec3 H=normalize(L+V);float nl=max(dot(N,L),0.),nv=max(dot(N,V),.03),nh=max(dot(N,H),0.),vh=max(dot(V,H),0.),k=(r+1.)*(r+1.)*.125;float F=f0+(1.-f0)*pow(1.-vh,5.);return F*D(nh,a*a)/((nv*(1.-k)+k)*(nl*(1.-k)+k)*4.)*nl;}
@@ -271,11 +280,10 @@ void main(){
  else
 #endif
 #ifdef COAT
- /* 呢料的光：皺褶裡的暗會帶一點布自己的顏色（光在裡面彈了好幾次）；毛站在邊緣，逆光的時候一圈細細的亮；沒有塑膠一樣的反光。
-     路燈在巷子正中間，幾乎都從人的正前方或正後方來，照在布上看不出垂下來的波浪，所以往旁邊轉 28 度再照（拍片的人也把主燈放在側面）。只有大衣這樣 */
- {vec3 sp,L,am=uSky*(.55+.45*N.y)+around(P,N,1.)*.42,a3=min(alb*1.5,.9),ab=ao/(1.-a3*(1.-ao)),e=warm(P,N,V,r,f0,ao,sp)*1.40,st=street(P,L)*1.42;L.xz=mat2(0.883,-0.469,0.469,0.883)*L.xz;st*=vis(L);float nl=dot(N,L),nv=max(dot(N,V),0.),fz=pow(1.-max(nv,abs(dot(normalize(vN),V))),3.)*w;   // 接縫的斜面不算邊緣：不然縫線會變成一條亮線
+ /* 呢料的光：皺褶裡的暗會帶一點布自己的顏色（光在裡面彈了好幾次）；毛站在邊緣，逆光的時候一圈細細的亮；沒有塑膠一樣的反光 */
+ {vec3 sp,L,am=uSky*(.55+.45*N.y)+around(P,N,1.)*.42,a3=min(alb*1.5,.9),ab=ao/(1.-a3*(1.-ao)),e=warm(P,N,V,r,f0,ao,sp)*1.40,raw,on,rim;lamps(P,N,raw,on,rim,L);float nv=max(dot(N,V),0.),fz=pow(1.-max(nv,abs(dot(normalize(vN),V))),3.)*w;   // 接縫的斜面不算邊緣：不然縫線會變成一條亮線
   
-  c=alb*(am*ab+st*nd(nl)+e)+(sp+st*ggx(N,V,L,r,f0)*ao)*mix(.9,.28,w)+mix(alb,vec3(.42,.44,.46),.22)*fz*(am*ab*1.3+st*(.18+.82*nd(nl+.45))+e*1.00)*.85;
+  c=alb*(am*ab+on+raw*.09*ab*(.75+.25*N.y)+e)+(sp+on*ggx(N,V,L,r,f0)/max(dot(N,L),.25)*ao)*mix(.9,.28,w)+mix(alb,vec3(.42,.44,.46),.22)*fz*(am*ab*1.3+rim+e*1.00)*.85;
   if(w<.5&&in_<.5)c+=around(P,reflect(-V,N),r)*(.04+.96*pow(1.-nv,5.))*ao;}
 #else
  {vec3 sp,L;vec3 e=warm(P,N,V,r,f0,ao,sp);vec3 st=street(P,L);float nl=dot(N,L);vec3 sc=mix(vec3(1.),min(alb*1.7,1.),mt),da=alb*(1.-mt*mix(.92,.62,smoothstep(.18,.42,r)));c=da*(uSky*(.55+.45*N.y)*ao+st*max(nl,0.)+e)+(sp+st*ggx(N,V,L,r,f0)*ao)*sc;

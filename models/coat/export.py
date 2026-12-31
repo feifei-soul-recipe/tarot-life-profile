@@ -7,6 +7,10 @@ from trim_ import nz
 SIDE = 2048 / 1204.; out = sys.argv[1]; os.makedirs(out, exist_ok=True)
 def lean_n(n, a): c, s = np.cos(a), np.sin(a); return np.stack([n[:, 0] * c - n[:, 1] * s, n[:, 0] * s + n[:, 1] * c, n[:, 2]], 1)
 def octe(v): v = v / np.abs(v).sum(1, keepdims=True); a = v[:, :2].copy(); s = np.where(a >= 0, 1., -1.); return np.where(v[:, 2:] < 0, (1 - np.abs(a[:, ::-1])) * s, a)
+def calm(P, N, g, k=.27):
+    """dress.py 的 form() 為了讓皺褶看得見，把布的起伏加強了將近一倍。那是路燈還算成一個方向的時候；現在每一盞燈分開照，加強的收回一大半，不然摺子黑得像髒掉。k：往平均的方向拉回多少"""
+    import dress
+    return dress.form(P, N, g, gain=-k)[0]
 def backed(P, N, I, gap=.010):
     """背後一公分內還有另一層布的點（前襟、開衩、下襬、袋蓋、袖口都是兩層）。那裡的背面反正看不到，網站上就不畫：走路時布會扭，兩層會互相穿過去"""
     from scipy.spatial import cKDTree
@@ -39,9 +43,9 @@ def part(name, P, N, U, C, S, L, I, J, **k):
     if J is not None: put('J', J, wi)
     g['base'] = int(I.size); return dict(g=[g], b=base64.b64encode(b''.join(b)).decode())
 if __name__ == '__main__':
-    Q = np.load('full.npz'); P, N, U, w, wr = Q['P'], Q['N'], Q['U'], Q['w'], Q['wr']; C = np.load('cone.npy'); I, J = [np.fromfile('cut/%s.bin' % k, '<u4').reshape(-1, 3).astype('i8') for k in ('near', 'far')]
+    Q = np.load('full.npz'); P, N, U, w, wr = Q['P'], Q['N'], Q['U'], Q['w'], Q['wr']; C = np.load('cone.npy'); I, J = [np.fromfile('cut/%s.bin' % k, '<u4').reshape(-1, 3).astype('i8') for k in ('keep', 'far')]
     cf = ((P[:, 0] < -.08) & (P[:, 1] > 1.) & (P[:, 2] > .10)) | ((P[:, 0] > .18) & (P[:, 1] > .78) & (P[:, 1] < 1.) & (w > .5)); deep = lambda t: t[~((Q['g'][t] == 14).all(1) & cf[t].all(1) & (C[t, 3] < .30).any(1))]; I, J = deep(I), deep(J)      # 袖口往裡折的那一圈，太裡面的簡化以後會皺成一塊，不要：後面就是深色的裡布
-    SB = backed(P, N, I); SB[Q['g'] == 14] = 1; print('背後還有一層的點', int(SB.sum()), '/', len(P)); P0 = W.lean(P, w, -W.LEAN); N0 = lean_n(N, -W.LEAN * w); C2 = np.c_[C[:, :3] * (127 / 255.) + 128 / 255., C[:, 3]]
+    N = calm(P, N, Q['g']); P = P + np.load('press.npy'); SB = backed(P, N, I); SB[Q['g'] == 14] = 1; print('背後還有一層的點', int(SB.sum()), '/', len(P)); P0 = W.lean(P, w, -W.LEAN); N0 = lean_n(N, -W.LEAN * w); C2 = np.c_[C[:, :3] * (127 / 255.) + 128 / 255., C[:, 3]]
     M = json.load(open('old_man.json')); g0 = M['g'][0]; print('原本的', {k: v for k, v in g0.items() if k not in ('lo', 'sz')})
     j = part('coat', P0, N0, U / SIDE, C2, SB * 255, np.c_[w, wr], I, J, tex='coat', **{k: g0[k] for k in g0 if k in ('kind', 'metal', 'glow', 'two')}); r = pack.pack(j); json.dump(r, open(out + '/coat.json', 'w'), separators=(',', ':')); print('大衣', r['g'][0]['n'], '點', len(I), '面；遠', len(J), '；', os.path.getsize(out + '/coat.json') // 1024, 'KB')
     # ---- 人：舊的大衣拿掉
