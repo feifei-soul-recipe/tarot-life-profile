@@ -49,7 +49,9 @@ float inbox(vec2 p,vec4 r,float s){vec2 a=smoothstep(vec2(-s),vec2(s),p-r.xz)*sm
 // 路燈：被雨遮擋住的地方是暗的
 vec3 street(vec3 P,out vec3 L){
 #ifdef HALL
- vec3 c=vec3(0.),A=vec3(0.,1e-5,0.);for(int i=0;i<4;i++){float k=uStL[i].y;if(k<.002)continue;vec3 d=vec3(uStL[i].x-gO,uStP.yz)-P;float d2=dot(d,d);if(d2>190.)continue;float t=(1.56-P.y)/max(d.y,.05),s=1.;if(t>0.&&t<1.){vec2 q=P.xz+d.xz*t;s=1.-inbox(q,vec4(${EAVE.x0.toFixed(2)},${EAVE.x1.toFixed(2)},${EAVE.z.toFixed(2)},ZW+.1),.10+.10*t);}vec3 q=uStC*(k*s/d2);c+=q;A+=d*(inversesqrt(d2)*q.g);}L=normalize(A);return c;
+ vec3 c=vec3(0.),A=vec3(0.,1e-5,0.);float w=length(fwidth(P));for(int i=0;i<4;i++){float k=uStL[i].y;if(k<.002)continue;vec3 d=vec3(uStL[i].x-gO,uStP.yz)-P;float d2=dot(d,d);if(d2>190.)continue;float t=(1.56-P.y)/max(d.y,.05),s=1.;if(t>0.&&t<1.){vec2 q=P.xz+d.xz*t;s=1.-inbox(q,vec4(${EAVE.x0.toFixed(2)},${EAVE.x1.toFixed(2)},${EAVE.z.toFixed(2)},ZW+.1),.10+.10*t);}
+  if(d2<1.){float h=.031-d.y,r=length(d.xz);s*=mix(step(h,.109-.68*(max(r,.06)-.081))*(h<-.004?smoothstep(.0045,.0015,w):1.)*mix(.10,1.,smoothstep(.238,.222,r)),1.,smoothstep(.15,1.,d2));}      // 燈罩擋住往上的光：罩子外面、瓷礙子、鋼索照不到自己這盞；罩口的鐵絲遠看只剩一顆一顆的亮點，收掉
+  vec3 q=uStC*(k*s/d2);c+=q;A+=d*(inversesqrt(d2)*q.g);}L=normalize(A);return c;
 #else
  vec3 d=uStP-P;float d2=dot(d,d);L=d*inversesqrt(d2);float t=(1.56-P.y)/max(d.y,.05);float s=1.;if(t>0.&&t<1.){vec2 q=P.xz+d.xz*t;s=1.-inbox(q,vec4(${EAVE.x0.toFixed(2)},${EAVE.x1.toFixed(2)},${EAVE.z.toFixed(2)},ZW+.1),.10+.10*t);}return uStC*s/d2;
 #endif
@@ -191,13 +193,14 @@ void main(){
   float tp=smoothstep(-.55,.55,d/max(max(fw.x*abs(g.x),fw.y*abs(g.y)),2e-4));tp=b>.128?1.:tp;N=normalize(mix(Ni,normalize(Nt),tp));alb=mix(ai,at,tp);r=mix(ri,rt,tp);f0=mix(fi,ft,tp);float oo=mix(oi,ot,tp);
   // 遠的時候一格一格看不清楚：用平均的深淺，才不會閃成虛線
   float hv=b>.128?0.:.36;N=normalize(mix(N,vec3((k.x-.5)*.05,1.,(k.y-.5)*.05),lod));alb=mix(alb,at*(1.-hv*.9),lod);r=mix(r,.52,lod);f0=mix(f0,.20-hv*.42,lod);ao*=mix(oo,1.-hv*1.05,lod);vec3 dn=fwidth(N);r=min(1.,sqrt(r*r+min(.16,.30*dot(dn,dn))));}
+ else if(m==13)alb=pow(texture(tP,tu(vU)).rgb*C.rgb,vec3(2.2))*.7;                               // 販賣機亮著的櫥窗：圖自己會發光
  else if(m==16){r=vL.x;mt=1.-vL.y;f0=mix(.04,.5,mt);}                                  // 不用貼圖的東西：顏色、粗糙、金屬都記在頂點上
  else if(m==18){ // 印在麻布上的字：只有墨留在線頭上，其他地方看到的是袋子
   vec4 t=texture(tK,tu(vU));vec2 q=vU*vec2(420.,538.)*6.2832,fw=fwidth(q);float k=clamp((t.r-t.g-.03)*7.,0.,1.),we=.5+.5*cos(q.x)*cos(q.y)*(1.-smoothstep(1.,2.6,max(fw.x,fw.y)));if(k<.30+.34*we)discard;alb=t.rgb*vec3(1.1,.95,.90);r=.88;f0=.02;}
  else if(m==17){float s=abs(fract(vU.y/.0036)-.5)*2.;s=mix(s,.5,smoothstep(.0012,.0032,px));ao*=.35+.65*smoothstep(1.,.62,s);r=.30;mt=1.;f0=.5;}      // 一節一節的鎧裝線
  {vec3 dn=fwidth(N);float d2=dot(dn,dn);if(m==16||m==17){r=min(1.,sqrt(r*r+min(.20,.40*d2)));dw=min(.7,.6*sqrt(d2));}}      // 傘骨、鐵絲：同上
  if(m==5&&N0.z>0.)N.z=-N.z;
- if(m==0||m==14)ao*=touch(P,N0.z>0.?2:1);if(m==10||m==11)rf=0.;
+ if(m==0||m==14)ao*=touch(P,N0.z>0.?2:1);if(m==10||m==11||m==13)rf=0.;
 #endif
 #endif
  vec3 c;
@@ -290,7 +293,7 @@ void main(){
 #ifdef HALL
  float fg=exp(-max(0.,length(vW-uEye)-5.5)*uMist.w);c=mix(uMist.rgb,c,fg);if(uLbC[4].g>.0005)c+=dawnAt(vW)*.55*exp(-abs(vW.x-uLb[4].x)*.80);   // 離光越近，霧越亮
 #ifndef TEX
- if(m==11){c=vec3(0.);em=alb*2.4*mix(.20,1.,fg)*uOn;}if((vW.x-uLb[4].x)*(uEye.x-uLb[4].x)<0.)em*=1.-min(uLbC[4].g*.16,.96);   // 光的後面，燈看不見了
+ if(m==11){c=vec3(0.);em=alb*2.4*mix(.20,1.,fg)*uOn;}else if(m==13){em=pow(texture(tP,tu(vU)).rgb*C.rgb,vec3(2.2))*.42*mix(.20,1.,fg)*uOn;}if((vW.x-uLb[4].x)*(uEye.x-uLb[4].x)<0.)em*=1.-min(uLbC[4].g*.16,.96);   // 光的後面，燈看不見了
 #endif
 #endif
  o=vec4(clamp(c+em,0.,64.),coc(vW));
