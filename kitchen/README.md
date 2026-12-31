@@ -97,10 +97,11 @@ python3 -m http.server 8000
 | `js/second/book.js`、`ink.js` | 食譜本；手寫的字、水漬、擦得掉的霧氣 |
 | `js/second/outside.js`、`cook.js`、`paper.js` | 雨夜的巷子和門、煮湯的人、桌上那張點菜單和食譜本封面的名牌 |
 | `js/second/room.js` | 屋裡第二夜才換上的東西：鍋子、湯勺、木箱，煮湯的人後面的櫃子、罐子、碗架、牆，還有燈罩和爐子的質感。第一夜用的是原本那一份，不會被換掉。這些和兩隻手隔著門上的玻璃看不清楚，所以標題出來以後才在背景載入，轉門把之前會等它載完 |
-| `assets/m/cook*.json` | 煮湯的人：身體（`cookf`）、戴帽子的頭（`cookfhead`）、左手（`cookhand`），右手分成上臂（`cookarm`）和前臂加手（`cookfore`），攪湯時手肘才會跟著彎 |
+| `assets/m/cook*.json` | 煮湯的人：身體（`cookf`）、戴帽子的頭（`cookfhead`）、左手（`cookhand`），右手分成上臂（`cookarm`）和前臂加手（`cookfore`），攪湯時手肘才會跟著彎。袖子在肩膀和手肘的地方，一半跟著上一節、一半跟著下一節，動的時候才不會裂開（`cook.js`、`room.js`） |
 | `assets/m/back.json`、`pot2.json`、`ladle2.json`、`chest.json`、`book2.json`、`bookcover2.json` | 後面的櫃子和牆架、鍋子、湯勺、木箱、食譜本（書身和封面） |
+| `assets/t/` 的 `wool`、`canvas`、`dress_b.jpg` | 煮湯的人的衣服：毛衣的針織、圍裙的棉麻布；`dress_b.jpg` 是先算好的影子和車線（布貼著布的地方、摺痕裡面、頭和手擋住燈的地方） |
 | `assets/t/` 的 `cookhand`、`cookfore`、`strand`、`teak`、`wall`、`back`、`brush`、`enam`、`cast`、`ledger` | 上面這些東西的貼圖：兩隻手、頭髮、木頭、牆、罐子和櫃子、金屬、琺瑯、鑄鐵、書皮。每一種都有一張顏色（`_a.webp`）和一張凹凸（`_n.jpg`） |
-| `make/` | 雕第二夜模型的 Python 程式（`pip install numpy pillow xatlas`）：`front.py` 身體和圍裙、`cap.py` 頭和帽子（這兩支會借用 `cook.py` 裡的程式，`cook.py` 不用單獨跑）、`grip.py` 握湯勺的手、`hands.py` 左手、`flesh.py` 手的皮膚、`back.py` 後面的櫃子和牆、`pot.py` 鍋子和湯勺、`book.py` 食譜本和木箱。網站用不到，要改造型時才跑，跑完會覆蓋上面那些模型和貼圖。**最後一定要再跑 `slim.mjs`**（檔案開頭寫了用法）：把看不出差別的面合併掉，檔案會少一半以上，手機才不會等太久 |
+| `make/` | 雕第二夜模型的 Python 程式（`pip install numpy scipy pillow xatlas`）：`cap.py` 頭和帽子（會借用 `cook.py` 裡的程式，`cook.py` 不用單獨跑）、`grip.py` 握湯勺的手、`hands.py` 左手、`flesh.py` 手的皮膚、`back.py` 後面的櫃子和牆、`pot.py` 鍋子和湯勺、`book.py` 食譜本和木箱。衣服另外有三支，照順序跑：`wear.py` 把毛衣和圍裙的紙樣穿到身上，讓布自己垂、自己皺（用 `drape.py`、`cloth.c` 算，要有 `gcc`，要跑幾分鐘）→ `weave.py` 布紋 → `dress.py` 厚度、車線、口袋、領子和影子。`dress.py` 讀的是 `grip.py`、`hands.py` 剛做好的手，所以要重做衣服，先跑那兩支。`front.py` 是之前那件衣服的做法，留著參考。網站用不到這些，要改造型時才跑，跑完會覆蓋上面那些模型和貼圖。**最後一定要再跑 `slim.mjs`**（檔案開頭寫了用法）：把看不出差別的面合併掉，檔案會少一半以上，手機才不會等太久 |
 | `assets/lane_*.webp`、`assets/og_lane.jpg` | 載入時的底圖；連結貼到 LINE 時的預覽圖 |
 
 本機看：`http://localhost:8000/kitchen/second.html`。

@@ -23,7 +23,9 @@ const put = (p) => v3.add(AT, quat.rot(TURN, p)), about = (n, pivot, q, at = piv
 
 export async function createCook(W, { reduced = false, onStir = () => {} } = {}) {
   // 兩隻手在門外隔著玻璃看不清楚，標題出來以後才在背景載入（more），開門前會等它
-  const part = (parts = []) => new Node({ parts, pos: [...AT], q: TURN }), [body, arm, head] = (await Promise.all(['cookf', 'cookarm', 'cookfhead'].map(W.load))).map(part), fore = part(), hand = part(); let rest = null;
+  const part = (parts = []) => new Node({ parts, pos: [...AT], q: TURN }), pic = async (u) => { for (const s of [1, 3]) try { return await W.G.loadImage(u); } catch { await new Promise((r) => setTimeout(r, s * 1000)); } return W.G.loadImage(u); }, [shade, ...models] = await Promise.all([pic('./assets/t/dress_b.jpg'), ...['cookf', 'cookarm', 'cookfhead'].map(W.load)]), [body, arm, head] = models.map(part), fore = part(), hand = part(); let rest = null;
+  W.dress = W.G.texImage(shade, { wrap: false });                                                       // 衣服的影子，用法在 room.js
+  const over = (n, base) => { const at = Node.prototype.world; n.world = () => Object.assign(at.call(n), { under: at.call(base) }); }; over(arm, body); over(fore, arm); over(hand, body);      // 袖子靠肩膀、手肘的地方跟著上一節走
   head.cast = false;                                                                              // 燈的影子只算到胸口的高度，頭的影子會在肩膀上切出一條硬線，所以不算
   let amp = 0, ear = 0, far = 0, a = 0, t = 0, dip = 0;
   // 鏡頭裡看不到的時候（看碟子、翻食譜）就不畫，手機比較不會熱

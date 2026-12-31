@@ -76,10 +76,10 @@ def ao(V,N,f,R=(.012,.03,.07,.14),lo=.35):
     return np.clip(o,lo,1)
 class Model:
     def __init__(s,hide=None): s.g=[]; s.b=bytearray(); s.hide=hide                # hide(V,N)：哪些點客人永遠看不到（背面），整塊看不到的就不存
-    def add(s,V,N,T,uv,rgb,a,tex,sss=0.):
-        """rgb：顏色（線性光，乘上貼圖），可以是一個顏色或每點一個"""
+    def add(s,V,N,T,uv,rgb,a,tex,sss=0.,L=None):
+        """rgb：顏色（線性光，乘上貼圖），可以是一個顏色或每點一個。L：每點兩個 0–1 的數（布用的：燈照得到幾成、跟著哪一節手臂走）"""
         if s.hide is not None:
-            k=s.hide(V,N); T=T[~k[T].all(1)]; m=len(V); u,i=np.unique(T,return_inverse=True); T=i.reshape(-1,3); V,N,uv,rgb,a,sss=[x[u] if np.ndim(x) and len(x)==m else x for x in(V,N,uv,rgb,a,sss)]
+            k=s.hide(V,N); T=T[~k[T].all(1)]; m=len(V); u,i=np.unique(T,return_inverse=True); T=i.reshape(-1,3); V,N,uv,rgb,a,sss,L=[x[u] if np.ndim(x) and len(x)==m else x for x in(V,N,uv,rgb,a,sss,L)]
         n=len(V); lo=V.min(0); sz=np.maximum(V.max(0)-lo,1e-5); ulo=uv.min(0); us=np.maximum(uv.max(0)-ulo,1e-5)
         def put(x):
             while len(s.b)%4: s.b.append(0)
@@ -87,6 +87,6 @@ class Model:
         P=np.round((V-lo)/sz*65535).astype('<u2'); l=np.abs(N).sum(-1,keepdims=True); q=N/np.maximum(l,1e-9); x,y,z=q.T; fx=np.where(z<0,(1-np.abs(y))*np.where(x>=0,1,-1),x); fy=np.where(z<0,(1-np.abs(x))*np.where(y>=0,1,-1),y); O=np.round(np.stack([fx,fy],-1)*32767).astype('<i2')
         U=np.round((uv-ulo)/us*65535).astype('<u2'); c=np.broadcast_to(np.array(rgb,float),(n,3)); C=np.zeros((n,4),'u1'); C[:,:3]=np.clip(np.power(np.maximum(c,1e-6),1/2.2)/2*255,0,255).round(); C[:,3]=np.clip(np.asarray(a)*255,0,255).round(); S=np.full(n,int(sss*255),'u1') if np.isscalar(sss) else np.clip(sss*255,0,255).astype('u1')
         w=2 if n<65536 else 4; I=T.astype('<u2' if w==2 else '<u4').ravel(); r=lambda v:[round(float(k),6) for k in v]
-        s.g.append(dict(tex=tex,kind='std',metal=0,glow=0,col=None,two=0,n=n,base=int(I.size),pcs=[],lo=r(lo),sz=r(sz),ulo=r(ulo),us=r(us),P=put(P),N=put(O),U=put(U),C=put(C),S=put(S),w=w,I=put(I))); print('  ',tex,n,'點',len(T),'面')
+        s.g.append(dict(tex=tex,kind='std',metal=0,glow=0,col=None,two=0,n=n,base=int(I.size),pcs=[],lo=r(lo),sz=r(sz),ulo=r(ulo),us=r(us),P=put(P),N=put(O),U=put(U),C=put(C),S=put(S),w=w,I=put(I),**({} if L is None else dict(L=put(np.round(np.clip(L,0,1)*65535).astype('<u2')))))); print('  ',tex,n,'點',len(T),'面')
     def save(s,name): j=json.dumps(dict(g=s.g,b=base64.b64encode(bytes(s.b)).decode()),separators=(',',':')); open(OUT+name+'.json','w').write(j); print(name,len(j)//1024,'KB')
 
