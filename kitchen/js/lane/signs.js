@@ -1,15 +1,11 @@
-/* 還留在網頁上畫的兩樣：樓上亮著的窗，還有販賣機掉出來的那一罐（選了哪一種心情才知道要寫什麼，字的內容在 story.js 的 signs）。
+/* 還留在網頁上畫的：販賣機掉出來的那一罐（選了哪一種心情才知道要寫什麼，字的內容在 story.js 的 signs）。
    其他印在東西上的字：門牌、海報、標籤、招牌，都印好在圖裡了（ink.js） */
 import { T } from './story.js';
-
-export const PANE = [0.003, 0.003, 0.997, 0.997];
 
 export function paintSigns(G, { HAND }) {
   const serif = '"Noto Serif TC",serif', sans = '"Noto Sans TC",sans-serif', S = T.signs, tex = {};
   const paint = (w, h, f, o) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; f(x, w, h); return G.texImage(c, { wrap: false, ...o }); };
   const text = (x, font, col, s, a, b) => { x.font = font; x.fillStyle = col; x.fillText(s, a, b); }, down = (x, font, col, s, a, b, step) => [...s].forEach((c, i) => text(x, font, col, c, a, b + i * step));
-  // 亮著的窗：兩邊的窗簾、裡面一點點東西的影子；顏色在模型上染
-  tex.pane = paint(512, 512, (x, w, h) => { const g = x.createRadialGradient(290, 170, 20, 256, 250, 380); g.addColorStop(0, '#fffaf0'); g.addColorStop(0.45, '#cfc6b8'); g.addColorStop(1, '#77706a'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(40,30,26,.40)'; x.fillRect(150, 372, 230, 12); for (const [a, b, c] of [[172, 318, 34], [214, 336, 26], [262, 300, 30], [312, 330, 40]]) x.fillRect(a, b, c, 372 - b); x.beginPath(); x.moveTo(290, 0); x.lineTo(290, 96); x.strokeStyle = 'rgba(40,30,26,.55)'; x.lineWidth = 5; x.stroke(); x.beginPath(); x.moveTo(246, 140); x.lineTo(268, 96); x.lineTo(312, 96); x.lineTo(334, 140); x.closePath(); x.fillStyle = 'rgba(60,44,36,.60)'; x.fill(); for (const [x0, x1] of [[0, 138], [392, 512]]) for (let i = x0; i < x1; i++) { const k = 0.5 + 0.5 * Math.sin((i - x0) * 0.21 + Math.sin(i * 0.05) * 1.6); x.fillStyle = `rgba(${118 + 70 * k},${104 + 62 * k},${92 + 54 * k},.94)`; x.fillRect(i, 0, 1, h); } });
   const cols = [['#7d6a8c', '#574566'], ['#3e5a78', '#263c55'], ['#6f8f54', '#4a6636'], ['#c06a4a', '#8f4229'], ['#b99a4a', '#86692a', '#7a5e22']], warm = [['#efe0c2', '#c9ad7c', '#7f6434'], ['#d6604a', '#a33d2b'], ['#f0b3ac', '#cf7f78', '#a14a45'], ['#f2b854', '#c98a2e', '#8c5a12'], ['#a5d0d4', '#639aa3', '#35707b']];      // 上排是冰的，下排是溫的。[罐身, 深一點的框, 小字（框的顏色太淡，字會看不清楚的才寫）]
   // 掉出來的那一罐：罐身攤開是一整圈，四分之一的地方是正面，四分之三的地方是背面。hot 是下面那排溫的，flip 是字反過來的那一圈
   tex.can = (i, hot, line, flip) => {

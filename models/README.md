@@ -39,7 +39,25 @@ python boxsplit.py front.json 新的.json front scallion -1.25,-0.99,-2.45 -.60,
 python leafsplit.py plants.json 新的.json                                                        # 葉子拆成左右兩半，才能往兩邊撥開
 ```
 
-撐傘的人的大衣是布料模擬出來的，要先算一次底稿 `c7.npz`（放在這個資料夾，沒有收進專案。`man.py`、`handfix.py` 和下面換帽子的工具都要用）：`python coat7.py 1 76 c7`。
+撐傘的人現在穿的大衣在 `coat/`，是照真的做衣服的步驟來的：打紙樣、車起來、讓布自己垂。從頭做一次：`bash coat/make.sh 工作資料夾`，兩三分鐘，要準備什麼寫在檔案開頭。
+
+| 想改什麼 | 改哪裡 |
+| --- | --- |
+| 袖長、衣長、開衩、領口 | `coat/draft.py`。兩隻袖子長度不一樣（`CUFFS`），一隻手垂著、一隻手彎著，袖口才會都停在手腕 |
+| 布多硬、垂多久、風多大 | `coat/make.sh` 裡 `wearit.py` 那一行：`B` 是硬度，`wind` 是迎面的風 |
+| 腰以下垂幾道波、多深 | `coat/dress.py` 的 `FLUTE`，一組是一道：從正面算幾度、往下偏多少、下襬多深（公釐）、多寬、從多高開始 |
+| 領子、後腰帶、口袋蓋、袖口、扣子、布邊的厚度 | `coat/trim_.py` |
+| 接縫、車線、顏色、縫隙的暗 | `coat/bake.py` |
+| 人字紋、毛邊那圈亮、光照進皺褶多少 | `kitchen/js/second/outside.js` 裡 `#ifdef COAT` 的那幾段 |
+
+一片布看起來會像塑膠、像一整片，通常是少了這五樣：
+- 主要的燈要從側面來。從正前方照，再深的皺褶都看不見。巷子的路燈都在人的正前方，所以大衣的那一盞往旁邊轉了 28 度，另一邊讓店裡的暖光補上。
+- 皺褶裡要暗，而且要分方向。每一點記著從哪一邊看得到外面（頂點顏色 `aC`），被擋住的那一邊，燈就照不進去。
+- 明暗的交界要軟，最暗的地方要帶一點布自己的顏色，不是黑的。
+- 沒有反光，只有邊緣一圈細細的毛。
+- 近看有布紋，遠看看不見。布紋跟著紙樣走，不是貼一張重複的圖。
+
+以前那件大衣（帽子、手、圍巾現在還是從這一版接過去的）要先算一次底稿 `c7.npz`（放在這個資料夾，沒有收進專案。`man.py`、`handfix.py` 和下面換帽子的工具都要用）：`python coat7.py 1 76 c7`。
 
 從 `man.py` 重做的話，後面還要照順序補三步（每一步都從沒補過的檔案開始，不要重複跑）：
 
@@ -140,6 +158,7 @@ python -c "from fontTools.ttLib import TTCollection as C; C('ukai/usr/share/font
 | `scarffix.py` | man | 大衣從圍巾底下穿出來的地方往裡收 |
 | `hats.py` `wear.py` | man | 撐傘的人頭上的東西：毛線帽、漁夫帽、安全帽、紮起來的頭髮，低頭看路的臉，圍巾蓋到鼻子 |
 | `carry.py` `bag.py` `bagtex.py` | man、bag | 左手勾著提把、紅白塑膠袋和一把蔥 |
+| `coat/` | coat、man | 撐傘的人現在穿的大衣，做法看上面「從頭做一次」。`man.json` 只剩兩隻手，圍巾換成貼著新大衣的位置 |
 | `coatdye.py` `level.py` | man_a | 大衣和領子換顏色，手、長褲、靴子不變；再把貼圖一塊一塊的深淺接平 |
 | `cord.py` | cord | 漁夫帽的燈芯絨（現在沒有用到） |
 | `umb.py` `drops.py` | umbrella | 透明的傘和傘布上的水珠 |
@@ -157,6 +176,7 @@ python -c "from fontTools.ttLib import TTCollection as C; C('ukai/usr/share/font
 | `warmshelf.py` | vend | 販賣機下排的暖光 |
 | `bike.py` | bike | 腳踏車 |
 | `high.py` | high | 樓上的窗、水塔、路燈、天線 |
+| `rooms.py` | rooms | 亮著的窗裡面的房間：廚房、客廳、書房、開著電視的房間、番茄後面的飯桌。牆上真的有洞，光先算好在貼圖裡，透明度記的是有多亮（燈才會亮過頭）。`bake` 後面是貼圖大小和取樣數：`rooms.py bake 2048 48` |
 | `books.py` | shopf、shopr | 書店的門面和裡面。裡面的光先算好在貼圖裡 |
 | `signs.py` `ink.py` `words.js` | ink0–ink3、vendface、book、slip0、slip1、plate22 | 所有有字的東西 |
 | `kit.py` `kit2.py` `mats.py` `trim.py` `merge.py` `rd.py` | | 共用的工具和材質 |

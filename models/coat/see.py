@@ -1,0 +1,15 @@
+"""預覽圖：see(檔名, [(點, 面, 顏色)...], 視角) —— 有主光、補光、縫隙的暗"""
+import numpy as np, ctypes, cv2, os
+_l = ctypes.CDLL(os.path.abspath('ras.so')); fp = np.ctypeslib.ndpointer(np.float32, flags='C'); ip = np.ctypeslib.ndpointer(np.int32, flags='C'); _l.ras.argtypes = [fp, fp, ip, ip, ctypes.c_int, ctypes.c_int, ctypes.c_int, fp, fp, ip]; _l.ras.restype = None
+def vnorm(P, F): n = np.zeros_like(P); a, b, c = P[F[:, 0]], P[F[:, 1]], P[F[:, 2]]; f = np.cross(b - a, c - a); [np.add.at(n, F[:, k], f) for k in range(3)]; return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+def view(objs, at, eye, size, W, H, key=(-.55, .75, .5), rim=(.8, .3, -.6)):
+    at, eye = np.array(at, float), np.array(eye, float); f = eye / np.linalg.norm(eye); r = np.cross([0, 1, 0], f); r /= np.linalg.norm(r); u = np.cross(f, r); S = 2; W2, H2 = W * S, H * S; k = H2 / size; P, N, F, I, n = [], [], [], [], 0
+    for i, (p, t, c) in enumerate(objs): t = np.asarray(t); nn = vnorm(np.asarray(p, float), t); q = np.asarray(p, float) - at; P.append(np.stack([W2 / 2 + q @ r * k, H2 / 2 - q @ u * k, -(q @ f)], 1)); N.append(nn); F.append(t + n); I.append(np.full(len(t), i)); n += len(p)
+    P, N, F, I = np.concatenate(P).astype(np.float32), np.concatenate(N).astype(np.float32), np.concatenate(F).astype(np.int32), np.concatenate(I).astype(np.int32); Z = np.zeros(W2 * H2, np.float32); NN = np.zeros(W2 * H2 * 3, np.float32); ID = np.zeros(W2 * H2, np.int32); P, N, F, I = map(np.ascontiguousarray, (P, N, F, I)); _l.ras(P, N, F, I, len(F), W2, H2, Z, NN, ID); Z = Z.reshape(H2, W2); NN = NN.reshape(H2, W2, 3); NN /= np.maximum(np.linalg.norm(NN, axis=2, keepdims=True), 1e-9); ID = ID.reshape(H2, W2); bk = (NN @ f) < 0; NN = np.where(bk[..., None], -NN, NN)
+    cam = lambda v: (lambda q: q / np.linalg.norm(q))(r * v[0] + u * v[1] + f * v[2]); kd = np.clip(NN @ cam(key), 0, 1); rd = np.clip(NN @ cam(rim), 0, 1); am = .5 + .5 * NN[..., 1]
+    ao = np.ones_like(Z)
+    for s_ in (.012, .03, .07): # 縫隙：比旁邊的平均深多少
+        m = (Z < 1e8).astype(np.float32); z = np.where(m > 0, Z, 0); sg = s_ * k; b = cv2.GaussianBlur(z, (0, 0), sg); w = cv2.GaussianBlur(m, (0, 0), sg); d = np.where(m > 0, Z - b / np.maximum(w, 1e-3), 0); ao *= 1 - .55 * np.clip(d / s_ * 1.1, 0, 1)
+    C = np.array([(20, 22, 26)] + [c for _, _, c in objs], float)[ID + 1]; li = (.16 * am[..., None] * ao[..., None] * np.array([1.0, .95, .9]) + .95 * kd[..., None] * ao[..., None] ** .5 + .20 * rd[..., None] * np.array([1.1, .9, .7])); out = np.where((ID >= 0)[..., None], 255 * ((C / 255) ** 2.2 * li * 1.25) ** (1 / 2.2), C); out[bk & (ID >= 0)] *= .55; return cv2.resize(np.clip(out, 0, 255).astype(np.uint8), (W, H), interpolation=cv2.INTER_AREA)
+BK, FR, SL, SR, BQ = (0, .06, -1), (0, .06, 1), (1, .06, .02), (-1, .06, .02), (.62, .12, -1)
+def see(fn, objs, views=(BK, BQ, FR, SR), at=(0, .88, .03), size=1.22, W=470, H=820): cv2.imwrite(fn, np.concatenate([view(objs, at, v, size, W, H) for v in views], 1), [cv2.IMWRITE_JPEG_QUALITY, 90])

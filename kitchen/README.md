@@ -198,6 +198,8 @@ python3 -m http.server 8000
 | `js/lane/street.js`、`back.js` | 22 號這一側的樣子；對面那排房子和兩頭的空巷 |
 | `js/lane/ink.js`、`inkmap.js` | 門牌、招牌、海報、紙條貼在哪裡；`inkmap.js` 是印的時候自動寫出來的，不要手改 |
 | `js/lane/signs.js`、`shape.js` | 書店的玻璃字、販賣機掉出來的那一罐；蓋房子用的小工具 |
+| `assets/m/man.json`、`coat.json` | 撐傘的人：手、褲子、圍巾、帽子；大衣自己一份 |
+| `assets/m/rooms.json` | 樓上亮著燈的那幾間房間，窗戶後面是真的有一間，走動時看得到裡面的角度在變 |
 | `assets/hall_*.webp`、`assets/og_hall.jpg` | 載入時的底圖；連結貼到 LINE 時的預覽圖 |
 
 ## 怎麼走、怎麼看

@@ -34,6 +34,13 @@ vec2 tu(vec2 u){float a=u.x*uFlp,b=floor(a);return uFlp>0.?vec2((b+1.-a+b)/uFlp,
 #define LOC(p) (p)
 #define tu(u) (u)
 #endif
+#ifdef COAT
+// 大衣：每一點都記著從哪一邊看得到外面（gV），被皺褶、手臂、圍巾擋住的那一邊，燈就照不進去。nd：呢料的毛會把光往暗的那一面帶過去一點，明暗交界是軟的
+in vec3 vB;uniform float uFace;vec4 gV=vec4(0.,0.,0.,1.);float vis(vec3 l){return clamp((gV.w+dot(gV.xyz,l)-.5)*1.6+.5,0.,1.);}float nd(float d){return pow(clamp((d+0.08)/1.08,0.,1.),1.80);}
+#else
+#define vis(l) 1.
+#define nd(d) max(d,0.)
+#endif
 vec3 h3(vec2 p){vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));a+=dot(a,a.yzx+33.33);return fract((a.xxy+a.yzz)*a.zyx);}
 vec3 edge(vec3 a,vec3 b){float c=clamp(dot(a,b),-.9999,.9999);return cross(a,b)*(acos(c)*inversesqrt(1.-c*c));}
 // 一塊長方形的光（門上的玻璃、窗），照在 P 上有幾成
@@ -57,16 +64,17 @@ vec3 inside(vec2 u,float l){return textureLod(tTI,clamp(u,.004,.996),l).rgb;}
 float rectB(vec3 P,vec3 N,vec4 r){float d=P.z-uZo;if(d<.003)return 0.;vec3 a=normalize(vec3(r.x-P.x,r.z-P.y,-d)),b=normalize(vec3(r.y-P.x,r.z-P.y,-d)),c=normalize(vec3(r.y-P.x,r.w-P.y,-d)),e=normalize(vec3(r.x-P.x,r.w-P.y,-d));return max(0.,-dot(edge(a,b)+edge(b,c)+edge(c,e)+edge(e,a),N))*.15915;}
 #endif
 // 屋裡的光照在 P 上：門、窗、門縫
-vec3 warm(vec3 P,vec3 N,vec3 V,float r,float f0,float ao,out vec3 sp){vec3 e=uGa*rect(P,N,uRa)+uGb*rect(P,N,uRb),L;vec3 b=beam(P,L);sp=b*ggx(N,V,L,r,f0);
+vec3 to(vec3 P,vec4 R,float z){return normalize(vec3(clamp(P.xy,R.xz,R.yw),z)-P);}
+vec3 warm(vec3 P,vec3 N,vec3 V,float r,float f0,float ao,out vec3 sp){vec3 e=uGa*rect(P,N,uRa)*vis(to(P,uRa,ZW))+uGb*rect(P,N,uRb)*vis(to(P,uRb,ZW)),L;vec3 b=beam(P,L);b*=vis(L);sp=b*ggx(N,V,L,r,f0);
  for(int i=0;i<2;i++){vec4 R=i==0?uRa:uRb;vec3 rf=reflect(-V,N);float d=ZW-P.z;vec2 q=rf.z>.02?P.xy+rf.xy*d/rf.z:P.xy+rf.xy*9.;vec3 T=vec3(clamp(q,R.xz,R.yw),ZW)-P;float t2=dot(T,T);T*=inversesqrt(t2);float w=(R.y-R.x)*(R.w-R.z)*max(T.z,0.)/(t2+.05);float rr=clamp(r+.30/sqrt(t2+.2),.05,1.);sp+=(i==0?uGa:uGb)*w*ggx(N,V,T,rr,f0)*step(.003,d);}
 
 #ifdef HALL
- for(int i=0;i<3;i++){vec4 R=uRs[i];if(abs(P.x-(R.x+R.y)*.5)>5.5)continue;float d=ZW-P.z,cl=smoothstep(.10,.55,d);e+=uGs[i]*rect(P,N,R)*cl;vec3 rf=reflect(-V,N);vec2 q=rf.z>.02?P.xy+rf.xy*d/rf.z:P.xy+rf.xy*9.;vec3 T=vec3(clamp(q,R.xz,R.yw),ZW)-P;float t2=dot(T,T);T*=inversesqrt(t2);float w=(R.y-R.x)*(R.w-R.z)*max(T.z,0.)/(t2+.05);sp+=uGs[i]*w*ggx(N,V,T,clamp(r+.30/sqrt(t2+.2),.05,1.),f0)*cl;}
- if(abs(P.x-(uRo.x+uRo.y)*.5)<6.){float d=P.z-uZo;e+=uGo*rectB(P,N,uRo);vec3 rf=reflect(-V,N);vec2 q=rf.z<-.02?P.xy-rf.xy*d/rf.z:P.xy+rf.xy*9.;vec3 T=vec3(clamp(q,uRo.xz,uRo.yw),uZo)-P;float t2=dot(T,T);T*=inversesqrt(t2);float w=(uRo.y-uRo.x)*(uRo.w-uRo.z)*max(-T.z,0.)/(t2+.05);sp+=uGo*w*ggx(N,V,T,clamp(r+.30/sqrt(t2+.2),.05,1.),f0)*step(.003,d);}
+ for(int i=0;i<3;i++){vec4 R=uRs[i];if(abs(P.x-(R.x+R.y)*.5)>5.5)continue;float d=ZW-P.z,cl=smoothstep(.10,.55,d);e+=uGs[i]*rect(P,N,R)*cl*vis(to(P,R,ZW));vec3 rf=reflect(-V,N);vec2 q=rf.z>.02?P.xy+rf.xy*d/rf.z:P.xy+rf.xy*9.;vec3 T=vec3(clamp(q,R.xz,R.yw),ZW)-P;float t2=dot(T,T);T*=inversesqrt(t2);float w=(R.y-R.x)*(R.w-R.z)*max(T.z,0.)/(t2+.05);sp+=uGs[i]*w*ggx(N,V,T,clamp(r+.30/sqrt(t2+.2),.05,1.),f0)*cl;}
+ if(abs(P.x-(uRo.x+uRo.y)*.5)<6.){float d=P.z-uZo;e+=uGo*rectB(P,N,uRo)*vis(to(P,uRo,uZo));vec3 rf=reflect(-V,N);vec2 q=rf.z<-.02?P.xy-rf.xy*d/rf.z:P.xy+rf.xy*9.;vec3 T=vec3(clamp(q,uRo.xz,uRo.yw),uZo)-P;float t2=dot(T,T);T*=inversesqrt(t2);float w=(uRo.y-uRo.x)*(uRo.w-uRo.z)*max(-T.z,0.)/(t2+.05);sp+=uGo*w*ggx(N,V,T,clamp(r+.30/sqrt(t2+.2),.05,1.),f0)*step(.003,d);}
  // 小燈：0、1、5 釘在牆上（後門、布告欄、米行），中間三盞會動（電話亭、手邊的光、巷口）。w=1 是有燈罩的，只照下面。6 是書店的燈箱，一整條的，布篷底下照不到
- for(int i=0;i<7;i++){vec3 l=uLb[i].xyz-P;if(i>1&&i<5)l.x-=gO;if(i==6)l.x-=clamp(l.x,-.74,.74);float d2=dot(l,l);if(d2>(i!=4?34.:520.)||uLbC[i].g<.0005)continue;l*=inversesqrt(d2);vec3 k=uLbC[i]*mix(1.,smoothstep(.10,.70,l.y),uLb[i].w)/max(d2,.05);if(i==6){float d=ZW-P.z;k*=d<.64?smoothstep(-.07,-.035,P.y-1.60+.44*d):smoothstep(-.10,.25,P.y-1.33+(d-.62)*1.1);}e+=k*max(dot(N,l),0.);sp+=k*ggx(N,V,l,max(r,.12),f0);}
+ for(int i=0;i<7;i++){vec3 l=uLb[i].xyz-P;if(i>1&&i<5)l.x-=gO;if(i==6)l.x-=clamp(l.x,-.74,.74);float d2=dot(l,l);if(d2>(i!=4?34.:520.)||uLbC[i].g<.0005)continue;l*=inversesqrt(d2);vec3 k=uLbC[i]*mix(1.,smoothstep(.10,.70,l.y),uLb[i].w)/max(d2,.05);if(i==6){float d=ZW-P.z;k*=d<.64?smoothstep(-.07,-.035,P.y-1.60+.44*d):smoothstep(-.10,.25,P.y-1.33+(d-.62)*1.1);}k*=vis(l);e+=k*nd(dot(N,l));sp+=k*ggx(N,V,l,max(r,.12),f0);}
 #endif
- sp*=ao;return e*ao+b*max(dot(N,L),0.);}
+ sp*=ao;return e*ao+b*nd(dot(N,L));}
 `;
 
 export const COVER = [3.12, -3.34];                                                   // 大廳的人孔蓋在哪裡（x、z）
@@ -118,9 +126,22 @@ void main(){
  if(uBk>2.5&&uFlp>.5)uv.x=2.*vL.x-uv.x;                                              // 字反過來：每一張圖從自己的正中間翻
 #endif
  vec4 ta=texture(tA,uv);alb=ta.rgb*pow(C.rgb*2.,vec3(2.2))*.62;mt=uMetal;
+#ifdef COAT
+ /* 呢料：貼圖攤開就是紙樣，所以 uv 乘上貼圖的寬就是公尺。人字紋一條 1.15 公分，裡面的斜紋三毫米一道；遠了就看不見，慢慢收掉。w 是呢料（1）還是扣子（0），翻到裡面是深色的裡布。
+    裡外看面的順序，不看法線：走路的時候布會扭，兩片交界的地方法線會偏很多。地上的倒影是翻過來畫的，順序相反，所以要靠 uFace */
+ vec3 nr=texture(tN,uv).rgb;float w=smoothstep(.60,.80,nr.b),in_=gl_FrontFacing==(uFace>0.)?0.:1.,weave=0.;gV=vec4(vB,C.a);alb=ta.rgb*vec3(1.30,1.12,0.97);ao=ta.a*(.30+.70*ta.a);
+ {vec2 q=uv*COAT;float s=q.x/.0115,k=floor(s),h=mod(k,2.)*2.-1.,t=abs(fract((q.y+h*q.x)/.0031)-.5)*2.,f=smoothstep(.0017,.0006,px),g=smoothstep(.0060,.0022,px);vec3 a=texture(tNo,q*6.3).rgb,b=texture(tNo,q.yx*31.+.3).rgb,d=texture(tNo,q*1.1+.7).rgb;
+  weave=(t-.5)*f;alb*=mix(1.,(1.+.34*weave+.045*h*g)*(1.+.12*(a.g-.5)*g+.42*(b.r-.5)*f)*(1.+.05*(d.b-.5)),w);alb=mix(alb,vec3(dot(alb,vec3(.33)))*1.25,.30*w*smoothstep(.60,.78,b.g)*f);}
+ if(in_>.5){if(vS>.8)discard;                                                       // 背後還有一層布的地方，背面不畫：走路時兩層會互相穿過去
+  alb=vec3(.0105,.0100,.0125);ao*=.55;w=0.;nr.b=.45;}
+#endif
  if(uBk>2.5){A=ta.a*(1.-uOff);if(A<.02)discard;alb=ta.rgb*pow(C.rgb,vec3(2.2))*.80;gw=step(.75,vS);mt=gw>.5?0.:min(1.,vS*2.125);if(dot(vN,V)<0.&&mt+gw<.01)alb=mix(vec3(.50,.46,.38),alb,.14);}      // 紙的背面：只透過來一點點
+ 
+#ifndef COAT
  else if(uBk>.5){ao*=ta.a;alb*=1.6;mt=vS;if(uBk>1.5)tr=.42;}
- vec3 nr=texture(tN,uv).rgb;vec3 p1=dFdx(P),p2=dFdy(P);vec2 t1=dFdx(uv),t2=dFdy(uv);vec3 c2=cross(p2,N),c1=cross(N,p1),T=c2*t1.x+c1*t2.x,B=c2*t1.y+c1*t2.y;float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));vec2 mm=(nr.xy*2.-1.)*uNS;
+ vec3 nr=texture(tN,uv).rgb;
+#endif
+ vec3 p1=dFdx(P),p2=dFdy(P);vec2 t1=dFdx(uv),t2=dFdy(uv);vec3 c2=cross(p2,N),c1=cross(N,p1),T=c2*t1.x+c1*t2.x,B=c2*t1.y+c1*t2.y;float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));vec2 mm=(nr.xy*2.-1.)*uNS;
 #ifdef FINE
  // 靠近看：烘好的貼圖放大就糊了，補一層零點幾毫米的紋路（顏色、粗糙、凹凸）。照東西自己的座標貼，東西動了也跟著走；離遠了就不算
  float fk=uBk>.5&&uBk<1.5?smoothstep(.0021,.0007,px):0.;
@@ -170,14 +191,13 @@ void main(){
   float tp=smoothstep(-.55,.55,d/max(max(fw.x*abs(g.x),fw.y*abs(g.y)),2e-4));tp=b>.128?1.:tp;N=normalize(mix(Ni,normalize(Nt),tp));alb=mix(ai,at,tp);r=mix(ri,rt,tp);f0=mix(fi,ft,tp);float oo=mix(oi,ot,tp);
   // 遠的時候一格一格看不清楚：用平均的深淺，才不會閃成虛線
   float hv=b>.128?0.:.36;N=normalize(mix(N,vec3((k.x-.5)*.05,1.,(k.y-.5)*.05),lod));alb=mix(alb,at*(1.-hv*.9),lod);r=mix(r,.52,lod);f0=mix(f0,.20-hv*.42,lod);ao*=mix(oo,1.-hv*1.05,lod);vec3 dn=fwidth(N);r=min(1.,sqrt(r*r+min(.16,.30*dot(dn,dn))));}
- else if(m==13)alb=pow(texture(tP,tu(vU)).rgb*C.rgb,vec3(2.2))*.7;
  else if(m==16){r=vL.x;mt=1.-vL.y;f0=mix(.04,.5,mt);}                                  // 不用貼圖的東西：顏色、粗糙、金屬都記在頂點上
  else if(m==18){ // 印在麻布上的字：只有墨留在線頭上，其他地方看到的是袋子
   vec4 t=texture(tK,tu(vU));vec2 q=vU*vec2(420.,538.)*6.2832,fw=fwidth(q);float k=clamp((t.r-t.g-.03)*7.,0.,1.),we=.5+.5*cos(q.x)*cos(q.y)*(1.-smoothstep(1.,2.6,max(fw.x,fw.y)));if(k<.30+.34*we)discard;alb=t.rgb*vec3(1.1,.95,.90);r=.88;f0=.02;}
  else if(m==17){float s=abs(fract(vU.y/.0036)-.5)*2.;s=mix(s,.5,smoothstep(.0012,.0032,px));ao*=.35+.65*smoothstep(1.,.62,s);r=.30;mt=1.;f0=.5;}      // 一節一節的鎧裝線
  {vec3 dn=fwidth(N);float d2=dot(dn,dn);if(m==16||m==17){r=min(1.,sqrt(r*r+min(.20,.40*d2)));dw=min(.7,.6*sqrt(d2));}}      // 傘骨、鐵絲：同上
  if(m==5&&N0.z>0.)N.z=-N.z;
- if(m==0||m==14)ao*=touch(P,N0.z>0.?2:1);if(m==10||m==11||m==13)rf=0.;
+ if(m==0||m==14)ao*=touch(P,N0.z>0.?2:1);if(m==10||m==11)rf=0.;
 #endif
 #endif
  vec3 c;
@@ -247,6 +267,14 @@ void main(){
  }
  else
 #endif
+#ifdef COAT
+ /* 呢料的光：皺褶裡的暗會帶一點布自己的顏色（光在裡面彈了好幾次）；毛站在邊緣，逆光的時候一圈細細的亮；沒有塑膠一樣的反光。
+     路燈在巷子正中間，幾乎都從人的正前方或正後方來，照在布上看不出垂下來的波浪，所以往旁邊轉 28 度再照（拍片的人也把主燈放在側面）。只有大衣這樣 */
+ {vec3 sp,L,am=uSky*(.55+.45*N.y)+around(P,N,1.)*.42,a3=min(alb*1.5,.9),ab=ao/(1.-a3*(1.-ao)),e=warm(P,N,V,r,f0,ao,sp)*1.40,st=street(P,L)*1.42;L.xz=mat2(0.883,-0.469,0.469,0.883)*L.xz;st*=vis(L);float nl=dot(N,L),nv=max(dot(N,V),0.),fz=pow(1.-max(nv,abs(dot(normalize(vN),V))),3.)*w;   // 接縫的斜面不算邊緣：不然縫線會變成一條亮線
+  
+  c=alb*(am*ab+st*nd(nl)+e)+(sp+st*ggx(N,V,L,r,f0)*ao)*mix(.9,.28,w)+mix(alb,vec3(.42,.44,.46),.22)*fz*(am*ab*1.3+st*(.18+.82*nd(nl+.45))+e*1.00)*.85;
+  if(w<.5&&in_<.5)c+=around(P,reflect(-V,N),r)*(.04+.96*pow(1.-nv,5.))*ao;}
+#else
  {vec3 sp,L;vec3 e=warm(P,N,V,r,f0,ao,sp);vec3 st=street(P,L);float nl=dot(N,L);vec3 sc=mix(vec3(1.),min(alb*1.7,1.),mt),da=alb*(1.-mt*mix(.92,.62,smoothstep(.18,.42,r)));c=da*(uSky*(.55+.45*N.y)*ao+st*max(nl,0.)+e)+(sp+st*ggx(N,V,L,r,f0)*ao)*sc;
 #ifdef HALL
   if(rf>0.&&r<.72){float nv=min(1.,max(dot(N,V),0.)+dw),q=pow(1.-nv,5.);vec3 f3=mix(vec3(.04),alb,mt);f3+=(max(vec3(1.-r),f3)-f3)*q;c+=around(P,reflect(-V,N),r)*f3*ao*rf*smoothstep(.72,.45,r);}
@@ -257,11 +285,12 @@ void main(){
   if(tr>0.){vec3 s2;c+=alb*tr*(warm(P,-N,V,1.,0.,ao,s2)+st*max(-nl,0.))*1.3;}
   // 牆上那一圈：台階和濕地反射回去的暖光
   vec2 dd=(P.xy-vec2(.06,-.55))*vec2(1.,.72);c+=alb*uGa*.050*exp(-dot(dd,dd)*1.6)*ao*max(0.,-N.z)+alb*uGa*.09*exp(-dot(dd,dd)*2.)*ao*max(0.,-N.y);}
+#endif
 
 #ifdef HALL
  float fg=exp(-max(0.,length(vW-uEye)-5.5)*uMist.w);c=mix(uMist.rgb,c,fg);if(uLbC[4].g>.0005)c+=dawnAt(vW)*.55*exp(-abs(vW.x-uLb[4].x)*.80);   // 離光越近，霧越亮
 #ifndef TEX
- if(m==11){c=vec3(0.);em=alb*2.4*mix(.20,1.,fg)*uOn;}else if(m==13){em=pow(texture(tP,tu(vU)).rgb*C.rgb,vec3(2.2))*.42*mix(.20,1.,fg)*uOn;}if((vW.x-uLb[4].x)*(uEye.x-uLb[4].x)<0.)em*=1.-min(uLbC[4].g*.16,.96);   // 光的後面，燈看不見了
+ if(m==11){c=vec3(0.);em=alb*2.4*mix(.20,1.,fg)*uOn;}if((vW.x-uLb[4].x)*(uEye.x-uLb[4].x)<0.)em*=1.-min(uLbC[4].g*.16,.96);   // 光的後面，燈看不見了
 #endif
 #endif
  o=vec4(clamp(c+em,0.,64.),coc(vW));
@@ -407,7 +436,7 @@ function build(G, hall) {
   let s = new Shape(); const W0 = [1, 1, 1], CON = [0.60, 0.59, 0.56], WOOD = [0.36, 0.29, 0.235];
   // 牆：門洞、窗洞、鐵捲門以外的地方
   const X0 = hall ? hall.X0 : -7, X1 = hall ? hall.X1 : 7, own = (k) => (hall ? hall.own(k) : s), [dx0, dx1, , dy1] = HOLE, [wx0, wx1, wy0, wy1] = WIN, [sx0, sx1, , sy1] = SHUT;
-  for (const [a, b, c, d] of [[X0, wx0, GY, TOP], [wx0, wx1, GY, wy0], [wx0, wx1, wy1, TOP], [wx1, dx0, GY, TOP], [dx0, dx1, dy1, TOP], [dx1, sx0, GY, TOP], [sx0, sx1, sy1, TOP], ...(hall ? hall.walls(sx1, X1) : [[sx1, X1, GY, TOP]])]) if (!hall || a !== X0) s.wall(a, b, c, d, ZW, W0, 0);
+  for (const [a, b, c, d] of [[X0, wx0, GY, TOP], [wx0, wx1, GY, wy0], [wx0, wx1, wy1, TOP], [wx1, dx0, GY, TOP], [dx0, dx1, dy1, TOP], [dx1, sx0, GY, TOP], [sx0, sx1, sy1, TOP], ...(hall ? hall.walls(sx1, X1) : [[sx1, X1, GY, TOP]])].filter((r) => !hall || r[0] !== X0).flatMap((r) => (hall ? hall.holes(r) : [r]))) s.wall(a, b, c, d, ZW, W0, 0);
   // 地
   if (!hall) s.quad([X0, GY, ZW], [X1, GY, ZW], [X1, GY, -10], [X0, GY, -10], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], W0, 1);
   // 鐵捲門（往裡面縮一點）。框、底桿、落水管、花盆是模型（front）
