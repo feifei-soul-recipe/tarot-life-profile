@@ -38,6 +38,8 @@
 .on-title #walk, .has-panel #walk, .has-offer #walk, .lane.close #walk { opacity: 0; pointer-events: none; }
 .lane:not(.on-title):not(.has-panel) .stage { padding-bottom: calc(env(safe-area-inset-bottom) + 88px); }
 .bag { width: auto; min-width: 46px; padding: 0 14px; border-radius: 999px; font: 500 15px/1 var(--sans); font-variant-numeric: tabular-nums; }
+/* 手機橫放，多了全螢幕那一顆：材料的那一格排左邊，三顆圓的直排在最右邊，才不會碰到轉身的箭頭 */
+@media (max-height: 480px) { .lane .tools.wide { display: grid; } .lane .tools.wide > .ic { grid-column: 2; } .lane .tools.wide > .bag { grid-area: 1 / 1; } }
 /* 手機倒過來拿的時候，字也倒過來，才讀得到 */
 .upside #say { transform: rotate(180deg); }
 .aside #say { position: absolute; inset: 0; align-items: center; transform: rotate(var(--aside)); }
