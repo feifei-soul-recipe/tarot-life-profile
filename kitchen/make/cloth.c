@@ -48,6 +48,7 @@ static void nearby(int n, const F *x, F R, const int *exs, const int *exj, int *
 void step(int n, F *x, F *v, const F *w, const F *thk, const int *lay,
           int nc, const int *ci, const int *cj, const F *cl, const F *ck, const F *cc, int ng, const int *gs,
           int nb, const int *bi, const F *bc, int nbg, const int *bs,
+          int nq, const int *qi, const F *qk, const F *qa, const F *qe, int nqg, const int *qs,
           const Grid *body, const F *off, int ncap, const Cap *c0, const Cap *c1, const int *capmask,
           int nex, const int *exs, const int *exj,
           const F *grav, const F *gf, F damp, F mu, F mus, int sub, F dt, int selfc) {
@@ -70,6 +71,11 @@ void step(int n, F *x, F *v, const F *w, const F *thk, const int *lay,
     for (int g = 0; g < nbg; g++) {
       #pragma omp parallel for
       for (int c = bs[g]; c < bs[g + 1]; c++) { int i = bi[c * 3], j = bi[c * 3 + 1], k_ = bi[c * 3 + 2]; F wi = w[i], wj = w[j], wk = w[k_], W = wi + 4 * wj + wk; if (W <= 0) continue; F q = 1.f / (W + bc[c] / (h * h)); for (int k = 0; k < 3; k++) { F e = (x[i * 3 + k] - 2 * x[j * 3 + k] + x[k_ * 3 + k]) * q; x[i * 3 + k] -= wi * e; x[j * 3 + k] += 2 * wj * e; x[k_ * 3 + k] -= wk * e; } }
+    }
+    /* 兩個三角形之間的彎折：四顆點、四個係數；qe 是布記得的彎度（燙過、戴久了的形狀），0 就是平的 */
+    for (int g = 0; g < nqg; g++) {
+      #pragma omp parallel for
+      for (int c = qs[g]; c < qs[g + 1]; c++) { const int *q = qi + c * 4; const F *k = qk + c * 4; F W = 0, e[3] = {-qe[c * 3], -qe[c * 3 + 1], -qe[c * 3 + 2]}; for (int a = 0; a < 4; a++) { W += w[q[a]] * k[a] * k[a]; for (int b = 0; b < 3; b++) e[b] += k[a] * x[q[a] * 3 + b]; } if (W <= 0) continue; F s_ = 1.f / (W + qa[c] / (h * h)); for (int a = 0; a < 4; a++) for (int b = 0; b < 3; b++) x[q[a] * 3 + b] -= w[q[a]] * k[a] * e[b] * s_; }
     }
     /* 布和布 */
     if (selfc) {
@@ -101,6 +107,9 @@ int color3(int n, int nb, const int *bi, int *col) {
   unsigned long long *m = calloc(n, 8); int mx = 0; for (int c = 0; c < nb; c++) { unsigned long long u = m[bi[c * 3]] | m[bi[c * 3 + 1]] | m[bi[c * 3 + 2]]; int k = 0; while (k < 63 && (u >> k & 1)) k++; col[c] = k; for (int e = 0; e < 3; e++) m[bi[c * 3 + e]] |= 1ull << k; if (k + 1 > mx) mx = k + 1; } free(m); return mx;
 }
 
+int color4(int n, int nq, const int *qi, int *col) {
+  unsigned long long *m = calloc(n, 8); int mx = 0; for (int c = 0; c < nq; c++) { unsigned long long u = 0; for (int a = 0; a < 4; a++) u |= m[qi[c * 4 + a]]; int k = 0; while (k < 63 && (u >> k & 1)) k++; col[c] = k; for (int a = 0; a < 4; a++) m[qi[c * 4 + a]] |= 1ull << k; if (k + 1 > mx) mx = k + 1; } free(m); return mx;
+}
 /* 光線打不打得到：用三角形的格子，算「四周被擋住多少」和「燈照不照得到」 */
 typedef struct { F lo[3], h; int n[3]; int *st, *it; const F *V; const int *T; } TG;
 static int hit(const TG *g, const F *o, const F *d, F mx) {

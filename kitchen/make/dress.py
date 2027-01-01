@@ -171,10 +171,7 @@ def unfold(V,F):
     """羅紋是捲起來的一圈，攤成平的"""
     import xatlas; a=xatlas.Atlas(); a.add_mesh(V.astype('f4')*100,F.astype('u4')); c=xatlas.ChartOptions(); c.max_cost=4.; o=xatlas.PackOptions(); o.texels_per_unit=12.; o.padding=3; o.bilinear=True; a.generate(c,o); m,i,u=a.get_mesh(0); return m.astype(int),i.astype(int),u*np.array((a.width,a.height))/12/100
 for k in old: g=old[k][1]; m_,t_,at_=unfold(g['V'],g['T']); piece(k,'wool',g['V'][m_],g['N'][m_],t_,g['U'][m_]*.085/TW,F_(g['C'][m_][:,:3])*WOOL/np.array((.150,.170,.135)),1.,.10,1.,at_); ALL_[-1].update(keep=1,g=1)
-def bare(src,dst):
-    """頭的模型：以前領子兩側露出來的那兩小片脖子拿掉（裡面有上面做的脖子了），臉、頭髮、帽子不動。已經拿掉過的，再跑一次也一樣"""
-    g=D.unpack(src)[3]; c=g['V'][g['T']]; stay=~((c[...,1].max(1)<.53)&(np.abs(c[...,0]).max(1)<.06)); j=json.load(open(src)); a=bytearray(base64.b64decode(j['b'])); q=j['g'][3]; o=q['I'][0]; t=g['T'][stay].astype('<u2' if q['w']==2 else '<u4').tobytes(); a[o:o+len(t)]=t; q['I'][1]=q['base']=int(stay.sum())*3; j['b']=base64.b64encode(bytes(a)).decode(); open(dst,'w').write(json.dumps(j,separators=(',',':'))); print('頭：拿掉',int((~stay).sum()),'面')
-bare(HANDS+'cookfhead.json',OUT+'cookfhead.json'); head=D.bowed(OUT+'cookfhead.json')
+head=D.bowed(HANDS+'cookfhead.json')                                                                     # 頭（cap.py 做的）只用來擋光，不會改到它
 
 # ==================== 看不到的不存，再把影子算好 ====================
 def stack(ps):

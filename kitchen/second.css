@@ -288,7 +288,9 @@
 @media (max-width: 350px) {
   .tag b { font-size: 15px; }
   .order h2 { font-size: 24px; }
-  .order header { gap: 12px; }
+  .order header { justify-content: flex-start; gap: 8px; }          /* 桌號靠左、排緊一點，才不會碰到右上角的按鈕 */
+  .order .table { gap: 5px; }
+  .order .table b { padding-inline: 7px; }
   .ymd { gap: 8px; }
   .ymd label { gap: 3px; }
   .ymd select { padding-right: 13px; font-size: 20px; }

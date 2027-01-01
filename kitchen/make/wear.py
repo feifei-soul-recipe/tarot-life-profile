@@ -12,11 +12,11 @@ SLIM=.012                                                                       
 def bodyf(p): return torso0(p)[0]+SLIM
 MOD=os.environ.get('MODELS') or os.path.join(HERE,'../assets/m/')
 def chin():
-    """低著頭的時候（和點頭的時候）下巴、脖子在哪裡：領子要讓開"""
+    """低著頭的時候（和點頭的時候）下巴、口罩、脖子在哪裡：領子要讓開"""
     from scipy.spatial import cKDTree
     Q,K=[],[]
     for nod in(0,1):
-        for g in D.bowed(MOD+'cookfhead.json',nod)[2:3]:
+        for g in [g for g in D.bowed(MOD+'cookfhead.json',nod) if g['tex'] in('skin','mask')]:
             t=g['T']; w=np.array([(a,b,1-a-b) for a in np.linspace(0,1,6) for b in np.linspace(0,1-a,6)]); Q.append(np.einsum('kj,ijl->ikl',w,g['V'][t]).reshape(-1,3)); K.append(np.einsum('kj,ijl->ikl',w,g['N'][t]).reshape(-1,3))
     Ts=[(cKDTree(q),q,k) for q,k in zip(Q,K)]
     def f(p):
