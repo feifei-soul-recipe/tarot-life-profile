@@ -191,7 +191,7 @@ document.getElementById('genBtn').addEventListener('click', async function(){
   showStatus('ok', '寫入資料庫中…');
 
   try{
-    const res = await fetch(`${SOUL_RECIPE_SUPABASE_URL}/rest/v1/rpc/create_access_token`, {
+    const res = await fetch(`${SOUL_RECIPE_SUPABASE_URL}/rest/v1/rpc/create_access_link`, {
       method: 'POST',
       headers: {
         'apikey': SOUL_RECIPE_SUPABASE_ANON_KEY,
@@ -201,7 +201,8 @@ document.getElementById('genBtn').addEventListener('click', async function(){
       body: JSON.stringify({
         input_token: token,
         input_display_name: displayName || null,
-        input_admin_key: adminKey
+        input_admin_key: adminKey,
+        input_tier: selectedTier
       })
     });
     if(!res.ok){
