@@ -121,9 +121,10 @@ export function createNight(W, ui, snd, { reduced = false, onAct = () => {} } = 
   }
   async function unsaidScene() {
     await stoveScene(); shoot('chest', 2.4); await wait(1.5); snd.drawer(0.5, 0.8); drawer(0.105, 0.9); await say(T.unsaidAsk[0]);
-    // 句子來自隱藏牌（voice）；抽屜裡的食材（guest）先挑桌上沒有的，每一張隱藏牌都已經在桌上，才會重複
-    const off = S.hid.filter((n) => !S.six.includes(n)), from = off.length > 1 ? off : S.hid, r = await ui.unsaid(T.unsaidAsk[1], from.map((n) => ({ v: n, label: CARDS[n].unsaid })));
-    if (r.text) Object.assign(S, { own: true, line: r.text, voice: null, guest: off[0] ?? S.hid[0] }); else Object.assign(S, { line: CARDS[r].unsaid, voice: r, guest: off.includes(r) ? r : off[0] ?? r });
+    // 固定三句（voice）：隱藏牌的都放；不夠三句，從桌上那六樣補，放得最多的先。抽屜裡的食材（guest）一定是隱藏牌，先挑桌上沒有的，每一張都已經在桌上，才會重複
+    const off = S.hid.filter((n) => !S.six.includes(n)), many = (n) => S.six.filter((x) => x === n).length, three = [...new Set([...S.hid, ...[...S.six].sort((x, y) => many(y) - many(x))])].slice(0, 3);
+    const r = await ui.unsaid(T.unsaidAsk[1], three.map((n) => ({ v: n, label: CARDS[n].unsaid })));
+    if (r.text) Object.assign(S, { own: true, line: r.text, voice: null, guest: off[0] ?? S.hid[0] }); else Object.assign(S, { line: CARDS[r].unsaid, voice: r, guest: off.includes(r) ? r : off[0] ?? (S.hid.includes(r) ? r : S.hid[0]) });
     await ui.busy(W.paintSlip(S.line, HAND)); const s = nodes.slip, V = SHOTS.drawer, ny = tall() ? 0.30 : 0.24; let D = tall() ? 0.46 : 0.36; while (W.place(0, ny, D, V)[1] > 0.45) D += 0.01;   // 手機越長，鏡頭越高；紙條要留在燈光照得到的高度
     const eye = W.place(0, ny, D, V); s.on = true; s.parent = null; s.pos = W.place(0.2, -2.1, tall() ? D : D * 0.6); s.q = W.facing(-22); shoot('drawer', 1.5); snd.paper(1); W.focusOn(eye, 5); to(s, 'q', W.facing(-3, V), 1.5); await to(s, 'pos', eye, 1.5, ease.out);
     say(T.drawerLock[0], { stay: true }); await wait(reduced ? 2.6 : 2.3); snd.paper(0.7); W.focusOn(V.focus, 3); to(s, 'q', quat.euler(4, 25, 2), 1.3); await to(s, 'pos', [-0.372, 0.150, -0.010], 1.3); await wait(0.15); snd.paper(0.5);
