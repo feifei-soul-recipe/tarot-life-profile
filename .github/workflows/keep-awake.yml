@@ -1,0 +1,29 @@
+# 每天去問後台幾次，讓它一直開著，客人的專屬連結才打得開。
+# 問的是一組不存在的連結，不會動到任何資料。跑的結果在專案的 Actions 那一頁看得到。
+name: 讓後台一直開著
+on:
+  schedule:
+    - cron: '17 1,7,13,19 * * *'
+  workflow_dispatch:
+  push:                                  # 改這個檔的時候也跑一次，確認沒有寫壞
+    branches: [main]
+    paths: ['.github/workflows/keep-awake.yml']
+permissions: {}
+jobs:
+  knock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: 問後台幾次
+        run: |
+          set -eu
+          conf=$(curl -fsS -m 30 --retry 4 --retry-all-errors --retry-delay 15 https://feifei-soul-recipe.github.io/tarot-life-profile/supabase-config.js)
+          url=$(printf '%s' "$conf" | grep -o 'https://[a-z0-9]*\.supabase\.co' | head -n 1)
+          key=$(printf '%s' "$conf" | grep -o 'sb_publishable_[A-Za-z0-9_-]*' | head -n 1)
+          for i in 1 2 3; do
+            curl -fsS -m 30 --retry 4 --retry-all-errors --retry-delay 15 -X POST "$url/rest/v1/rpc/check_access_token" \
+              -H "apikey: $key" -H "Authorization: Bearer $key" -H 'Content-Type: application/json' \
+              -d '{"input_token":"just-checking"}' | grep '"valid"'
+            sleep 3
+          done
+          echo "後台開著"
