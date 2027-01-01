@@ -17,8 +17,8 @@
 
 ## 第一次設定
 
-1. **資料表**：Supabase → SQL Editor，貼上 `migrations` 那份，按 Run。可以重複執行。
-2. **後台程式**：Edge Functions → 新增 `kitchen-pay`，四個檔案（`index.ts`、`facts.js`、`letter.js`、`mail.ts`）都放進去，把 **Verify JWT 關掉**（PAYUNi 來通知的時候不會帶登入資料）。
+1. **資料表**（2027 年 1 月已裝好）：Supabase → SQL Editor，貼上 `migrations` 那份，按 Run。可以重複執行。
+2. **後台程式**（2027 年 1 月已裝好）：Edge Functions → 新增 `kitchen-pay`，四個檔案（`index.ts`、`facts.js`、`letter.js`、`mail.ts`）都放進去，把 **Verify JWT 關掉**（PAYUNi 來通知的時候不會帶登入資料）。這四個檔案以後有改，要再放上去一次才會生效。
 3. **金鑰**：Edge Functions → Secrets，新增下面三個。金鑰只放在這裡，不要寫進檔案、不要貼到聊天裡。
 
    | 名稱 | 填什麼 |
@@ -27,7 +27,7 @@
    | `PAYUNI_HASH_KEY` | Hash Key（32 個字） |
    | `PAYUNI_HASH_IV` | Hash IV（16 個字） |
 
-4. **專屬指令全文**：放進 `kitchen.prompts`，`plan` 是 `A`（完整版 888）和 `B`（完整版＋小菲助理 1,980）。這是付費內容，不放在這個公開的專案裡。
+4. **專屬指令全文**（2027 年 1 月已放好）：放進 `kitchen.prompts`，`plan` 是 `A`（完整版 888）和 `B`（完整版＋小菲助理 1,980）。這是付費內容，不放在這個公開的專案裡。
 5. **寄信**（可以晚一點再做；沒做的話，指令頁不會出現信箱那一格，其他都照常）：
    1. 選一個要用來寄信的 Gmail，客人會看到是這個信箱寄的。
    2. 到這個 Google 帳號的「安全性」，打開**兩步驟驗證**，再建立一組**應用程式密碼**（16 個字，只會出現一次）。
