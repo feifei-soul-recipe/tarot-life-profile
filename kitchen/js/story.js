@@ -97,6 +97,12 @@ export const T = {
   truth: '原來你在外面，站了這麼久。',
   turn: ['你剛才對他說的那句話，', '現在，換你聽。'],
   last: '趁熱。',
+  // 總結的那張紙。part：佔這一鍋的多少；only：只放了一樣；most：放得最多的（可能不只一樣）；even：桌上拿的都放得一樣多；all：連最後那一樣也一樣多；late：抽屜裡拿出來的那一樣
+  recap: {
+    title: '今晚這一鍋', num: '零一兩三', again: (f) => `另一份${f}`, final: '最後那一樣', part: (n) => `${n}%`,
+    only: (f) => `桌上那六樣，你只放了${f}。`, most: (a) => `你放得最多的，是${a}。`, and: '和', even: (n) => `從桌上拿的那${n}樣，你放得一樣多。`, all: '每一樣，你都放得一樣多。',
+    late: (f) => `最晚才拿出來的，是${f}。`, lateSame: (f) => `最晚才拿出來的，也是${f}。`,
+  },
 
   shareTitle: '換你，去敲一個人的門。',
   shareAsk: '選一句話，留在他的門口',
@@ -125,6 +131,7 @@ export const T = {
     autoOn: '字幕：自動往下', autoOff: '字幕：點一下才往下',
     restart: '從頭開始', restartSure: '真的要從頭開始？', menu: '選單', close: '關閉',
     resume: '回到剛才那一刻', fresh: '從頭開始',
+    full: { on: '全螢幕', off: '離開全螢幕' },
     prev: '上一句', next: '下一句',
     cardGo: '做成圖卡', cardWait: '正在畫圖卡', cardSend: '存下來，或傳給他', cardSave: '下載圖卡', cardOwn: '換成我寫的那一句', cardPlain: '不要放我寫的',
     copied: '連結複製好了，貼給他就好。', shared: '敲過了。', manual: '這個瀏覽器不能自動複製，請長按下面的連結。',
