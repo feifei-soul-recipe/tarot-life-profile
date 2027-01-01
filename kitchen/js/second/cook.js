@@ -1,4 +1,4 @@
-/* 煮湯的人：站在爐子後面（第一夜你站的位置），面對門，低著頭，戴棒球帽。眼睛一直在帽簷後面，看不出是誰。
+/* 煮湯的人：站在爐子後面（第一夜你站的位置），面對門，低著頭，戴棒球帽和口罩。眼睛一直在帽簷後面，看不出是誰。
    stir 攪拌（1 在攪、0 停下來），listen 聽見你（0–1，帽簷抬一點、轉過來一點），nod 點一下頭，reach 左手往前伸（把紙條推過來、收回去）。
    只要改這幾個數字，動作會自己慢慢過去。 */
 import { Node, quat, v3 } from '../world.js';
@@ -22,8 +22,10 @@ const SOLVE = (() => {
 const put = (p) => v3.add(AT, quat.rot(TURN, p)), about = (n, pivot, q, at = pivot) => { n.q = quat.mul(TURN, q); n.pos = put(v3.sub(at, quat.rot(q, pivot))); };
 
 export async function createCook(W, { reduced = false, onStir = () => {} } = {}) {
-  // 兩隻手在門外隔著玻璃看不清楚，標題出來以後才在背景載入（more），開門前會等它。sb：圍裙跟桌布是同一種布，桌布的影子另外調過（world.js 的 TUNE），衣服不用
-  const part = (parts = []) => Object.assign(new Node({ parts, pos: [...AT], q: TURN }), { sb: 0 }), [body, arm, head] = (await Promise.all(['cookf', 'cookarm', 'cookfhead'].map(W.load))).map(part), fore = part(), hand = part(); let rest = null;
+  // 兩隻手在門外隔著玻璃看不清楚，標題出來以後才在背景載入（more），開門前會等它。sb：東西自己的影子要離開多少（world.js 的 TUNE），衣服的影子已經畫在圖裡，不用
+  const part = (parts = []) => Object.assign(new Node({ parts, pos: [...AT], q: TURN }), { sb: 0 }), pic = async (u) => { for (const s of [1, 3]) try { return await W.G.loadImage(u); } catch { await new Promise((r) => setTimeout(r, s * 1000)); } return W.G.loadImage(u); }, [shade, ...models] = await Promise.all([pic('./assets/t/dress_b.jpg'), ...['cookf', 'cookarm', 'cookfhead'].map(W.load)]), [body, arm, head] = models.map(part), fore = part(), hand = part(); let rest = null;
+  W.dress = W.G.texImage(shade, { wrap: false });                                                       // 衣服的影子，用法在 room.js
+  const over = (n, base) => { const at = Node.prototype.world; n.world = () => Object.assign(at.call(n), { under: at.call(base) }); }; over(arm, body); over(fore, arm); over(hand, body);      // 袖子靠肩膀、手肘的地方跟著上一節走
   head.cast = false;                                                                              // 燈的影子只算到胸口的高度，頭的影子會在肩膀上切出一條硬線，所以不算
   let amp = 0, ear = 0, far = 0, a = 0, t = 0, dip = 0;
   // 鏡頭裡看不到的時候（看碟子、翻食譜）就不畫，手機比較不會熱

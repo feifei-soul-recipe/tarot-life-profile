@@ -140,7 +140,7 @@ iPhone 不讓網頁變成整個螢幕（Safari、LINE、IG 裡面都一樣），
 
 # 第二夜：換你站在門外
 
-`second.html`，約五到七分鐘。同一間廚房，這次客人站在門外、煮湯的人面對門，低著頭，戴一頂棒球帽，看不出是誰：敲門、坐下、填點菜單、六碟上桌、掀菜罩、翻食譜本，最後是結帳單。
+`second.html`，約五到七分鐘。同一間廚房，這次客人站在門外、煮湯的人面對門，低著頭，戴一頂棒球帽和淺灰色口罩，看不出是誰：敲門、坐下、填點菜單、六碟上桌、掀菜罩、翻食譜本，最後是結帳單。
 第一夜的流程和畫面不受影響，兩夜共用 3D 廚房、聲音和字幕的程式。
 
 | 檔案 | 內容 |
@@ -153,10 +153,12 @@ iPhone 不讓網頁變成整個螢幕（Safari、LINE、IG 裡面都一樣），
 | `js/second/book.js`、`ink.js` | 食譜本；手寫的字、水漬、擦得掉的霧氣 |
 | `js/second/outside.js`、`cook.js`、`paper.js` | 雨夜的巷子和門、煮湯的人、桌上那張點菜單和食譜本封面的名牌 |
 | `js/second/room.js` | 屋裡第二夜才換上的東西：鍋子、湯勺、木箱，煮湯的人後面的櫃子、罐子、碗架、牆，還有燈罩和爐子的質感。第一夜用的是原本那一份，不會被換掉。這些和兩隻手隔著門上的玻璃看不清楚，所以標題出來以後才在背景載入，轉門把之前會等它載完。它載入時會把共用的 `shaders.js` 換掉一小段（影子、邊緣），以後改到那一段的話，瀏覽器的主控台會出現一行「room.js：shaders.js 改過了」，要回來一起改 |
-| `assets/m/cook*.json` | 煮湯的人：身體（`cookf`）、戴帽子的頭（`cookfhead`）、左手（`cookhand`），右手分成上臂（`cookarm`）和前臂加手（`cookfore`），攪湯時手肘才會跟著彎 |
+| `assets/m/cook*.json` | 煮湯的人：身體（`cookf`）、戴帽子和口罩的頭（`cookfhead`）、左手（`cookhand`），右手分成上臂（`cookarm`）和前臂加手（`cookfore`），攪湯時手肘才會跟著彎。袖子在肩膀和手肘的地方，一半跟著上一節、一半跟著下一節，動的時候才不會裂開（`cook.js`、`room.js`） |
 | `assets/m/back.json`、`pot2.json`、`ladle2.json`、`chest.json`、`book2.json`、`bookcover2.json` | 後面的櫃子和牆架、鍋子、湯勺、木箱、食譜本（書身和封面） |
+| `assets/t/` 的 `cap`、`mask` | 棒球帽（布、縫線、車線、繡的「22」）、立體口罩。想換口罩的顏色，只要換 `mask_a.webp` 這一張 |
+| `assets/t/` 的 `wool`、`canvas`、`dress_b.jpg` | 煮湯的人的衣服：毛衣的針織、圍裙的棉麻布；`dress_b.jpg` 是先算好的影子和車線（布貼著布的地方、摺痕裡面、頭和手擋住燈的地方） |
 | `assets/t/` 的 `cookhand`、`cookfore`、`strand`、`teak`、`wall`、`back`、`brush`、`enam`、`cast`、`ledger` | 上面這些東西的貼圖：兩隻手、頭髮、木頭、牆、罐子和櫃子、金屬、琺瑯、鑄鐵、書皮。每一種都有一張顏色（`_a.webp`）和一張凹凸（`_n.jpg`） |
-| `make/` | 雕第二夜模型的 Python 程式（`pip install numpy pillow xatlas`）：`front.py` 身體和圍裙、`cap.py` 頭和帽子（這兩支會借用 `cook.py` 裡的程式，`cook.py` 不用單獨跑）、`grip.py` 握湯勺的手、`hands.py` 左手、`flesh.py` 手的皮膚、`back.py` 後面的櫃子和牆、`pot.py` 鍋子和湯勺、`book.py` 食譜本和木箱。網站用不到，要改造型時才跑，跑完會覆蓋上面那些模型和貼圖。**最後一定要再跑 `slim.mjs`**（檔案開頭寫了用法）：把看不出差別的面合併掉，檔案會少一半以上，手機才不會等太久 |
+| `make/` | 雕第二夜模型的 Python 程式（`pip install numpy scipy pillow xatlas`）：頭和帽子分兩支，照順序跑：`capform.py` 把六片布縫成帽子，讓布自己垂、自己皺（用 `drape.py`、`cloth.c` 算，要有 `gcc`，不到一分鐘；皺摺要多要少改 `FOLD`）→ `cap.py` 貼圖、帽簷、繡字、頭髮、臉和口罩（`headform.py`、`caphead.py`、`cover_mask.py`、`cook.py` 是它會用到的，不用單獨跑；口罩的顏色是 `cover_mask.py` 的 `MASK`）、`grip.py` 握湯勺的手、`hands.py` 左手、`flesh.py` 手的皮膚、`back.py` 後面的櫃子和牆、`pot.py` 鍋子和湯勺、`book.py` 食譜本和木箱。衣服另外有三支，照順序跑：`wear.py` 把毛衣和圍裙的紙樣穿到身上，讓布自己垂、自己皺（用 `drape.py`、`cloth.c` 算，要有 `gcc`，要跑幾分鐘）→ `weave.py` 布紋 → `dress.py` 厚度、車線、口袋、領子和影子 → `neckcut.py` 把領口裡多出來的脖子拿掉。`dress.py` 讀的是 `grip.py`、`hands.py` 剛做好的手，所以要重做衣服，先跑那兩支。頭和衣服會互相影響：頭換了，衣服上的影子（`dress.py`）要重算；領口換了，脖子（`cap.py`）要重新收進去。`front.py` 是之前那件衣服的做法，留著參考。網站用不到這些，要改造型時才跑，跑完會覆蓋上面那些模型和貼圖。**最後一定要再跑 `slim.mjs`**（檔案開頭寫了用法）：把看不出差別的面合併掉，檔案會少一半以上，手機才不會等太久 |
 | `assets/lane_*.webp`、`assets/og_lane.jpg` | 載入時的底圖；連結貼到 LINE 時的預覽圖 |
 
 本機看：`http://localhost:8000/kitchen/second.html`。
@@ -171,11 +173,14 @@ iPhone 不讓網頁變成整個螢幕（Safari、LINE、IG 裡面都一樣），
 
 點菜單上勾的煩惱，決定暈開的頁裡先看到哪一頁（`WORRY` 的 `page`）；頁面開頭會先提一次客人勾的或寫的那件事。
 
-## 結帳單還只是示意
+## 結帳和指令頁
 
-- 按「結帳」只會蓋一個「示意・未收款」的章，不會收錢。信箱不送出，也不存。
-- 要接真的付款時：金額、訂單編號和付款結果都要由伺服器決定和確認，不能相信網頁送來的數字；PAYUNi 的 Hash Key、IV 只能放在伺服器，不能放進這個資料夾。
-- 接好之後，把 `story.js` 裡 `bill` 的 `mock`、`mockNote`、`stamped` 換掉。
+- 按「結帳」就到 PAYUNi 付款，確認收到錢，`pickup.html` 自動打開他勾的那個方案，客人自己複製。後台在 `../supabase`，設定步驟寫在 [supabase/README.md](../supabase/README.md)。
+- **還沒接上以前是試看**：`js/second/pay.js` 的 `API` 空著，按鈕上會有「示意」兩個字，付款頁換成一張寫著「模擬付款（示意）」的紙，不收錢、不寄信。
+- 第一次複製（或下載）以後 24 小時，那一頁就關閉。客人有填信箱，後台會把同一份指令放在附件寄給他；只寄信、還沒複製的，不會開始算。
+- 金額、編號、付了沒有，都由後台決定，不相信網頁送來的數字。PAYUNi 的 Hash Key、IV 和信箱的密碼只能放在 Supabase，不能放進這個資料夾。
+- 購買說明（`story.js` 的 `terms`）改了字，`pay.js` 的 `TERMS` 要換一個日期，才知道每位客人同意的是哪一版。
+- 指令頁最上面那張照片（`assets/served.webp`）是第二夜的畫面拍下來的。煮湯的人換了衣服或帽子，要重拍一張。
 
 ## 同一張牌重複出現
 
@@ -183,12 +188,14 @@ iPhone 不讓網頁變成整個螢幕（Safari、LINE、IG 裡面都一樣），
 
 ## 隱私
 
-名字的筆跡、生日、煩惱只留在那支裝置上，沒有任何東西會傳出去。
-進度記在 `sessionStorage`（`kitchen.second`），關掉分頁就清掉，三小時後也不再接續；`localStorage` 只記一件事：走完過一次沒有。另外會看一下第一夜走完了沒有（`kitchen.seen`），只用來決定上面那句旁白。
+名字的筆跡、生日、煩惱只留在那支裝置上。只有兩種時候會送東西出去：按「結帳」，送出勾的方案；在指令頁填了信箱，送出稱呼、生日、性別和信箱，寄完就丟，後台和資料庫都不留。用來寄信的那個 Gmail，寄件備份裡會有寄出去的信。
+進度記在 `sessionStorage`（`kitchen.second`），關掉分頁就清掉，三小時後也不再接續；`localStorage` 只記兩件事：走完過一次沒有、最近一筆的付款編號（換頁回來才找得到指令）。另外會看一下第一夜走完了沒有（`kitchen.seen`），只用來決定上面那句旁白。
 
 ## 動到共用檔案時
 
 `world.js`、`shaders.js`、`ui.js`、`sound.js`、`fonts.js`、`gl.js` 是兩夜一起用的。第二夜多出來的東西都從 `W.plug`、`W.after` 接進去，第一夜不會用到。改完兩夜都要走一遍。
+
+iPhone 開靜音也聽得到：靜音開關只關網頁自己合成的聲音，所以碰到畫面的第一下，`sound.js` 會墊一段完全沒有聲音、一直循環的音檔（`hold`），手機就把整頁當成在播歌。切走、按右上角的靜音都會放開手機。
 
 ---
 

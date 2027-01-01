@@ -5,9 +5,11 @@ import { CARDS } from '../cards.js';
 import { el, lines, btn, link } from '../ui.js';
 import { drawInk, pad, pack } from './ink.js';
 import { createBook, tail, teaser } from './book.js';
+import { API } from './pay.js';
 
 /* 一段字：最後幾個字綁在一起（見 book.js 的 tail）。字照原文，一個都沒動 */
-export const para = (cls, text, n = 4) => { const p = el('p', cls); if ([...text].length < n * 3) p.append(text); else { const [a, b] = tail(text, n); p.append(a.join(''), el('span', 'nb', b)); } return p; };
+const ends = (text, n = 4) => { const [a, b] = tail(text, n); return [a.join(''), el('span', 'nb', b)]; };
+export const para = (cls, text, n = 4) => { const p = el('p', cls); p.append(...([...text].length < n * 3 ? [text] : ends(text, n))); return p; };
 const money = (n) => n.toLocaleString('en-US'), touch = () => matchMedia('(pointer:coarse)').matches;
 const mark = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 30 30'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = '<path pathLength="1" d="M5 14.500c2.600 2.200 4.600 5 6 8.200C14.300 15.800 19.400 9 27 3.500"/>'; return s; };
 /* 名字：手寫的重畫一次筆畫，打字的用手寫字體。h 是高度 */
@@ -80,22 +82,29 @@ export function createPanels(W, ui, snd, { reduced, HAND }) {
 
   /* ---------- 解讀卡：官方原文，一字不改 ---------- */
   const story = (c) => { const f = document.createDocumentFragment(); f.append(el('p', 'keys', c.keywords.join('・')), ...c.paragraphs.map((p) => para('say', p))); if (c.note) f.append(para('last', c.note)); return f; };
+  // 比較長的紙，裡面自己上下滑；下面還有沒看完的，最下面就淡掉
+  const long = (cls, ...kids) => { const box = el('div', 'scroll'), s = sheet(cls, box), fade = () => { s.classList.toggle('end', box.scrollTop + box.clientHeight > box.scrollHeight - 12); s.classList.toggle('down', box.scrollTop > 6); }; box.tabIndex = 0; box.append(...kids); box.onscroll = fade; requestAnimationFrame(fade); return s; };
   function reading(c, label = T.putDown) {
-    return ui.ask((done) => {
-      const h = el('header'), box = el('div', 'scroll'), t = el('div'); t.append(el('h2', '', CARDS[c.n].food), el('p', 'card', c.name)); h.append(t, teaser(c.teaser)); box.tabIndex = 0; box.append(h, story(c)); const s = sheet('recipe', box), fade = () => { s.classList.toggle('end', box.scrollTop + box.clientHeight > box.scrollHeight - 12); s.classList.toggle('down', box.scrollTop > 6); }; box.onscroll = fade; requestAnimationFrame(fade);
-      return panel('read', s, btn(label, 'paper', () => { snd.paper(0.4); done(); }));
-    });
+    return ui.ask((done) => { const h = el('header'), t = el('div'); t.append(el('h2', '', CARDS[c.n].food), el('p', 'card', c.name)); h.append(t, teaser(c.teaser)); return panel('read', long('recipe', h, story(c)), btn(label, 'paper', () => { snd.paper(0.4); done(); })); });
   }
 
-  /* ---------- 結帳單：只是示意，不收錢、不送出、不記住 ---------- */
-  function bill(S) {
+  /* ---------- 結帳單：選方案、勾同意，送出就去付款（night.js 的 billScene 接手）。note：剛才沒連上，要說的那一句 ---------- */
+  function bill(S, note) {
     return ui.ask((done) => {
-      const B = T.bill, form = el('form', 'panel order bill'), item = el('div', 'item'), foot = el('div', 'pay'), list = el('div', 'ticks'), sum = el('p', 'sum'), total = el('b'), mail = Object.assign(el('input'), { type: 'email', placeholder: B.mailPh, autocomplete: 'off', enterKeyHint: 'done' }), l = el('label', 'mail'), go = btn('', 'paper'); let plan = B.plans[0]; form.noValidate = true; go.type = 'submit'; go.lastChild.replaceChildren(B.pay, el('small', '', B.mock));
-      item.append(el('b', '', B.what), el('small', '', B.also), signature(S.name, 46)); list.setAttribute('role', 'radiogroup'); const paint = () => { for (const [i, b] of [...list.children].entries()) { const on = B.plans[i] === plan; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); } total.textContent = B.cur + money(plan.price); };
-      for (const p of B.plans) { const b = el('button', 'tick plan'), i = el('i'), t = el('span'); b.type = 'button'; b.setAttribute('role', 'radio'); i.append(mark()); t.append(el('b', '', p.name), lines('small', '', p.note)); b.append(i, t, el('em', '', money(p.price))); b.onclick = () => { plan = p; snd.pencil(1, 0.12); paint(); }; list.append(b); }
-      mail.setAttribute('aria-label', B.mail); l.append(el('span', '', B.mail), write(mail), el('span', 'stamp', B.stamped)); sum.append(el('span', '', B.sum), total); const s = sheet('form', head(B.head), item, list, l, sum); paint();
-      form.onsubmit = (e) => { e.preventDefault(); if (go.disabled) return; go.disabled = true; mail.value = ''; s.classList.add('stamped'); snd.stamp(1); ui.haptic(22); W.cam.shake = 0.4; W.to(W.cam, 'shake', 0, 0.25); wait(1.5, () => done(plan.k)); };
-      foot.append(go, link(B.back, () => done(null))); form.append(s, lines('p', 'note mock', B.mockNote), foot); return form;
+      const B = T.bill, form = el('form', 'panel order bill'), item = el('div', 'item'), foot = el('div', 'pay'), list = el('div', 'ticks'), sum = el('p', 'sum'), total = el('b'), go = btn(B.pay, 'paper'), text = go.lastChild, label = (t) => { text.replaceChildren(t || B.pay, ...(t || API ? [] : [el('small', '', B.mock)])); }; let plan = B.plans.find((p) => p.k === S.plan) || B.plans[0], yes = !!note; form.noValidate = true; go.type = 'submit';
+      item.append(el('b', '', B.what), el('small', '', B.also), signature(S.name, 46)); list.setAttribute('role', 'radiogroup'); const paint = () => { for (const [i, b] of [...list.children].entries()) { const on = B.plans[i] === plan; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); } total.textContent = B.cur + money(plan.price); box.classList.toggle('on', yes); box.setAttribute('aria-checked', yes); if (yes) { agree.classList.remove('bad'); label(); } };
+      for (const p of B.plans) { const b = el('button', 'tick plan'), i = el('i'), t = el('span'); b.type = 'button'; b.setAttribute('role', 'radio'); i.append(mark()); const n = el('b'); n.append(...p.name.split(/(?=＋)/).map((x) => el('span', 'ph', x))); t.append(n, ...[p.note].flat().map((x) => lines('small', '', x))); b.append(i, t, el('em', '', money(p.price))); b.onclick = () => { plan = p; snd.pencil(1, 0.12); paint(); }; list.append(b); }
+      // 同意那一格：點方框、點字都算；中間那幾個字點下去，打開購買須知
+      const agree = el('div', 'agree'), box = el('button', 'box'), say = el('p'), more = small(B.agree[1], () => terms()), tap = () => { yes = !yes; snd.pencil(1, 0.12); paint(); }; box.type = 'button'; box.setAttribute('role', 'checkbox'); box.setAttribute('aria-labelledby', say.id = 'agree'); box.append(el('i')); box.firstChild.append(mark()); box.onclick = tap; say.onclick = (e) => { if (!more.contains(e.target)) tap(); }; const link2 = el('span', 'nb'); link2.append(more, B.agree[2]); say.append(B.agree[0], link2, ...ends(B.agree[3])); agree.append(box, say);
+      const terms = () => {
+        const C = T.terms, h = el('header'), t = el('div'), kids = C.parts.flatMap(([title, ...p]) => [el('h3', '', title), ...p.map((x) => { const e = el('p'), [a, b] = (x[plan.k] || x).split(C.line[0]); if (b == null) e.append(...ends(a)); else { const l = el('a', '', C.line[0]); l.href = C.line[1]; l.target = '_blank'; l.rel = 'noopener noreferrer'; e.append(a, l, ...ends(b)); } return e; })]);
+        t.append(el('h2', '', C.head)); h.append(t, el('p', 'which', `${plan.name}　${B.cur}${money(plan.price)}`)); const s = long('terms', h, ...kids), esc = (e) => { if (e.key === 'Escape') shut(); }, shut = () => { removeEventListener('keydown', esc); snd.paper(0.4); s.remove(); b.remove(); form.classList.remove('reading'); more.focus({ preventScroll: true }); }, b = btn(C.back, 'paper', shut);
+        snd.paper(0.6); form.classList.add('reading'); form.append(s, b); b.focus({ preventScroll: true }); addEventListener('keydown', esc);
+      };
+      sum.append(el('span', '', B.sum), total); label(); paint();
+      // 沒勾就按結帳：那一格變紅、按鈕說明白；紙比畫面長的時候它在最下面，捲過去給他看
+      form.onsubmit = (e) => { e.preventDefault(); if (!yes) { agree.classList.add('bad'); box.focus({ preventScroll: true }); label(document.getElementById('live').textContent = B.first); const a = form.parentElement; a.scrollTo({ top: a.scrollHeight, behavior: reduced ? 'auto' : 'smooth' }); return; } S.plan = plan.k; snd.paper(0.8); ui.haptic(12); done(plan.k); };
+      foot.append(go, link(B.back, () => done(null))); form.append(sheet('form', head(B.head), item, list, lines('p', 'how', B.how), sum, agree), ...(note ? [lines('p', 'note mock', note)] : []), foot); return form;
     });
   }
   const choice = (q, yes, no) => ui.ask((done) => panel('', lines('h2', 'ask', q), btn(yes, 'paper', () => done(true)), link(no, () => done(false))));
