@@ -372,5 +372,5 @@ export function createNight(W, ui, snd, { reduced = false, onAct = () => {} } = 
     for (let i = from; i <= last; i++) { S.act = i; S.sec = Math.round(st.sec); onAct(S); await acts[i](); }
     return S;
   }
-  return { play, reset, recap, get state() { return S; }, set state(v) { S = v; }, knock, wait };
+  return { play, reset, recap, photo: (w, h) => recap.photo(tonight(), w, h), get state() { return S; }, set state(v) { S = v; }, knock, wait };
 }

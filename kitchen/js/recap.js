@@ -1,7 +1,7 @@
 /* 結尾的總結「今晚這一鍋」：一張紙滑到碗旁邊，今晚放進去的，照下鍋的順序，用湯一道一道抹出來。
    抹得多長，就是佔這一鍋的多少，旁邊寫著百分比，全部加起來是 100%；這是配方，不是分數。最後一道是抽屜裡拿出來的那一樣。
    紙是 3D 的，跟碗在同一盞燈下面。紙面上的字、湯、乾和濕，每一格重新畫成兩張貼圖：一張顏色，一張凹凸和光澤，
-   所以剛抹上去的湯會反光，放一會兒才慢慢乾。 */
+   所以剛抹上去的湯會反光，放一會兒才慢慢乾。最後一頁的圖卡，拍的也是這張紙和那碗湯（photo）。 */
 import { Node, quat, v3, m4, clamp, mix, smooth, lin, ease } from './world.js';
 import { CARDS } from './cards.js';
 import { cardNote } from './sound.js';
@@ -97,10 +97,11 @@ export function createRecap(W, ui, snd, { reduced = false, wait } = {}) {
   }
 
   /* ---------- 紙上寫什麼、抹多長 ---------- */
+  const name = (r, rows) => (r.last && rows.some((q) => q !== r && q.id === r.id) ? T.recap.again(CARDS[r.id].food) : CARDS[r.id].mark);
   function write(rows) {
     const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = PW; c.height = PH; x.fillStyle = '#000'; x.fillRect(0, 0, PW, PH); x.fillStyle = x.strokeStyle = '#fff'; x.textBaseline = 'middle';
     const put = (t, a, b, n) => { x.lineWidth = n * 0.060; x.lineJoin = 'round'; x.fillText(t, a, b); x.strokeText(t, a, b); }, font = (n) => { x.font = `400 ${n}px ${HAND}`; }, N = 86, NUM = 76;
-    font(84); put(T.recap.title, X0 - 4, 146, 84); share(rows.map((r) => r.k)).forEach((v, i) => { rows[i].pct = v; }); font(NUM); rows.forEach((r) => { r.num = T.recap.part(r.pct); r.nw = x.measureText(r.num).width; }); font(N); rows.forEach((r) => { r.text = r.last && rows.some((q) => q !== r && q.id === r.id) ? T.recap.again(CARDS[r.id].food) : CARDS[r.id].mark; r.w = x.measureText(r.text).width; r.all = r.w + 30 + r.nw; });
+    font(84); put(T.recap.title, X0 - 4, 146, 84); share(rows.map((r) => r.k)).forEach((v, i) => { rows[i].pct = v; }); font(NUM); rows.forEach((r) => { r.num = T.recap.part(r.pct); r.nw = x.measureText(r.num).width; }); font(N); rows.forEach((r) => { r.text = name(r, rows); r.w = x.measureText(r.text).width; r.all = r.w + 30 + r.nw; });
     // 長短照百分比，最多的那一道最長。旁邊還要寫得下字；寫不下，每一道照比例一起縮短
     const n = rows.length - 1, most = Math.max(...rows.map((r) => r.pct)), far = Math.min(FAR, ...rows.map((r) => (PW - 70 - X0 - 34 - r.all) * most / r.pct)), step = n > 2 ? 154 : 172, top = n > 2 ? 318 : n > 1 ? 370 : 440;
     rows.forEach((r, i) => { r.y = top + step * i + (i === n ? 104 : 0); r.L = Math.max(30, far * r.pct / most); r.seed = ((r.id * 37 + i * 53) % 97) / 97; r.x = X0 + r.L + 34; put(r.text, r.x, r.y + 3, N); r.sec = mix(0.38, 0.62, r.L / FAR); r.p = -30; r.age = r.lab = r.bead = 0; }); font(NUM); rows.forEach((r) => put(r.num, r.x + r.w + 30, r.y + 5, NUM)); return c;
@@ -108,20 +109,20 @@ export function createRecap(W, ui, snd, { reduced = false, wait } = {}) {
 
   /* ---------- 準備：圖、形狀、字、畫紙面的程式 ---------- */
   function drop() { night++; made = null; off?.(); if (!kit) return; const i = W.extras.indexOf(kit.node); if (i >= 0) W.extras.splice(i, 1); W.hooks.delete(kit.tick); kit.free(); delete W.T.recap; kit = null; }
-  async function ready(rows) {
+  async function ready(rows, up = tall()) {
     drop(); const mine = night, [img, map] = await load(); if (document.fonts?.load) await document.fonts.load(`86px ${HAND}`, T.recap.title + '0123456789%' + rows.map((r) => CARDS[r.id].mark + T.recap.again(CARDS[r.id].food)).join('')).catch(() => {});
     if (mine !== night) return new Promise(() => {});                                                               // 準備到一半按了「從頭開始」：前一晚就停在這裡，紙不會跑到新的一晚去
-    const up = tall(), ink = write(rows), { mesh, base } = sheet(outline(img), bend(up)), low = W.info.Q === 0, w = low ? 1050 : PW, h = Math.round(w * PH / PW), prg = G.program(VS, FS), src = [G.texImage(img, { srgb: true, wrap: false }), G.texImage(map), G.texImage(ink, { wrap: false })], fb = gl.createFramebuffer(), lv = 1 + Math.floor(Math.log2(w)), an = gl.getExtension('EXT_texture_filter_anisotropic');
+    const ink = write(rows), { mesh, base } = sheet(outline(img), bend(up)), low = W.info.Q === 0, w = low ? 1050 : PW, h = Math.round(w * PH / PW), prg = G.program(VS, FS), src = [G.texImage(img, { srgb: true, wrap: false }), G.texImage(map), G.texImage(ink, { wrap: false })], fb = gl.createFramebuffer(), lv = 1 + Math.floor(Math.log2(w)), an = gl.getExtension('EXT_texture_filter_anisotropic');
     const out = [gl.SRGB8_ALPHA8, gl.RGBA8].map((f) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, lv, f, w, h); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 6); return t; });
     ink.width = ink.height = 0; gl.bindFramebuffer(gl.FRAMEBUFFER, fb); out.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0)); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('紙面畫不出來');
     const four = (f) => new Float32Array([0, 1, 2, 3].flatMap((i) => (rows[i] ? f(rows[i]) : [0, 0, 0, 0]))), R = four((r) => [X0, r.y, r.L, r.seed]), C = four((r) => [...stain(r.id), 0]), OIL = { 14: 0.62, 3: 0.10, 19: 0.34, 6: 0.30, 7: 0.42, 18: 0.20 }, lab = four((r) => [r.x, r.w, [...r.text].length, 0]);
-    const paint = (list) => {
+    const paint = (list, wide) => {                                                                                 // wide：這張紙在畫面上有多寬（拍圖卡的時候先說好；平常自己量）
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h); for (const c of [gl.DEPTH_TEST, gl.BLEND, gl.CULL_FACE]) gl.disable(c);
       prg.use().set({ tS: src[0], tB: src[1], tI: src[2], uR: R, uC: C, uE: four((r) => [r.sec, OIL[r.id] ?? 0.14, r.last ? 4 : 1, clamp(r.L / 90)]), uLab: lab, uK: four((r) => [r.p, r.age, r.lab, r.bead]) });
       if (list) { gl.enable(gl.SCISSOR_TEST); for (const r of list) { gl.scissor(0, Math.max(0, Math.floor((r.y - 112) / PH * h)), w, Math.ceil(224 / PH * h)); G.quad(); } gl.disable(gl.SCISSOR_TEST); } else G.quad();
       for (const t of out) { gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); }
       // 縮小的時候，字不要跟著糊掉：顏色那一張少縮半級（凹凸那一張照常，反光才不會閃）
-      const q = node.world(), a = W.project(m4.pt(q, [-PW / 2 * M, 0, 0])), b = W.project(m4.pt(q, [PW / 2 * M, 0, 0])), px = Math.hypot(a[0] - b[0], a[1] - b[1]) * W.info.W / G.canvas.clientWidth; gl.bindTexture(gl.TEXTURE_2D, out[0]); gl.texParameterf(gl.TEXTURE_2D, gl.TEXTURE_MAX_LOD, Math.max(0, Math.log2(w / Math.max(1, px)) - 0.6));
+      const q = node.world(), a = W.project(m4.pt(q, [-PW / 2 * M, 0, 0])), b = W.project(m4.pt(q, [PW / 2 * M, 0, 0])), px = wide || Math.hypot(a[0] - b[0], a[1] - b[1]) * W.info.W / G.canvas.clientWidth; gl.bindTexture(gl.TEXTURE_2D, out[0]); gl.texParameterf(gl.TEXTURE_2D, gl.TEXTURE_MAX_LOD, Math.max(0, Math.log2(w / Math.max(1, px)) - 0.6));
     };
     const node = new Node({ on: false, parts: [{ g: { kind: 'std', base, metal: 0, glow: 0 }, tex: 'recap', mesh }] }), sig = (r) => `${r.p} ${r.lab} ${r.bead}`; W.T.recap = { a: out[0], n: out[1] }; let whole = true, beat = 0, turn = 0;
     const tick = (dt) => {
@@ -178,9 +179,17 @@ export function createRecap(W, ui, snd, { reduced = false, wait } = {}) {
     snd.set('tone', 0, 0.5); to(st, 'vig', 0.72, 0.9); if (!reduced) W.shoot(near(last), 3.4); await stroke(last, mix(0.9, 1.4, last.L / FAR), ease.io);
     if (rush < 2) { snd.chord(rows.map((r) => r.note), 0.20, 0.12, 6); await tell(late, 0, { min: rush ? 1.8 : 2.5, quick: rush && ui.auto }); }
     // 收起來，鏡頭回到那碗湯。紙離開畫面中間，最後一頁就可以上來了，不用等它走完
-    off?.(); ui.clear(); W.shoot('bowl', sec(1.6)); to(st, 'vig', 0.55, 1.2); snd.set('tone', 0.35, 3); snd.paper(0.4); to(node, 'q', turn(-7), sec(0.55), away); to(node, 'pos', v3.add(home, [0.03, 0.004, -0.34]), sec(0.55), away).then(drop); await wait(sec(0.4));
+    off?.(); ui.clear(); W.shoot('bowl', sec(1.6)); to(st, 'vig', 0.55, 1.2); snd.set('tone', 0.35, 3); snd.paper(0.4); to(node, 'q', turn(-7), sec(0.55), away); to(node, 'pos', v3.add(home, [0.03, 0.004, -0.34]), sec(0.55), away).then(() => { if (kit === k) drop(); }); await wait(sec(0.4));
+  }
+  /* ---------- 圖卡 ----------
+     同一盞燈、同一碗湯，整張抹好的紙放在碗前面，從上面拍一張。手機、電腦、直的橫的，拍出來都一樣。紙做不出來（圖載不到），就只拍那碗湯 */
+  const CARD = { at: [0.020, 0.010, -0.150], dir: [-0.04, 1.12, -1], w: 0.262, h: 0.20, fov: 28, full: 1, lift: -0.008, focus: [0.020, 0.010, -0.180], ap: 0.45 }, ALONE = { at: [0.02, 0.040, -0.06], dir: [-0.10, 1.12, -1], w: 0.215, h: 0.20, fov: 28, full: 1, lift: 0.06, focus: [0.02, 0.055, -0.10], ap: 0.6 };
+  async function photo(rows, w, h) {
+    const k = await ready(rows, true).catch((e) => { console.warn(e); return null; }), pct = share(rows.map((r) => r.k)), text = `${T.recap.title}：${rows.map((r, i) => `${name(r, rows)} ${T.recap.part(pct[i])}`).join('、')}`;
+    if (k) { for (const r of k.rows) Object.assign(r, { p: r.L + 90, lab: 1, age: r.last ? 1.2 : 2.6 }); Object.assign(k.node, { on: true, ...seat(), q: quat.euler(0, 181.4, 0) }); k.paint(null, w * 0.85); W.extras.push(k.node); }
+    try { return { photo: W.photo(w, h, k ? CARD : ALONE, () => { const { lamp, side, vig, exposure } = st; Object.assign(st, { lamp: 1, side: 0, vig: 0.95, exposure: 1.12 }); return () => Object.assign(st, { lamp, side, vig, exposure }); }), text }; } finally { drop(); }
   }
   // 這一段不管出什麼錯，都要走得到最後一頁
   const safe = (rows) => play(rows).catch((e) => { console.warn(e); drop(); ui.clear(); W.shoot('bowl', 1.2); to(st, 'vig', 0.55, 1.2); snd.set('tone', 0.35, 3); });
-  return { load, prepare, play: safe, drop, words, get kit() { return kit; } };
+  return { load, prepare, play: safe, drop, words, photo, get kit() { return kit; } };
 }

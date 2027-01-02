@@ -40,7 +40,7 @@ async function boot() {
   // 頁面更新時把進度帶過去；玩家自己寫的句子不帶
   hot?.snapshot?.(() => { const S = tonight.get(); return S ? { night: S.own ? { ...S, line: '' } : S } : {}; });
 
-  const run = async (o = {}) => { const S = await night.play({ ...o, again: !!seen.get() }); seen.set(1); ending(S, { W, ui, snd, run, restart }); };
+  const run = async (o = {}) => { const S = await night.play({ ...o, again: !!seen.get() }); seen.set(1); ending(S, { W, ui, snd, night, restart }); };
   const restart = async (o) => { document.body.classList.remove('ready'); W.halt(); ui.abort(); cover(); snd.hush(0.4); tonight.set(null); await new Promise((r) => setTimeout(r, reduced ? 50 : 700)); run(o); requestAnimationFrame(() => document.body.classList.add('ready')); };
   tools({ ui, snd, restart });
   const data = await carried; W.start(); run({ friend: share.incoming(), saved: usable(tonight.get()) || usable(data?.night) }); requestAnimationFrame(() => document.body.classList.add('ready'));
@@ -64,7 +64,7 @@ function tools({ ui, snd, restart }) {
 const shut = () => { delete $('over').dataset.close; cover(); };
 
 /* ---------- 結尾：換你，去敲一個人的門 ---------- */
-function ending(S, { W, ui, snd, restart }) {
+function ending(S, { W, ui, snd, night, restart }) {
   let at = 0; const N = T.knocks.length, deck = el('div', 'deck'), note = el('p', 'note'), tell = (t) => note.replaceChildren(...lines('p', '', t).childNodes), extra = el('div', 'row'); tell(T.shareRhythm); note.setAttribute('role', 'status'); deck.tabIndex = 0; deck.setAttribute('role', 'group'); deck.setAttribute('aria-label', T.shareAsk);
   T.knocks.forEach((t, i) => { const p = el('p'); p.onclick = () => show(i); p.append(lines('span', 'paper', t)); deck.append(p); });
   const arrow = (icon, label, d) => { const b = el('button', 'ic'); b.type = 'button'; b.innerHTML = icon; b.setAttribute('aria-label', label); b.onclick = () => turn(d); return b; }, prev = arrow(ICON.prev, T.ui.prev, -1), next = arrow(ICON.next, T.ui.next, 1);
@@ -78,7 +78,7 @@ function ending(S, { W, ui, snd, restart }) {
     if (r === 'manual') { const u = el('input', 'url'); u.id = 'share-url'; u.readOnly = true; u.value = share.link(at, S.knock); u.setAttribute('aria-label', T.shareGo); u.onfocus = () => u.select(); extra.append(u); }
   });
   const pick = el('div', 'pick'), row = el('div', 'row'), site = el('div', 'site'), a = el('a', 'link', T.siteGo), box = el('div', 'panel end'); a.href = IG; a.target = '_blank'; a.rel = 'noopener noreferrer';
-  pick.append(prev, deck, next); row.append(link(T.ui.cardGo, () => picture(S, W)), link(T.again, () => restart({}))); site.append(lines('span', '', T.site), a);
+  pick.append(prev, deck, next); row.append(link(T.ui.cardGo, () => picture(night)), link(T.again, () => restart({}))); site.append(lines('span', '', T.site), a);
   // 直式：湯往上移，把下半邊讓給紙條。矮的手機，碗要讓到標題上面：再高一點，還是不夠就小一點（0.1075 是碗看起來的高度，0.075 是中心到碗底，公尺）。面板變高變矮、手機轉方向時，重新取景
   const tall = () => innerHeight > innerWidth, frame = (dur) => {
     const up = box.offsetParent; if (!up) return; if (!tall()) return W.shoot('bowl', dur); const top = box.offsetTop + up.offsetTop, w = clamp(0.1075 * innerWidth / Math.max(1, top - 33), 0.285, 0.42);
@@ -88,20 +88,14 @@ function ending(S, { W, ui, snd, restart }) {
   box.append(el('h2', 'ask', T.shareTitle), el('p', 'note', T.shareAsk), pick, go, note, extra, row, site); ui.panel(box); let sec = 2.4; new ResizeObserver(() => { if (tall()) { frame(sec); sec = 0.9; } }).observe(box);
 }
 
-/* 圖卡：門外的影子，和你們各說的一句話。你自己寫的句子，預設不放上去，先放他今晚說過的另一句 */
-async function picture(S, W, own = false) {
-  const over = $('over'); over.dataset.close = 1; cover(el('p', 'ask', T.ui.cardWait)); const his = S.own && !own ? T.boilSay : S.line;
-  await ready(his + S.reply + T.title); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); if (over.hidden) return;
-  const { st, nodes } = W, shot = { ...SHOTS.door, eye: [0.050, 0.60, -0.42], at: [0.060, 0.58, -1.80], fov: 46, lift: 0.30, wide: null };
-  const photo = W.photo(1080, 1350, shot, () => {
-    const old = { st: { lamp: st.lamp, rain: st.rain, ext: st.ext, exposure: st.exposure, fog: st.fog, side: st.side, vig: st.vig }, man: { ...st.man }, q: nodes.door.q, pos: nodes.door.pos };
-    Object.assign(st, { lamp: 1, rain: 1, ext: 0.92, exposure: 1.05, fog: 0.5, side: 0, vig: 0.55 }); Object.assign(st.man, { a: 0.96, dist: 0.12, x: 0, s: 1 }); W.openDoor(0);
-    return () => { Object.assign(st, old.st); Object.assign(st.man, old.man); nodes.door.q = old.q; nodes.door.pos = old.pos; };
-  });
-  const c = share.card(photo, his, S.reply), img = new Image(), blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.93)), file = new File([blob], `${T.title}.jpg`, { type: 'image/jpeg' }); img.alt = `${T.names.g}：${his} ${T.names.y}：${S.reply}`; img.src = c.toDataURL('image/jpeg', 0.93); if (over.hidden) return;
+/* 圖卡：今晚那碗湯，和抹好的那張紙。每個人的湯和配料都不一樣；門外是誰，圖上看不出來 */
+async function picture(night) {
+  const over = $('over'); over.dataset.close = 1; cover(el('p', 'ask', T.ui.cardWait));
+  await ready(T.title + T.cardAsk); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); if (over.hidden) return; const { photo, text } = await night.photo(1080, 1350); if (over.hidden) return;
+  const c = share.card(photo), img = new Image(), blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.93)), file = new File([blob], `${T.title}.jpg`, { type: 'image/jpeg' }); img.alt = text; img.src = c.toDataURL('image/jpeg', 0.93); if (over.hidden) return;
   const row = el('div', 'row'), phone = matchMedia('(pointer:coarse)').matches; let hint = T.cardHint;
   if (share.isLive && phone && navigator.canShare?.({ files: [file] })) { hint = ''; row.append(btn(T.ui.cardSend, 'paper', () => navigator.share({ files: [file] }).catch(() => {}))); } else if (share.isLive && !phone) { const a = el('a', 'btn paper', T.ui.cardSave); a.href = URL.createObjectURL(blob); a.download = file.name; hint = ''; row.append(a); }
-  if (S.own) row.append(link(own ? T.ui.cardPlain : T.ui.cardOwn, () => picture(S, W, !own))); row.append(link(T.ui.close, shut)); cover(img, hint && el('p', 'note', hint), row);
+  row.append(link(T.ui.close, shut)); cover(img, hint && el('p', 'note', hint), row);
 }
 
 boot();

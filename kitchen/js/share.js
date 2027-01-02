@@ -1,6 +1,5 @@
 /* 分享：一條連結（朋友打開會先聽到你敲門），和一張不透露結局的圖卡 */
 import { T } from './story.js';
-import { phrases, breakInto } from './text.js';
 
 const LIVE = /(^|\.)github\.io$/.test(location.hostname) || /^https?:$/.test(location.protocol) && !/claude|localhost|127\.0\.0\.1/.test(location.hostname);
 export const isLive = LIVE;                                            // 預覽環境裡，朋友打不開連結
@@ -20,22 +19,13 @@ async function copy(s) {
 }
 
 const SERIF = '"Noto Serif TC","Songti TC","PMingLiU",serif', SANS = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
-export function wrap(x, text, max) {
-  const width = (s) => x.measureText(s).width, out = []; let s = '';
-  for (const p of phrases(text)) { if (width(s + p) <= max) { s += p; continue; } if (s) out.push(s); const ls = breakInto(p, width, max); s = ls.pop() ?? ''; out.push(...ls); }
-  if (s) out.push(s); return out;
-}
 
-/* 圖卡：上半是門外的影子，下半是兩個人各說的一句話 */
-export function card(photo, his, mine) {
-  const W = 1080, H = 1350, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = W; c.height = H; x.drawImage(photo, 0, 0, W, H);
-  let g = x.createLinearGradient(0, H * 0.40, 0, H); g.addColorStop(0, 'rgba(16,12,10,0)'); g.addColorStop(0.34, 'rgba(16,12,10,.78)'); g.addColorStop(1, 'rgba(16,12,10,.96)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  x.textBaseline = 'alphabetic'; const L = 92, max = W - L * 2;
-  const say = (who, text, y, col) => { x.fillStyle = col; x.font = `500 28px ${SANS}`; x.fillText(who, L, y); x.fillStyle = '#F8F4EF'; x.font = `500 48px ${SERIF}`; const ls = wrap(x, text, max); ls.forEach((l, i) => x.fillText(l, L, y + 66 + i * 70)); return y + 66 + (ls.length - 1) * 70; };
-  x.font = `500 48px ${SERIF}`; const n = wrap(x, his, max).length + wrap(x, mine, max).length; let y = H - 250 - (n - 2) * 70 - 172;
-  y = say(T.names.g, his, y, '#D9A49B'); say(T.names.y, mine, y + 92, '#A9C0CC');
+/* 圖卡：今晚那碗湯，和抹好的那張紙（recap.js 拍好的照片），下面一行是品牌，和留給朋友的一句話 */
+export function card(photo) {
+  const W = photo.width, H = photo.height, L = 92, cx = L + 19, cy = H - 78, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = W; c.height = H; x.drawImage(photo, 0, 0);
+  const g = x.createLinearGradient(0, H - 190, 0, H); g.addColorStop(0, 'rgba(16,12,10,0)'); g.addColorStop(0.5, 'rgba(16,12,10,.62)'); g.addColorStop(1, 'rgba(16,12,10,.86)'); x.fillStyle = g; x.fillRect(0, H - 190, W, 190);
   // 品牌的圓：右上角留一個缺口
-  const cx = L + 19, cy = H - 86; x.strokeStyle = '#C98F86'; x.lineWidth = 3; x.lineCap = 'round'; x.beginPath(); x.arc(cx, cy, 18, -0.42, -0.42 + Math.PI * 2 - 0.62); x.stroke();
-  x.fillStyle = 'rgba(248,244,239,.9)'; x.font = `500 28px ${SERIF}`; x.fillText('靈魂配方　' + T.title, L + 56, cy + 10); x.textAlign = 'right'; x.fillStyle = 'rgba(248,244,239,.72)'; x.font = `400 26px ${SANS}`; x.fillText(T.cardAsk, W - L, cy + 10); x.textAlign = 'left';
+  x.strokeStyle = '#C98F86'; x.lineWidth = 3; x.lineCap = 'round'; x.beginPath(); x.arc(cx, cy, 18, -0.42, -0.42 + Math.PI * 2 - 0.62); x.stroke();
+  x.textBaseline = 'alphabetic'; x.fillStyle = 'rgba(248,244,239,.92)'; x.font = `500 29px ${SERIF}`; x.fillText('靈魂配方　' + T.title, L + 56, cy + 10); x.textAlign = 'right'; x.fillStyle = 'rgba(248,244,239,.80)'; x.font = `400 28px ${SANS}`; x.fillText(T.cardAsk, W - L, cy + 10);
   return c;
 }
